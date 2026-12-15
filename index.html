@@ -157,6 +157,8 @@ input[type="text"], input[type="email"], input[type="date"] {
 .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .actions .grow { flex: 1 1 12rem; }
 .raw > summary { font-size: var(--t-sm); color: var(--ink-2); cursor: pointer; min-height: 36px; display: flex; align-items: center; }
+.raw .hint { margin: 0.4rem 0; }
+.raw .btn { margin-top: 0.5rem; }
 .raw pre { font-family: var(--mono); font-size: var(--t-xs); white-space: pre-wrap; overflow-wrap: anywhere; border: 1px dashed var(--rule); padding: 0.6rem; max-height: 16rem; overflow: auto; }
 
 /* log */
@@ -278,7 +280,9 @@ input[type="text"], input[type="email"], input[type="date"] {
     </div>
     <details class="raw" id="rawWrap" hidden>
       <summary>What the reader saw</summary>
+      <p class="hint" id="rawWho"></p>
       <pre id="rawText"></pre>
+      <button type="button" class="btn quiet" id="rawCopy">Copy this text</button>
     </details>
   </section>
 
@@ -357,7 +361,7 @@ input[type="text"], input[type="email"], input[type="date"] {
 <script>
 (() => {
   "use strict";
-  const VERSION = "1.1";
+  const VERSION = "1.2";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -471,8 +475,8 @@ input[type="text"], input[type="email"], input[type="date"] {
     return out;
   }
   const TOTAL_LEVELS = [
-    [/BALANCE\s*(TO\s*PAY|DUE)/, /AMOUNT\s*(DUE|TO\s*PAY|PAYABLE)/, /TOTAL\s*(TO\s*PAY|DUE|PAID)/, /\bTO\s*PAY\b/, /GRAND\s*TOTAL/],
-    [/\bTOTAL\b/],
+    [/BALANCE\s*(TO\s*PAY|DUE)/, /AMOUNT\s*(DUE|TO\s*PAY|PAYABLE)/, /TOTAL\s*(TO\s*PAY|DUE|PAID)/, /\bTO\s*PAY(?![A-Z])/, /GRAND\s*TOTAL/],
+    [/TOTAL(?![A-Z])/],
     [/\b(VISA|MASTERCARD|MAESTRO|AMEX|DEBIT|CONTACTLESS)\b/],
   ];
   const TOTAL_SKIP = [/SUB\s*-?\s*TOTAL/, /TOTAL\s*(SAVINGS?|SAVED|ITEMS?|QTY|NUMBER|DISCOUNTS?|VAT|TAX|POINTS|PROMOTIONS?|OFFERS?)/, /(SAVINGS?|VAT|TAX|DISCOUNTS?|POINTS|PROMOTIONS?)\s*TOTAL/];
@@ -500,11 +504,11 @@ input[type="text"], input[type="email"], input[type="date"] {
       if (validISO(iso)) found.push({ pos, iso });
     };
     let m;
-    const a = /(^|[^\d])(\d{1,2})\s?[\/\-.]\s?(\d{1,2})\s?[\/\-.]\s?(\d{4}|\d{2})(?!\d)/g;
+    const a = /(^|[^\d])(\d{1,2})\s?[\/\-.]\s?(\d{1,2})\s?[\/\-.]\s?(\d{2}(?=\d{1,2}[:.]\d{2}(?!\d))|\d{4}(?=\d{1,2}[:.]\d{2}(?!\d))|\d{4}(?!\d)|\d{2}(?!\d))/g;
     while ((m = a.exec(T))) add(m.index, m[4], m[3], m[2]);
     const b = /(^|[^\d])(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})(?!\d)/g;
     while ((m = b.exec(T))) add(m.index, m[2], m[3], m[4]);
-    const c = /(^|[^\d])(\d{1,2})\s?[\-\/ ]?\s?(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s?[\-\/ ,]?\s?(\d{4}|\d{2})(?!\d)/g;
+    const c = /(^|[^\d])(\d{1,2})\s?[\-\/ ]?\s?(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s?[\-\/ ,]?\s?(\d{4}|\d{2})(?:(?!\d)|(?=\d{1,2}[:.]\d{2}(?!\d)))/g;
     while ((m = c.exec(T))) add(m.index, m[4], MON[m[3]], m[2]);
     const dayMs = 86400000, t0 = new Date(today + "T12:00:00").getTime();
     const age = (iso) => Math.round((t0 - new Date(iso + "T12:00:00").getTime()) / dayMs);
@@ -966,6 +970,7 @@ input[type="text"], input[type="email"], input[type="date"] {
     st.hidden = !msg;
     $("readAgain").hidden = !(d.photos.length && d.readState && !busy);
     $("rawWrap").hidden = !d.raw; $("rawText").textContent = d.raw;
+    $("rawWho").textContent = d.readerName ? "Read by the " + d.readerName + "." : "";
     const hitSet = new Set(d.hits), chips = [];
     const pick = (name) => { $("dMerchant").value = name; d.touched.merchant = true; };
     for (const name of d.hits) chips.push(el("button", { type: "button", class: "chip-btn hit", onclick: () => pick(name) }, "✓ " + name));
@@ -1090,13 +1095,14 @@ input[type="text"], input[type="email"], input[type="date"] {
               : "Reading the receipt… " + Math.round((s.done / Math.max(1, s.total)) * 100) + "%"));
             text += r.text + "\n";
           }
-          done = true;
+          done = true; d.readerName = "main reader (PaddleOCR)";
         } catch (e) {
           if (!live()) return;
           reader.paddleFailed = true; text = "";
         }
       }
       if (!done) {
+        d.readerName = "backup reader (Tesseract)";
         reader.onLog = (m) => {
           if (!m) return;
           say(m.status === "recognizing text" ? "Reading the receipt with the backup reader… " + Math.round((m.progress || 0) * 100) + "%" : "Loading the backup reader…");
@@ -1221,6 +1227,13 @@ input[type="text"], input[type="email"], input[type="date"] {
   $("draftClose").addEventListener("click", () => closeDraft(true));
   $("draftSave").addEventListener("click", saveDraft);
   $("readAgain").addEventListener("click", readReceipt);
+  $("rawCopy").addEventListener("click", async () => {
+    const d = state.draft; if (!d || !d.raw) return;
+    const text = (d.readerName ? "Read by the " + d.readerName + ".\n\n" : "") + d.raw;
+    try { await navigator.clipboard.writeText(text); $("rawCopy").textContent = "Copied"; }
+    catch (e) { $("rawCopy").textContent = "Couldn't copy: select the text instead"; }
+    setTimeout(() => { $("rawCopy").textContent = "Copy this text"; }, 2500);
+  });
   $("dMerchant").addEventListener("input", () => { if (state.draft) state.draft.touched.merchant = true; });
   $("dAmount").addEventListener("input", () => { if (state.draft) state.draft.touched.amount = true; renderProjection(); });
   $("dDate").addEventListener("input", () => { if (state.draft) state.draft.touched.date = true; renderProjection(); });
