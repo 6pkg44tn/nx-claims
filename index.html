@@ -284,6 +284,50 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .row-actions { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 0.4rem; }
 .cat-edit { display: grid; gap: 0.5rem; padding: 0.45rem 0; border-top: 1px solid var(--rule); }
 .group > .banner { margin-top: 0.2rem; }
+
+/* budgets and the report */
+.slip[data-level="near"] #budgetFill { background: var(--warn); }
+.slip[data-level="over"] #budgetFill { background: var(--stop); }
+.lines .near dd, .lines .near dt { color: var(--warn); }
+.lines .over dd, .lines .over dt { color: var(--stop); }
+.report-body { display: grid; gap: 1.4rem; padding: 0.6rem 0 0.5rem; }
+.report-body h3 { font-size: var(--t-sm); font-weight: 600; }
+.r-sec { display: grid; gap: 0.6rem; }
+.cbars { display: grid; gap: 0.85rem; }
+.cbar { display: grid; gap: 0.3rem; }
+.cbar-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; font-size: var(--t-sm); }
+.cbar-name { overflow-wrap: anywhere; }
+.cbar-val { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cbar-track { position: relative; height: 10px; }
+.cbar-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ribbon); border-radius: 0 4px 4px 0; min-width: 2px; }
+.cbar-budget { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1.5px dashed var(--ink-2); }
+.cbar-note { font-size: var(--t-xs); color: var(--ink-2); }
+.cbar-note.near { color: var(--warn); font-weight: 600; }
+.cbar-note.over { color: var(--stop); font-weight: 600; }
+.cols { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 150px; align-items: end; border-bottom: 1px solid var(--rule); }
+.col { height: 100%; display: flex; align-items: flex-end; justify-content: center; border: 0; padding: 0; background: transparent; cursor: pointer; border-radius: 2px; }
+.col i { display: block; width: 22px; max-width: 70%; background: var(--ink-2); opacity: 0.45; border-radius: 4px 4px 0 0; min-height: 2px; }
+.col[aria-pressed="true"] i { background: var(--ribbon); opacity: 1; }
+.col:hover i, .col:focus-visible i { opacity: 0.8; }
+.col[aria-pressed="true"]:hover i { opacity: 1; }
+.col-ref { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--ink-2); pointer-events: none; }
+.col-ref span { position: absolute; right: 0; bottom: 2px; font-size: var(--t-xs); color: var(--ink-2); background: var(--paper); padding-left: 0.3rem; font-family: var(--mono); }
+.col-labels { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; font-size: var(--t-xs); color: var(--ink-2); text-align: center; font-family: var(--mono); }
+.readout { font-size: var(--t-sm); display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; align-items: baseline; }
+.readout b { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.6rem; }
+.tile { background: var(--slip); border-radius: 4px; padding: 0.7rem 0.85rem; display: grid; gap: 0.15rem; }
+.tile span { font-size: var(--t-xs); color: var(--ink-2); }
+.tile b { font-size: var(--t-lg); font-weight: 600; }
+.shops-top { display: grid; }
+.shops-top div { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.75rem; padding: 0.4rem 0; border-top: 1px solid var(--rule); font-size: var(--t-sm); align-items: baseline; }
+.shops-top small { color: var(--ink-2); font-family: var(--mono); }
+.shops-top b { font-weight: 500; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.tview summary { font-size: var(--t-sm); color: var(--ink-2); cursor: pointer; min-height: 36px; display: flex; align-items: center; }
+.tview table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+.tview th, .tview td { text-align: right; padding: 0.35rem 0.25rem; border-top: 1px solid var(--rule); }
+.tview th:first-child, .tview td:first-child { text-align: left; }
+.tview th { font-weight: 500; color: var(--ink-2); font-size: var(--t-xs); }
 </style>
 </head>
 <body>
@@ -318,6 +362,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
       <button type="button" class="nav" id="nextMonth" aria-label="Next month">&rsaquo;</button>
     </div>
     <p class="hero"><span class="hero-num" id="heroNum">£0.00</span><span class="hero-of" id="heroOf">spent</span></p>
+    <div class="meter" id="budgetMeter" role="img" hidden><i class="m-sent" id="budgetFill"></i></div>
     <dl class="lines" id="slipLines"></dl>
     <p class="slip-note" id="slipNote" hidden></p>
   </section>
@@ -401,6 +446,11 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     <p class="empty" id="empty" hidden></p>
   </section>
 
+  <details class="settings report" id="report">
+    <summary id="reportTitle">Report</summary>
+    <div class="report-body" id="reportBody"></div>
+  </details>
+
   <details class="settings" id="settings">
     <summary>Settings</summary>
     <div class="settings-body">
@@ -483,6 +533,12 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
       <div class="group">
         <h3 id="catTitle">Categories</h3>
         <p class="hint">Each shop remembers the category you last chose for it. Switch book at the top of the page to see the other book's categories.</p>
+        <div class="field">
+          <label for="bookBudget" id="bookBudgetLabel">Monthly budget for the whole book (£)</label>
+          <input id="bookBudget" type="text" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="No budget" aria-describedby="bookBudgetHint">
+        </div>
+        <p class="hint" id="bookBudgetHint">Leave it empty for no budget. Each category can have its own budget too: tap Edit beside it.</p>
+        <p class="error" id="budgetError" role="alert" hidden></p>
         <div id="catList"></div>
         <div class="field">
           <label for="catNew">New category</label>
@@ -555,7 +611,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.0";
+  const VERSION = "2.1";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -882,7 +938,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     const s = {
       version: 2, book: "personal", useShortcut: false, shops: [],
       cats: { personal: makeCats(DEFAULT_CATS.personal), business: makeCats(DEFAULT_CATS.business) },
-      shopCats: {}, schemes: [nxScheme()], bankMaps: {}, lastBackupAt: 0,
+      shopCats: {}, schemes: [nxScheme()], bankMaps: {}, lastBackupAt: 0, budgets: { personal: 0, business: 0 },
     };
     if (!d || typeof d !== "object") return s;
     if (d.book === "business") s.book = "business";
@@ -895,6 +951,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     if (Array.isArray(d.schemes)) s.schemes = normSchemes(d.schemes);
     if (d.bankMaps && typeof d.bankMaps === "object" && !Array.isArray(d.bankMaps)) s.bankMaps = d.bankMaps;
     if (Number.isFinite(d.lastBackupAt) && d.lastBackupAt > 0) s.lastBackupAt = d.lastBackupAt;
+    if (d.budgets && typeof d.budgets === "object") {
+      for (const b of BOOK_IDS) if (Number.isFinite(d.budgets[b]) && d.budgets[b] > 0 && d.budgets[b] <= 1e10) s.budgets[b] = Math.round(d.budgets[b]);
+    }
     return s;
   }
 
@@ -992,7 +1051,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     draft: null,
     pendingRestore: null,
     editScheme: null, confirmSchemeDelete: false,
-    editCat: null, confirmCatDelete: null,
+    editCat: null, confirmCatDelete: null, reportPick: null,
   };
   const book = () => state.settings.book;
   const catsOf = (b) => state.settings.cats[b];
@@ -1165,15 +1224,34 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     for (const x of rows) byCat.set(x.category, (byCat.get(x.category) || 0) + x.pence);
     const sorted = [...byCat.entries()].sort((p, q) => q[1] - p[1]);
     const shown = sorted.length > 6 ? sorted.slice(0, 5) : sorted, rest = sorted.slice(shown.length);
-    const lines = shown.map(([id, p]) => line(catName(b, id), fmt(p)));
+    const budget = state.settings.budgets[b], level = budgetLevel(spend, budget);
+    $("slip").dataset.level = level;
+    if (budget) $("heroOf").textContent = "spent of " + fmt(budget) + " budget";
+    $("budgetMeter").hidden = !budget;
+    if (budget) {
+      $("budgetFill").style.width = Math.min(100, spend / budget * 100).toFixed(2) + "%";
+      $("budgetMeter").setAttribute("aria-label", fmt(spend) + " spent of the " + fmt(budget) + " budget");
+    }
+    const lines = shown.map(([id, p]) => {
+      const c = catsOf(b).find((k) => k.id === id), cap = c ? c.budgetPence : 0, lv = budgetLevel(p, cap);
+      return line(catName(b, id), fmt(p) + (cap ? " / " + fmt(cap) : ""), lv === "ok" ? null : lv);
+    });
     if (rest.length) lines.push(line(rest.length + " more categories", fmt(rest.reduce((a, r) => a + r[1], 0))));
     if (rows.length) lines.push(line("Spent", fmt(spend), "sum strong"));
+    if (budget) lines.push(line(spend > budget ? "Over budget by" : "Left in budget", fmt(Math.abs(budget - spend)), level === "ok" ? null : level));
     const vat = rows.reduce((a, x) => a + x.vatPence, 0);
     if (b === "business" && vat) lines.push(line("VAT included", fmt(vat)));
     $("slipLines").replaceChildren(...lines); $("slipLines").hidden = !rows.length;
-    const note = rows.length ? "" : "Nothing in the " + bookName(b) + " book for " + month + " yet.";
+    const overCats = catsOf(b).filter((c) => c.budgetPence && (byCat.get(c.id) || 0) > c.budgetPence).map((c) => c.name);
+    let note = rows.length ? "" : "Nothing in the " + bookName(b) + " book for " + month + " yet.";
+    if (budget && level === "over") note = "Over the " + month + " budget.";
+    else if (budget && level === "near") note = "Close to the " + month + " budget.";
+    if (overCats.length) note = (note ? note + " " : "") + listWords(overCats) + (overCats.length === 1 ? " is" : " are") + " over budget.";
     $("slipNote").textContent = note; $("slipNote").hidden = !note;
   }
+
+  function budgetLevel(spend, budget) { return !(budget > 0) ? "ok" : spend > budget ? "over" : spend >= budget * 0.8 ? "near" : "ok"; }
+  function listWords(names) { return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]; }
 
   function renderCash() {
     const schemes = state.settings.schemes, month = monthName(state.month);
@@ -1330,11 +1408,17 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   function catRow(c, n) {
     const b = book();
     if (state.editCat === c.id) {
-      const input = el("input", { type: "text", value: c.name, maxlength: "40", autocomplete: "off", "aria-label": "New name for " + c.name, id: "catRename" });
-      input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); renameCat(c.id, input.value); } });
-      return el("div", { class: "cat-edit" }, input, el("div", { class: "actions" },
-        el("button", { type: "button", class: "btn tiny", onclick: () => renameCat(c.id, input.value) }, "Save name"),
-        el("button", { type: "button", class: "btn tiny", onclick: () => { state.editCat = null; renderSettings(); } }, "Cancel")));
+      const input = el("input", { type: "text", value: c.name, maxlength: "40", autocomplete: "off", id: "catRename" });
+      const money = el("input", { type: "text", inputmode: "decimal", value: c.budgetPence ? (c.budgetPence / 100).toFixed(2) : "", maxlength: "12", autocomplete: "off", placeholder: "No budget", id: "catBudget" });
+      const save = () => saveCat(c.id, input.value, money.value);
+      for (const f of [input, money]) f.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } });
+      return el("div", { class: "cat-edit" },
+        el("div", { class: "pair" },
+          el("div", { class: "field" }, el("label", { for: "catRename" }, "Name"), input),
+          el("div", { class: "field" }, el("label", { for: "catBudget" }, "Monthly budget (£)"), money)),
+        el("div", { class: "actions" },
+          el("button", { type: "button", class: "btn tiny", onclick: save }, "Save"),
+          el("button", { type: "button", class: "btn tiny", onclick: () => { state.editCat = null; renderSettings(); } }, "Cancel")));
     }
     if (state.confirmCatDelete === c.id) {
       return el("div", { class: "banner" },
@@ -1345,9 +1429,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     }
     return el("div", { class: "shop-row" },
       el("b", null, c.name),
-      el("small", null, n ? plural(n, "expense", "expenses") : "Not used yet"),
+      el("small", null, (n ? plural(n, "expense", "expenses") : "Not used yet") + (c.budgetPence ? " · budget " + fmt(c.budgetPence) + " a month" : "")),
       el("div", { class: "row-actions" },
-        el("button", { type: "button", class: "btn tiny", "aria-label": "Rename " + c.name, onclick: () => { state.editCat = c.id; state.confirmCatDelete = null; renderSettings(); const i = $("catRename"); if (i) { i.focus(); i.select(); } } }, "Rename"),
+        el("button", { type: "button", class: "btn tiny", "aria-label": "Edit " + c.name, onclick: () => { state.editCat = c.id; state.confirmCatDelete = null; renderSettings(); const i = $("catRename"); if (i) i.focus(); } }, "Edit"),
         c.id === "other" ? null : el("button", { type: "button", class: "btn tiny", "aria-label": "Remove " + c.name, onclick: () => { state.confirmCatDelete = c.id; state.editCat = null; renderSettings(); } }, "Remove")));
   }
   function seToggles() {
@@ -1373,7 +1457,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     }
     const counts = new Map();
     for (const x of state.expenses) if (x.book === b) counts.set(x.category, (counts.get(x.category) || 0) + 1);
-    $("catTitle").textContent = "Categories for the " + bookName(b) + " book";
+    $("catTitle").textContent = "Categories and budgets for the " + bookName(b) + " book";
+    $("bookBudgetLabel").textContent = "Monthly budget for the whole " + bookName(b) + " book (£)";
+    setField("bookBudget", s.budgets[b] ? (s.budgets[b] / 100).toFixed(2) : "");
     $("catList").replaceChildren(...catsOf(b).map((c) => catRow(c, counts.get(c.id) || 0)));
     $("sShortcut").checked = !!s.useShortcut;
     $("shopList").replaceChildren(...s.shops.map((shop) =>
@@ -1400,7 +1486,92 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     if (show) $("backupNudgeText").textContent = (s.lastBackupAt ? "Your last backup was " + days + " days ago." : "You haven't made a backup yet.") +
       " Your expenses are kept only on this phone, so a backup file keeps them safe if its storage is ever cleared.";
   }
-  function renderAll() { renderBooks(); renderSlip(); renderCash(); renderList(); renderSettings(); renderNudge(); if (state.draft) renderDraft(); }
+  function renderAll() { renderBooks(); renderSlip(); renderCash(); renderList(); renderReport(); renderSettings(); renderNudge(); if (state.draft) renderDraft(); }
+
+  /* ---------- the report ---------- */
+  function monthTotal(b, key) { let t = 0; for (const x of state.expenses) if (x.book === b && x.date.slice(0, 7) === key) t += x.pence; return t; }
+  /* estimated cashback for one month across every scheme, each held to its own cap */
+  function monthCashback(key) {
+    let t = 0;
+    for (const sc of state.settings.schemes) { const cb = schemeTally(state.expenses, sc, key).cb; t += sc.capPence > 0 ? Math.min(cb, sc.capPence) : cb; }
+    return t;
+  }
+  function tableView(head, rows) {
+    return el("details", { class: "tview" }, el("summary", null, "Show as a table"),
+      el("table", null, el("thead", null, el("tr", null, head.map((h) => el("th", { scope: "col" }, h)))),
+        el("tbody", null, rows.map((r) => el("tr", null, r.map((v, i) => (i === 0 ? el("th", { scope: "row" }, v) : el("td", null, v))))))));
+  }
+  function categoryBars(b, rows) {
+    const spent = new Map();
+    for (const x of rows) spent.set(x.category, (spent.get(x.category) || 0) + x.pence);
+    const items = catsOf(b).map((c) => ({ c, p: spent.get(c.id) || 0 })).filter((it) => it.p > 0 || it.c.budgetPence > 0).sort((p, q) => q.p - p.p || q.c.budgetPence - p.c.budgetPence);
+    const scale = Math.max(1, ...items.map((it) => Math.max(it.p, it.c.budgetPence)));
+    const bars = items.map(({ c, p }) => {
+      const cap = c.budgetPence, lv = budgetLevel(p, cap);
+      let note = "";
+      if (cap) note = p > cap ? "Over budget by " + fmt(p - cap) : fmt(cap - p) + " left of the " + fmt(cap) + " budget";
+      return el("div", { class: "cbar" },
+        el("div", { class: "cbar-top" }, el("span", { class: "cbar-name" }, c.name), el("span", { class: "cbar-val" }, fmt(p))),
+        el("div", { class: "cbar-track", "aria-hidden": "true" },
+          p ? el("i", { class: "cbar-fill", style: "width:" + (p / scale * 100).toFixed(2) + "%" }) : null,
+          cap ? el("b", { class: "cbar-budget", style: "left:" + (cap / scale * 100).toFixed(2) + "%" }) : null),
+        note ? el("p", { class: "cbar-note" + (lv === "ok" ? "" : " " + lv) }, note) : null);
+    });
+    return [el("div", { class: "cbars" }, bars),
+      items.some((it) => it.c.budgetPence) ? el("p", { class: "hint" }, "The dashed mark on a bar is that category's budget.") : null,
+      tableView(["Category", "Spent", "Budget"], items.map(({ c, p }) => [c.name, fmt(p), c.budgetPence ? fmt(c.budgetPence) : "—"]))];
+  }
+  function topShops(rows) {
+    const by = new Map();
+    for (const x of rows) {
+      const k = looseKey(x.merchant) || "?", e = by.get(k) || { name: x.merchant || "Unnamed shop", n: 0, p: 0 };
+      e.n += 1; e.p += x.pence; by.set(k, e);
+    }
+    const list = [...by.values()].sort((p, q) => q.p - p.p).slice(0, 8);
+    return el("div", { class: "shops-top" }, list.map((e) => el("div", null, el("span", null, e.name), el("small", null, "×" + e.n), el("b", null, fmt(e.p)))));
+  }
+  function trendChart(b) {
+    const keys = [5, 4, 3, 2, 1, 0].map((i) => shiftMonth(state.month, -i)), vals = keys.map((k) => monthTotal(b, k));
+    const budget = state.settings.budgets[b], max = Math.max(1, budget, ...vals) * 1.08;
+    const pick = keys.includes(state.reportPick) ? state.reportPick : state.month, at = keys.indexOf(pick);
+    const label = (k) => monthName(k) + " " + k.slice(0, 4);
+    const cols = el("div", { class: "cols", role: "group", "aria-label": "Spending in the last six months" },
+      keys.map((k, i) => el("button", { type: "button", class: "col", "aria-pressed": String(k === pick), "aria-label": label(k) + ", " + fmt(vals[i]) + " spent",
+        onclick: () => { state.reportPick = k; renderReport(); const btn = $("reportBody").querySelectorAll(".col")[i]; if (btn) btn.focus({ preventScroll: true }); } },
+        el("i", { style: "height:" + (vals[i] / max * 100).toFixed(2) + "%" }))),
+      budget ? el("div", { class: "col-ref", style: "bottom:" + (budget / max * 100).toFixed(2) + "%" }, el("span", null, "Budget " + fmt(budget))) : null);
+    const avg = Math.round(vals.reduce((a, v) => a + v, 0) / vals.length);
+    const readout = el("p", { class: "readout" }, el("span", null, label(pick)), el("b", null, fmt(vals[at])),
+      pick !== state.month ? el("button", { type: "button", class: "link", onclick: () => goMonth(pick) }, "Show this month") : null);
+    return [cols, el("div", { class: "col-labels", "aria-hidden": "true" }, keys.map((k) => el("span", null, monthName(k).slice(0, 3)))), readout,
+      el("p", { class: "hint" }, "Average over these six months: " + fmt(avg) + ". Tap a month to see its total."),
+      tableView(["Month", "Spent"].concat(budget ? ["Budget"] : []), keys.map((k, i) => [label(k), fmt(vals[i])].concat(budget ? [fmt(budget)] : [])))];
+  }
+  function yearTiles(b) {
+    const y = state.month.slice(0, 4), keys = [];
+    for (let m = 1; m <= Number(state.month.slice(5, 7)); m++) keys.push(y + "-" + pad(m));
+    const inYear = state.expenses.filter((x) => x.book === b && x.date.slice(0, 4) === y && x.date.slice(0, 7) <= state.month);
+    const spent = inYear.reduce((a, x) => a + x.pence, 0), vat = inYear.reduce((a, x) => a + x.vatPence, 0);
+    const cb = keys.reduce((a, k) => a + monthCashback(k), 0);
+    const tile = (label, value) => el("div", { class: "tile" }, el("span", null, label), el("b", null, value));
+    return el("div", { class: "tiles" },
+      tile("Spent, " + bookName(b), fmt(spent)),
+      b === "business" ? tile("VAT included", fmt(vat)) : null,
+      state.settings.schemes.length ? tile("Cashback, all books", fmt(cb)) : null);
+  }
+  function renderReport() {
+    const det = $("report"), b = book(), month = monthName(state.month), key = state.month;
+    $("reportTitle").textContent = "Report for " + month + " " + key.slice(0, 4);
+    if (!det.open) { $("reportBody").replaceChildren(); return; }
+    const rows = monthRows(b, key), sec = (title, ...kids) => el("section", { class: "r-sec" }, el("h3", null, title), ...kids);
+    $("reportBody").replaceChildren(
+      sec("Where it went in " + month,
+        ...(rows.length || catsOf(b).some((c) => c.budgetPence) ? categoryBars(b, rows) : [el("p", { class: "hint" }, "Nothing in the " + bookName(b) + " book for " + month + " yet.")])),
+      rows.length ? sec("Top shops in " + month, topShops(rows)) : null,
+      sec("The last six months", ...trendChart(b)),
+      sec(key.slice(0, 4) + " so far, to the end of " + month, yearTiles(b),
+        state.settings.schemes.length ? el("p", { class: "hint" }, "Cashback is an estimate: each scheme's rate times the totals logged, held to its monthly cap.") : null));
+  }
 
   /* ---------- expense actions ---------- */
   function setBook(b) {
@@ -1859,11 +2030,12 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     $("catNew").value = "";
     saveSettings(); renderSettings(); if (state.draft && state.draft.book === b) fillCats(state.draft);
   }
-  function renameCat(id, value) {
-    const b = book(), name = cleanName(value, 40);
-    if (!name) return;
+  function saveCat(id, value, budgetText) {
+    const b = book(), name = cleanName(value, 40), raw = String(budgetText || "").trim(), budget = raw ? parsePounds(raw) : 0;
+    if (!name) { toast("Give the category a name."); return; }
     if (catsOf(b).some((c) => c.id !== id && c.name.toLowerCase() === name.toLowerCase())) { toast("There's already a category called " + name + "."); return; }
-    state.settings.cats[b] = catsOf(b).map((c) => (c.id === id ? { ...c, name } : c));
+    if (budget == null) { toast("Enter the budget in pounds, like 150, or leave it empty."); return; }
+    state.settings.cats[b] = catsOf(b).map((c) => (c.id === id ? { ...c, name, budgetPence: budget } : c));
     state.editCat = null; saveSettings(); renderAll();
     if (state.draft && state.draft.book === b) fillCats(state.draft);
   }
@@ -1935,8 +2107,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   /* ---------- wiring ---------- */
   const labelKey = (inputId) => (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $(inputId).click(); } };
   $("bookSeg").addEventListener("click", (e) => { const btn = e.target.closest("button[data-book]"); if (btn) setBook(btn.dataset.book); });
-  $("prevMonth").addEventListener("click", () => { state.month = shiftMonth(state.month, -1); state.openId = null; renderSlip(); renderCash(); renderList(); });
-  $("nextMonth").addEventListener("click", () => { state.month = shiftMonth(state.month, 1); state.openId = null; renderSlip(); renderCash(); renderList(); });
+  function goMonth(key) { state.month = key; state.openId = null; state.reportPick = null; renderSlip(); renderCash(); renderList(); renderReport(); }
+  $("prevMonth").addEventListener("click", () => goMonth(shiftMonth(state.month, -1)));
+  $("nextMonth").addEventListener("click", () => goMonth(shiftMonth(state.month, 1)));
   $("photoLabel").addEventListener("keydown", labelKey("photoInput"));
   $("vClose").addEventListener("click", closeViewer);
   $("vPrev").addEventListener("click", () => stepPhoto(-1));
@@ -1981,6 +2154,12 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   $("seDeleteYes").addEventListener("click", deleteScheme);
   for (const id of ["seShopsAll", "seShopsListed", "seClaimEmail", "seClaimNone"]) $(id).addEventListener("change", seToggles);
   $("catAdd").addEventListener("click", addCat);
+  $("bookBudget").addEventListener("change", (e) => {
+    const raw = e.target.value.trim(), p = raw ? parsePounds(raw) : 0, err = $("budgetError");
+    if (p == null) { err.textContent = "Enter the budget in pounds, like 800, or leave it empty for none."; err.hidden = false; return; }
+    err.hidden = true; state.settings.budgets[book()] = p; saveSettings(); renderAll();
+  });
+  $("report").addEventListener("toggle", () => { LS.set("nxe.reportOpen", $("report").open); renderReport(); });
   $("catNew").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addCat(); } });
   $("sShortcut").addEventListener("change", (e) => { state.settings.useShortcut = e.target.checked; saveSettings(); renderList(); });
   $("sShopAdd").addEventListener("click", addShop);
@@ -1999,6 +2178,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   $("installTip").hidden = standalone || LS.get("nxc.tipHidden", false) === true;
   $("installTipClose").addEventListener("click", () => { LS.set("nxc.tipHidden", true); $("installTip").hidden = true; });
   $("version").textContent = "Version " + VERSION + ".";
+  $("report").open = LS.get("nxe.reportOpen", false) === true;
   renderAll();
   if (store.migrated) toast("Your receipts are now expenses in the Personal book, with their NX Rewards claims kept as they were.", 8000);
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
