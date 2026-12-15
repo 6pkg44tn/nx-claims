@@ -53,12 +53,14 @@ self.addEventListener("fetch", (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     if (isPage) {
+      const stored = async () => (await cache.match("index.html")) || (await cache.match("./"));
       try {
         const fresh = await fetch(req);
-        if (fresh && fresh.ok) cache.put("index.html", fresh.clone());
-        return fresh;
+        if (fresh && fresh.ok) { cache.put("index.html", fresh.clone()); return fresh; }
+        /* the site answered with an error (for example while it is being moved): open the stored copy */
+        return (await stored()) || fresh;
       } catch (err) {
-        return (await cache.match("index.html")) || (await cache.match("./")) || Response.error();
+        return (await stored()) || Response.error();
       }
     }
     const store = isReaderFile(url.pathname) ? await caches.open(READER_CACHE) : cache;
