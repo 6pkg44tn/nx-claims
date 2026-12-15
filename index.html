@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>NX Receipt Claims</title>
+<title>NX Expenses</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -233,52 +233,117 @@ input[type="text"], input[type="email"], input[type="date"] {
   background: var(--ink); color: var(--paper); font-size: var(--t-sm); font-weight: 500; text-align: center;
 }
 @media (prefers-reduced-motion: reduce) { .meter i { transition: none; } .read[data-state="reading"]::before { animation: none; } }
+
+/* version 2: books, categories, reward schemes */
+.seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1.5px solid var(--ink); border-radius: 4px; overflow: hidden; justify-self: start; }
+.seg button { min-height: 42px; min-width: 6.5rem; padding: 0.3rem 1rem; border: 0; background: transparent; font-weight: 500; cursor: pointer; }
+.seg button + button { border-left: 1.5px solid var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 600; }
+.select { position: relative; }
+.select::after { content: ""; position: absolute; right: 0.95rem; top: 50%; width: 0.45rem; height: 0.45rem; border-right: 2px solid var(--ink-2); border-bottom: 2px solid var(--ink-2); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+select, textarea {
+  width: 100%; min-width: 0; min-height: 46px; padding: 0.4rem 0.7rem;
+  border: 1.5px solid var(--rule); border-radius: 4px; background: var(--slip); color: var(--ink);
+  font: inherit; font-size: 1rem; -webkit-appearance: none; appearance: none;
+}
+select { padding-right: 2.2rem; }
+textarea { min-height: 9rem; line-height: 1.4; resize: vertical; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ticks { display: grid; gap: 0.45rem; }
+.ticks legend { font-size: var(--t-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); font-weight: 500; padding: 0; margin-bottom: 0.35rem; }
+.toggle input[type="radio"] { accent-color: var(--ribbon); }
+.btn.tiny.danger { border-color: var(--stop); color: var(--stop); }
+.r-shop { display: grid; }
+.r-cat { font-size: var(--t-xs); color: var(--ink-2); font-weight: 400; }
+.state.none { padding: 0; }
+.p-note { font-size: var(--t-sm); overflow-wrap: anywhere; }
+.claim-box { display: grid; gap: 0.7rem; border-top: 1px dashed var(--rule); padding-top: 0.8rem; }
+
+.cash { display: grid; gap: 0.6rem; }
+.cash h2 { font-size: var(--t-md); font-weight: 600; }
+.cash-list { display: grid; gap: 0.6rem; }
+.cb { background: var(--slip); padding: 0.85rem 1rem; display: grid; gap: 0.45rem; border-radius: 4px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.cb-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; font-family: var(--sans); }
+.cb-head b { font-weight: 600; overflow-wrap: anywhere; }
+.cb-head span { font-family: var(--mono); font-size: var(--t-xs); color: var(--ink-2); white-space: nowrap; }
+.cb-num { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.5rem; }
+.cb-big { font-size: var(--t-lg); font-weight: 600; }
+.cb-lines { font-size: var(--t-xs); color: var(--ink-2); }
+.cb-note { font-family: var(--sans); font-size: var(--t-sm); color: var(--ink-2); }
+.cb[data-level="near"] .m-sent { background: var(--warn); }
+.cb[data-level="near"] .m-ready { background: repeating-linear-gradient(135deg, var(--warn) 0 2px, transparent 2px 5px); }
+.cb[data-level="near"] .cb-note { color: var(--warn); }
+.cb[data-level="over"] .m-sent { background: var(--stop); }
+.cb[data-level="over"] .m-ready { background: repeating-linear-gradient(135deg, var(--stop) 0 2px, transparent 2px 5px); }
+.cb[data-level="over"] .cb-note { color: var(--stop); }
+.projection { white-space: pre-line; }
+
+.editor { border: 1.5px solid var(--rule); border-radius: 4px; padding: 0.9rem; display: grid; gap: 0.85rem; }
+.editor h4 { margin: 0; font-size: var(--t-sm); font-weight: 600; }
+.email-fields { display: grid; gap: 0.85rem; }
+.row-actions { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 0.4rem; }
+.cat-edit { display: grid; gap: 0.5rem; padding: 0.45rem 0; border-top: 1px solid var(--rule); }
+.group > .banner { margin-top: 0.2rem; }
 </style>
 </head>
 <body>
 <div class="app">
   <header class="top">
-    <p class="eyebrow" id="eyebrow">Offline cashback at 2%</p>
-    <h1>NX Receipt Claims</h1>
-    <p class="sub">Log an in-store receipt, check the month against your cap, and get the claim email ready to send.</p>
+    <p class="eyebrow">Kept on this phone</p>
+    <h1>Expenses and cashback</h1>
+    <p class="sub">Log receipts and spending in a Personal or a Business book, and keep track of cashback claims such as NX Rewards.</p>
   </header>
 
   <div class="banner" id="installTip" hidden>
     <p>To use this as an app: tap Share, then Add to Home Screen. Set it up after opening it from the new icon, because the icon keeps its own separate log.</p>
     <button type="button" class="btn tiny" id="installTipClose">Hide this</button>
   </div>
+  <div class="banner" id="backupNudge" hidden>
+    <p id="backupNudgeText"></p>
+    <div class="actions">
+      <button type="button" class="btn tiny" id="backupNudgeBtn">Back up now</button>
+      <button type="button" class="btn tiny" id="backupNudgeLater">Remind me in a week</button>
+    </div>
+  </div>
 
-  <section class="slip" id="slip" data-level="ok" aria-labelledby="slipMonth">
+  <div class="seg" id="bookSeg" role="group" aria-label="Which book to show">
+    <button type="button" data-book="personal">Personal</button>
+    <button type="button" data-book="business">Business</button>
+  </div>
+
+  <section class="slip" id="slip" data-level="ok">
     <div class="slip-head">
       <button type="button" class="nav" id="prevMonth" aria-label="Previous month">&lsaquo;</button>
       <h2 id="slipMonth">&nbsp;</h2>
       <button type="button" class="nav" id="nextMonth" aria-label="Next month">&rsaquo;</button>
     </div>
-    <p class="hero"><span class="hero-num" id="heroCb">£0.00</span><span class="hero-of" id="heroOf">cashback this month</span></p>
-    <div class="meter" id="meter" role="img" aria-label="No cashback logged yet"><i class="m-sent" id="mSent"></i><i class="m-ready" id="mReady"></i></div>
-    <dl class="lines">
-      <div><dt>Sent <small id="nSent"></small></dt><dd id="lSent">£0.00</dd></div>
-      <div><dt>To send <small id="nReady"></small></dt><dd id="lReady">£0.00</dd></div>
-      <div class="sum"><dt>Spend</dt><dd id="lSpend">£0.00</dd></div>
-      <div class="strong"><dt id="lCbLabel">Cashback at 2%</dt><dd id="lCb">£0.00</dd></div>
-      <div id="leftRow"><dt>Left before cap</dt><dd id="lLeft">£0.00</dd></div>
-    </dl>
-    <p class="slip-note" id="capNote" hidden></p>
+    <p class="hero"><span class="hero-num" id="heroNum">£0.00</span><span class="hero-of" id="heroOf">spent</span></p>
+    <dl class="lines" id="slipLines"></dl>
+    <p class="slip-note" id="slipNote" hidden></p>
   </section>
 
-  <section class="add" aria-label="Add a receipt">
+  <section class="cash" id="cash" aria-labelledby="cashTitle" hidden>
+    <h2 id="cashTitle">Cashback</h2>
+    <div class="cash-list" id="cashList"></div>
+  </section>
+
+  <section class="add" aria-label="Add an expense">
     <div class="add-row">
       <label class="btn primary" for="photoInput" id="photoLabel" role="button" tabindex="0">Add a receipt photo</label>
       <input class="vh" id="photoInput" type="file" accept="image/*" multiple tabindex="-1">
       <button type="button" class="btn quiet" id="manualBtn">Enter without a photo</button>
     </div>
-    <p class="hint">Take the photo here or pick one from your library. It is kept with the receipt on this phone until you delete it.</p>
+    <p class="hint">Take the photo here or pick one from your library. It is kept with the expense on this phone until you delete it.</p>
   </section>
 
   <section class="draft" id="draft" hidden aria-labelledby="draftTitle">
     <div class="draft-head">
-      <h2 id="draftTitle">New receipt</h2>
+      <h2 id="draftTitle">New expense</h2>
       <button type="button" class="link" id="draftClose">Discard</button>
+    </div>
+    <div class="seg" id="dBook" role="group" aria-label="Book for this expense">
+      <button type="button" data-book="personal">Personal</button>
+      <button type="button" data-book="business">Business</button>
     </div>
     <div class="thumbs" id="thumbs" hidden></div>
     <p class="read" id="readStatus" hidden></p>
@@ -289,7 +354,7 @@ input[type="text"], input[type="email"], input[type="date"] {
     </div>
     <div class="pair">
       <div class="field">
-        <label for="dAmount">Receipt total (£)</label>
+        <label for="dAmount">Total (£)</label>
         <input id="dAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" maxlength="12">
       </div>
       <div class="field">
@@ -298,10 +363,28 @@ input[type="text"], input[type="email"], input[type="date"] {
         <p class="field-note" id="dDateNote" hidden>Not found on the receipt, so this is today's date. Check it.</p>
       </div>
     </div>
+    <div class="pair">
+      <div class="field">
+        <label for="dCat">Category</label>
+        <div class="select"><select id="dCat"></select></div>
+      </div>
+      <div class="field" id="dVatWrap" hidden>
+        <label for="dVat">VAT included (£)</label>
+        <input id="dVat" type="text" inputmode="decimal" autocomplete="off" placeholder="Optional" maxlength="12">
+      </div>
+    </div>
+    <div class="field">
+      <label for="dNote">Note</label>
+      <input id="dNote" type="text" autocomplete="off" maxlength="300" placeholder="Optional">
+    </div>
+    <fieldset class="ticks" id="dClaims">
+      <legend>Cashback to claim</legend>
+      <div class="ticks" id="dClaimList"></div>
+    </fieldset>
     <p class="projection" id="projection" data-level="ok" hidden></p>
     <p class="error" id="draftError" role="alert" hidden></p>
     <div class="actions">
-      <button type="button" class="btn primary grow" id="draftSave">Save and prepare email</button>
+      <button type="button" class="btn primary grow" id="draftSave">Save</button>
       <button type="button" class="btn quiet" id="readAgain" hidden>Read the photo again</button>
     </div>
     <details class="raw" id="rawWrap" hidden>
@@ -313,7 +396,7 @@ input[type="text"], input[type="email"], input[type="date"] {
   </section>
 
   <section class="log" aria-labelledby="logTitle">
-    <h2 id="logTitle">Receipts</h2>
+    <h2 id="logTitle">Expenses</h2>
     <ul id="list"></ul>
     <p class="empty" id="empty" hidden></p>
   </section>
@@ -321,29 +404,96 @@ input[type="text"], input[type="email"], input[type="date"] {
   <details class="settings" id="settings">
     <summary>Settings</summary>
     <div class="settings-body">
-      <div class="field">
-        <label for="sMember">NX Membership ID</label>
-        <input id="sMember" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60">
+      <div class="group" id="schemesGroup">
+        <h3>Cashback and reward schemes</h3>
+        <p class="hint">Each scheme has its own rate and monthly cap. A new expense is ticked for a scheme automatically when the scheme applies to it, and you can change the ticks on any expense.</p>
+        <div id="schemeList"></div>
+        <div class="actions"><button type="button" class="btn tiny" id="schemeAdd">Add a scheme</button></div>
+        <form class="editor" id="schemeEditor" hidden novalidate>
+          <h4 id="seTitle">New scheme</h4>
+          <div class="field">
+            <label for="seName">Name</label>
+            <input id="seName" type="text" autocomplete="off" autocapitalize="words" maxlength="40">
+          </div>
+          <div class="pair">
+            <div class="field">
+              <label for="seRate">Cashback rate (%)</label>
+              <input id="seRate" type="text" inputmode="decimal" autocomplete="off" maxlength="6">
+            </div>
+            <div class="field">
+              <label for="seCap">Monthly cap (£)</label>
+              <input id="seCap" type="text" inputmode="decimal" autocomplete="off" maxlength="10" aria-describedby="seCapHint">
+            </div>
+          </div>
+          <p class="hint" id="seCapHint">The most cashback the scheme pays in a month. Use 0 for no cap.</p>
+          <fieldset class="ticks">
+            <legend>Tick it automatically for</legend>
+            <label class="toggle"><input type="checkbox" id="seBookP"><span>Personal expenses</span></label>
+            <label class="toggle"><input type="checkbox" id="seBookB"><span>Business expenses</span></label>
+          </fieldset>
+          <fieldset class="ticks">
+            <legend>Shops it applies to</legend>
+            <label class="toggle"><input type="radio" name="seShopsMode" id="seShopsAll" value="all"><span>Every shop</span></label>
+            <label class="toggle"><input type="radio" name="seShopsMode" id="seShopsListed" value="listed"><span>Only these shops</span></label>
+            <div class="field" id="seShopsWrap">
+              <label for="seShops">Shops (commas between)</label>
+              <input id="seShops" type="text" autocomplete="off" autocapitalize="words" maxlength="600">
+            </div>
+          </fieldset>
+          <fieldset class="ticks">
+            <legend>How you claim it</legend>
+            <label class="toggle"><input type="radio" name="seClaimBy" id="seClaimEmail" value="email"><span>Send a claim email</span></label>
+            <label class="toggle"><input type="radio" name="seClaimBy" id="seClaimNone" value="none"><span>Nothing to send: just keep track of it</span></label>
+          </fieldset>
+          <div class="email-fields" id="seEmailWrap">
+            <div class="field">
+              <label for="seEmail">Claims email address</label>
+              <input id="seEmail" type="email" autocomplete="off" autocapitalize="off" maxlength="120">
+            </div>
+            <div class="field">
+              <label for="seMember">Membership ID</label>
+              <input id="seMember" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60">
+            </div>
+            <div class="field">
+              <label for="seSubject">Email subject</label>
+              <input id="seSubject" type="text" autocomplete="off" maxlength="200">
+            </div>
+            <div class="field">
+              <label for="seBody">Email message</label>
+              <textarea id="seBody" maxlength="2000" rows="8"></textarea>
+            </div>
+            <p class="hint">Words in curly brackets are filled in for each expense: {date}, {shop}, {amount} and {member} (your membership ID).</p>
+          </div>
+          <p class="error" id="seError" role="alert" hidden></p>
+          <div class="actions">
+            <button type="submit" class="btn primary" id="seSave">Save scheme</button>
+            <button type="button" class="btn quiet" id="seCancel">Cancel</button>
+            <button type="button" class="btn tiny danger" id="seDelete">Delete scheme</button>
+          </div>
+          <div class="banner" id="seDeleteConfirm" hidden>
+            <p id="seDeleteText"></p>
+            <div class="actions">
+              <button type="button" class="btn danger" id="seDeleteYes">Delete it</button>
+              <button type="button" class="btn quiet" id="seDeleteNo">Keep it</button>
+            </div>
+          </div>
+        </form>
       </div>
-      <div class="field">
-        <label for="sEmail">Claims email address</label>
-        <input id="sEmail" type="email" autocomplete="off" autocapitalize="off" maxlength="120">
-      </div>
-      <div class="pair">
+
+      <div class="group">
+        <h3 id="catTitle">Categories</h3>
+        <p class="hint">Each shop remembers the category you last chose for it. Switch book at the top of the page to see the other book's categories.</p>
+        <div id="catList"></div>
         <div class="field">
-          <label for="sCap">Monthly cashback cap (£)</label>
-          <input id="sCap" type="text" inputmode="decimal" autocomplete="off" maxlength="10">
+          <label for="catNew">New category</label>
+          <input id="catNew" type="text" autocomplete="off" autocapitalize="sentences" maxlength="40">
         </div>
-        <div class="field">
-          <label for="sRate">Cashback rate (%)</label>
-          <input id="sRate" type="text" inputmode="decimal" autocomplete="off" maxlength="6">
-        </div>
+        <div class="actions"><button type="button" class="btn tiny" id="catAdd">Add category</button></div>
       </div>
-      <p class="error" id="settingsError" role="alert" hidden></p>
 
       <div class="group">
         <h3>Sending with the photo</h3>
-        <label class="toggle"><input type="checkbox" id="sShortcut"><span>Use my NX Send shortcut, so the photo is attached for me</span></label>
+        <label class="toggle"><input type="checkbox" id="sShortcut"><span>Use my NX Send shortcut, so the photo is attached for me (NX Rewards claims only)</span></label>
         <p class="hint">This needs a small shortcut in the Shortcuts app. <a href="send-shortcut.html">How to set it up</a></p>
       </div>
 
@@ -352,7 +502,7 @@ input[type="text"], input[type="email"], input[type="date"] {
         <p class="hint">Common UK shops are recognised without being added here. Add a shop when its receipts aren't picked up, with what the receipt prints if that differs, such as M&amp;S for Marks and Spencer. Your list is checked first.</p>
         <div id="shopList"></div>
         <div class="field">
-          <label for="sShopNew">Shop name, as you want it in the email</label>
+          <label for="sShopNew">Shop name, as you want it to appear</label>
           <input id="sShopNew" type="text" autocomplete="off" autocapitalize="words" maxlength="60">
         </div>
         <div class="field">
@@ -364,17 +514,17 @@ input[type="text"], input[type="email"], input[type="date"] {
 
       <div class="group">
         <h3>Backup</h3>
-        <p class="hint" id="backupNote">The log lives only on this phone. A backup file holds your settings and receipts, without the photos.</p>
+        <p class="hint" id="backupNote">Your expenses live only on this phone. A backup file holds your settings and expenses, without the photos.</p>
         <div class="actions">
-          <button type="button" class="btn tiny" id="backupBtn">Back up the log</button>
+          <button type="button" class="btn tiny" id="backupBtn">Back up</button>
           <label class="btn tiny" for="restoreInput" id="restoreLabel" role="button" tabindex="0">Restore from a backup</label>
           <input class="vh" id="restoreInput" type="file" accept=".json,application/json" tabindex="-1">
-          <button type="button" class="btn tiny" id="purgeBtn">Delete photos of sent receipts</button>
+          <button type="button" class="btn tiny" id="purgeBtn">Delete photos of claimed expenses</button>
         </div>
         <div class="banner" id="restoreConfirm" hidden>
           <p id="restoreText"></p>
           <div class="actions">
-            <button type="button" class="btn danger" id="restoreYes">Replace the log</button>
+            <button type="button" class="btn danger" id="restoreYes">Replace what's here</button>
             <button type="button" class="btn quiet" id="restoreNo">Keep what's here</button>
           </div>
         </div>
@@ -383,8 +533,8 @@ input[type="text"], input[type="email"], input[type="date"] {
   </details>
 
   <footer class="foot">
-    <p>Everything stays on this phone: the log, your Membership ID and the photos. The receipt is read on the phone too, so nothing is uploaded. Nothing leaves until you send an email yourself.</p>
-    <p>Cashback here is an estimate: your rate times the receipt totals you logged. The cap is the figure you set, not one this app has checked with NX Rewards.</p>
+    <p>Everything stays on this phone: your expenses, settings and photos. Receipts are read on the phone too, so nothing is uploaded. Nothing leaves until you send an email or save a file yourself.</p>
+    <p>Cashback figures are estimates: each scheme's rate times the totals you logged. Caps are the figures you set, not ones checked with the schemes.</p>
     <p>A personal tool, not affiliated with NX Rewards or National Express. <span id="version"></span></p>
   </footer>
 </div>
@@ -405,13 +555,12 @@ input[type="text"], input[type="email"], input[type="date"] {
 <script>
 (() => {
   "use strict";
-  const VERSION = "1.5";
+  const VERSION = "2.0";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
   const pad = (n) => String(n).padStart(2, "0");
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  const DEFAULTS = { memberId: "", email: "cashback@nxrewards.com", capPence: 2000, rateBp: 200, useShortcut: false };
   const SHORTCUT_NAME = "NX Send";
   const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -470,13 +619,15 @@ input[type="text"], input[type="email"], input[type="date"] {
   function cashback(spendPence, rateBp) { return Math.round(spendPence * rateBp / 10000); }
   function rateLabel(bp) { return String(bp / 100) + "%"; }
 
-  function tally(claims, month, capPence, rateBp, skipId) {
+  /* one scheme's month: what has been sent or confirmed, and what is still to claim */
+  function schemeTally(expenses, sc, month, skipId) {
     let sent = 0, ready = 0, nSent = 0, nReady = 0;
-    for (const c of claims) {
-      if (c.id === skipId || c.date.slice(0, 7) !== month) continue;
-      if (c.status === "sent") { sent += c.pence; nSent += 1; } else { ready += c.pence; nReady += 1; }
+    for (const x of expenses) {
+      if (x.id === skipId || x.date.slice(0, 7) !== month) continue;
+      const c = x.claims.find((k) => k.scheme === sc.id); if (!c) continue;
+      if (c.status === "sent") { sent += x.pence; nSent += 1; } else { ready += x.pence; nReady += 1; }
     }
-    const spend = sent + ready;
+    const spend = sent + ready, rateBp = sc.rateBp, capPence = sc.capPence;
     const cb = cashback(spend, rateBp), cbSent = cashback(sent, rateBp);
     const spendToCap = capPence > 0 && rateBp > 0 ? Math.max(0, Math.ceil(capPence * 10000 / rateBp) - spend) : 0;
     return { sent, ready, nSent, nReady, spend, cb, cbSent, left: Math.max(0, capPence - cb), spendToCap };
@@ -657,51 +808,208 @@ input[type="text"], input[type="email"], input[type="date"] {
     }
     return out.slice(0, 80);
   }
-  function normSettings(d) {
-    const s = { ...DEFAULTS, shops: [] };
-    if (d && typeof d === "object") {
-      if (typeof d.memberId === "string") s.memberId = d.memberId.trim().slice(0, 60);
-      if (typeof d.email === "string" && d.email.trim()) s.email = d.email.trim().slice(0, 120);
-      if (Number.isFinite(d.capPence) && d.capPence >= 0 && d.capPence <= 1e8) s.capPence = Math.round(d.capPence);
-      if (Number.isFinite(d.rateBp) && d.rateBp >= 0 && d.rateBp <= 10000) s.rateBp = Math.round(d.rateBp);
-      s.shops = normShops(d.shops);
-      if (typeof d.useShortcut === "boolean") s.useShortcut = d.useShortcut;
-    }
-    return s;
+
+  /* ---------- books, categories and reward schemes ---------- */
+  const BOOK_IDS = ["personal", "business"];
+  const bookName = (b) => (b === "business" ? "Business" : "Personal");
+  const DEFAULT_CATS = {
+    personal: ["Groceries", "Eating out", "Transport", "Household", "Health and beauty", "Clothing", "Pets", "Entertainment", "Gifts", "Bills", "Other"],
+    business: ["Travel", "Meals and entertainment", "Office and supplies", "Software and subscriptions", "Phone and internet", "Professional fees", "Property costs", "Equipment", "Other"],
+  };
+  /* A starting category for well-known shops in the Personal book. Once you pick one for a shop, the shop remembers yours. */
+  const SHOP_CAT_HINTS = {
+    "Groceries": ["Sainsbury's", "Tesco", "Asda", "Morrisons", "Waitrose", "Co-op", "Aldi", "Lidl", "Iceland"],
+    "Health and beauty": ["Boots", "Superdrug", "Holland & Barrett", "Lush", "The Perfume Shop", "Specsavers"],
+    "Eating out": ["Greggs", "Costa Coffee", "Pret A Manger", "Starbucks"],
+    "Household": ["Argos", "B&Q", "Currys", "Dunelm", "The Range", "Homebase", "Wickes", "Screwfix", "Toolstation", "IKEA", "Robert Dyas", "Home Bargains", "B&M", "Poundland"],
+    "Clothing": ["TK Maxx", "Primark", "Matalan", "H&M", "Uniqlo", "River Island", "New Look", "Clarks", "Next", "JD Sports", "Sports Direct"],
+    "Pets": ["Pets at Home"],
+    "Gifts": ["Card Factory"],
+    "Entertainment": ["Waterstones", "The Works", "Hobbycraft", "Smyths"],
+    "Transport": ["Halfords"],
+  };
+  const NX_BODY = "Hello,\n\nPlease track this as an offline purchase.\n\nNX Membership ID: {member}\nMerchant: {shop}\n\nThanks";
+  const NEW_SCHEME_BODY = "Hello,\n\nPlease track this purchase.\n\nMembership ID: {member}\nShop: {shop}\nDate: {date}\nAmount: £{amount}\n\nThanks";
+  function nxScheme() {
+    return { id: "nx", name: "NX Rewards", rateBp: 200, capPence: 2000, autoBooks: ["personal"], shopsMode: "all", shops: [],
+      claimBy: "email", email: "cashback@nxrewards.com", memberId: "", subject: "{date} Offline Purchase", body: NX_BODY };
   }
-  function normClaim(d) {
-    if (!d || typeof d !== "object" || !validISO(d.date) || typeof d.id !== "string" || !d.id) return null;
-    if (!Number.isFinite(d.pence) || d.pence <= 0) return null;
+  function slug(s) { return String(s).toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "item"; }
+  function uniqueId(base, taken) { let id = base, n = 2; while (taken.has(id)) id = base + "-" + n++; taken.add(id); return id; }
+
+  function normCats(list) {
+    const taken = new Set(), out = [];
+    for (const c of Array.isArray(list) ? list : []) {
+      if (!c || typeof c !== "object") continue;
+      const name = cleanName(c.name, 40); if (!name) continue;
+      if (out.some((o) => o.name.toLowerCase() === name.toLowerCase())) continue;
+      const id = typeof c.id === "string" && /^[a-z0-9-]{1,40}$/.test(c.id) && !taken.has(c.id) ? c.id : uniqueId(slug(name), taken);
+      taken.add(id);
+      out.push({ id, name, budgetPence: Number.isFinite(c.budgetPence) && c.budgetPence > 0 && c.budgetPence <= 1e9 ? Math.round(c.budgetPence) : 0 });
+    }
+    if (!taken.has("other")) out.push({ id: "other", name: "Other", budgetPence: 0 });
+    return out;
+  }
+  const makeCats = (names) => normCats(names.map((name) => ({ name, id: slug(name) })));
+
+  function normScheme(d, taken) {
+    if (!d || typeof d !== "object") return null;
+    const name = cleanName(d.name, 40); if (!name) return null;
+    const id = typeof d.id === "string" && /^[a-z0-9-]{1,30}$/.test(d.id) && !taken.has(d.id) ? d.id : uniqueId(slug(name), taken);
+    taken.add(id);
+    const books = Array.isArray(d.autoBooks) ? d.autoBooks.filter((b) => BOOK_IDS.includes(b)) : [];
     return {
-      id: d.id.slice(0, 40), date: d.date, pence: Math.round(d.pence),
-      merchant: typeof d.merchant === "string" ? d.merchant.slice(0, 80) : "",
-      status: d.status === "sent" ? "sent" : "ready",
-      createdAt: Number.isFinite(d.createdAt) ? d.createdAt : 0,
-      sentAt: Number.isFinite(d.sentAt) && d.sentAt > 0 ? d.sentAt : 0,
-      photos: Number.isFinite(d.photos) && d.photos > 0 ? Math.min(4, Math.round(d.photos)) : 0,
+      id, name,
+      rateBp: Number.isFinite(d.rateBp) && d.rateBp >= 0 && d.rateBp <= 10000 ? Math.round(d.rateBp) : 0,
+      capPence: Number.isFinite(d.capPence) && d.capPence >= 0 && d.capPence <= 1e8 ? Math.round(d.capPence) : 0,
+      autoBooks: [...new Set(books)],
+      shopsMode: d.shopsMode === "listed" ? "listed" : "all",
+      shops: (Array.isArray(d.shops) ? d.shops : []).map((s) => cleanName(s, 60)).filter(Boolean).slice(0, 60),
+      claimBy: d.claimBy === "none" ? "none" : "email",
+      email: typeof d.email === "string" ? d.email.trim().slice(0, 120) : "",
+      memberId: typeof d.memberId === "string" ? d.memberId.trim().slice(0, 60) : "",
+      subject: typeof d.subject === "string" ? d.subject.slice(0, 200) : "",
+      body: typeof d.body === "string" ? d.body.slice(0, 2000) : "",
     };
   }
-  function normClaims(list) {
-    const seen = new Set(), out = [];
+  function normSchemes(list) {
+    const taken = new Set(), out = [];
+    for (const d of Array.isArray(list) ? list : []) { const sc = normScheme(d, taken); if (sc) out.push(sc); }
+    return out.slice(0, 20);
+  }
+
+  function normSettings(d) {
+    const s = {
+      version: 2, book: "personal", useShortcut: false, shops: [],
+      cats: { personal: makeCats(DEFAULT_CATS.personal), business: makeCats(DEFAULT_CATS.business) },
+      shopCats: {}, schemes: [nxScheme()], bankMaps: {}, lastBackupAt: 0,
+    };
+    if (!d || typeof d !== "object") return s;
+    if (d.book === "business") s.book = "business";
+    if (typeof d.useShortcut === "boolean") s.useShortcut = d.useShortcut;
+    s.shops = normShops(d.shops);
+    if (d.cats && typeof d.cats === "object") for (const b of BOOK_IDS) if (Array.isArray(d.cats[b])) s.cats[b] = normCats(d.cats[b]);
+    if (d.shopCats && typeof d.shopCats === "object") {
+      for (const [k, v] of Object.entries(d.shopCats)) if (typeof v === "string" && k.length <= 120 && /^(personal|business)\|/.test(k)) s.shopCats[k] = v.slice(0, 40);
+    }
+    if (Array.isArray(d.schemes)) s.schemes = normSchemes(d.schemes);
+    if (d.bankMaps && typeof d.bankMaps === "object" && !Array.isArray(d.bankMaps)) s.bankMaps = d.bankMaps;
+    if (Number.isFinite(d.lastBackupAt) && d.lastBackupAt > 0) s.lastBackupAt = d.lastBackupAt;
+    return s;
+  }
+
+  function normExpense(d, schemeIds) {
+    if (!d || typeof d !== "object" || !validISO(d.date) || typeof d.id !== "string" || !d.id) return null;
+    if (!Number.isFinite(d.pence) || d.pence <= 0) return null;
+    const book = d.book === "business" ? "business" : "personal";
+    const claims = [], seen = new Set();
+    for (const c of Array.isArray(d.claims) ? d.claims : []) {
+      if (!c || typeof c.scheme !== "string" || seen.has(c.scheme) || !schemeIds.has(c.scheme)) continue;
+      seen.add(c.scheme);
+      claims.push({ scheme: c.scheme, status: c.status === "sent" ? "sent" : "ready", sentAt: Number.isFinite(c.sentAt) && c.sentAt > 0 ? c.sentAt : 0 });
+    }
+    return {
+      id: d.id.slice(0, 40), book, date: d.date, pence: Math.round(d.pence),
+      merchant: typeof d.merchant === "string" ? d.merchant.slice(0, 80) : "",
+      category: typeof d.category === "string" && d.category ? d.category.slice(0, 40) : "other",
+      note: typeof d.note === "string" ? d.note.slice(0, 300) : "",
+      vatPence: book === "business" && Number.isFinite(d.vatPence) && d.vatPence > 0 ? Math.round(d.vatPence) : 0,
+      source: d.source === "bank" || d.source === "manual" ? d.source : "receipt",
+      bankKey: typeof d.bankKey === "string" ? d.bankKey.slice(0, 200) : "",
+      createdAt: Number.isFinite(d.createdAt) ? d.createdAt : 0,
+      photos: Number.isFinite(d.photos) && d.photos > 0 ? Math.min(4, Math.round(d.photos)) : 0,
+      claims,
+    };
+  }
+  function normExpenses(list, settings) {
+    const ids = new Set(settings.schemes.map((sc) => sc.id)), seen = new Set(), out = [];
     for (const item of Array.isArray(list) ? list : []) {
-      const c = normClaim(item); if (!c || seen.has(c.id)) continue;
-      seen.add(c.id); out.push(c);
+      const x = normExpense(item, ids); if (!x || seen.has(x.id)) continue;
+      if (!settings.cats[x.book].some((c) => c.id === x.category)) x.category = "other";
+      seen.add(x.id); out.push(x);
     }
     return out;
   }
 
+  /* the category a shop's expenses start with: the one you last chose, else a hint for well-known shops, else Other */
+  function hintCat(s, b, shop) {
+    const cats = s.cats[b], k = looseKey(shop || "");
+    const remembered = k ? s.shopCats[b + "|" + k] : null;
+    if (remembered && cats.some((c) => c.id === remembered)) return remembered;
+    if (b === "personal" && k) {
+      for (const [hint, shops] of Object.entries(SHOP_CAT_HINTS)) {
+        if (!shops.some((n) => looseKey(n) === k)) continue;
+        const c = cats.find((x) => x.name.toLowerCase() === hint.toLowerCase());
+        if (c) return c.id;
+      }
+    }
+    return "other";
+  }
+
+  /* version 1 kept NX receipts only: each becomes a Personal expense with an NX Rewards claim */
+  function fromV1(oldSettings, oldClaims) {
+    const s = normSettings(null), o = oldSettings && typeof oldSettings === "object" ? oldSettings : {}, nx = nxScheme();
+    if (typeof o.memberId === "string") nx.memberId = o.memberId.trim().slice(0, 60);
+    if (typeof o.email === "string" && o.email.trim()) nx.email = o.email.trim().slice(0, 120);
+    if (Number.isFinite(o.capPence) && o.capPence >= 0 && o.capPence <= 1e8) nx.capPence = Math.round(o.capPence);
+    if (Number.isFinite(o.rateBp) && o.rateBp >= 0 && o.rateBp <= 10000) nx.rateBp = Math.round(o.rateBp);
+    s.schemes = [nx];
+    s.shops = normShops(o.shops);
+    if (typeof o.useShortcut === "boolean") s.useShortcut = o.useShortcut;
+    const expenses = [];
+    for (const c of Array.isArray(oldClaims) ? oldClaims : []) {
+      if (!c || typeof c !== "object") continue;
+      expenses.push({
+        id: c.id, book: "personal", date: c.date, pence: c.pence, merchant: c.merchant, category: hintCat(s, "personal", c.merchant),
+        source: "receipt", createdAt: c.createdAt, photos: c.photos,
+        claims: [{ scheme: "nx", status: c.status === "sent" ? "sent" : "ready", sentAt: c.sentAt }],
+      });
+    }
+    return { settings: s, expenses: normExpenses(expenses, s) };
+  }
+
+  function loadStore() {
+    const v2s = LS.get("nxe.settings", null), v2e = LS.get("nxe.expenses", null);
+    if (v2s || v2e) {
+      const settings = normSettings(v2s);
+      return { settings, expenses: normExpenses(v2e, settings), migrated: false };
+    }
+    const v1s = LS.get("nxc.settings", null), v1c = LS.get("nxc.claims", null);
+    if (v1s || (Array.isArray(v1c) && v1c.length)) {
+      const r = fromV1(v1s, v1c);
+      LS.set("nxe.settings", r.settings); LS.set("nxe.expenses", r.expenses);   // the version 1 data is left in place, untouched
+      return { ...r, migrated: Array.isArray(v1c) && v1c.length > 0 };
+    }
+    return { settings: normSettings(null), expenses: [], migrated: false };
+  }
+
+  const store = loadStore();
   const state = {
-    settings: normSettings(LS.get("nxc.settings", null)),
-    claims: normClaims(LS.get("nxc.claims", [])),
+    settings: store.settings,
+    expenses: store.expenses,
     month: todayISO().slice(0, 7),
     openId: null, confirmDeleteId: null,
     draft: null,
     pendingRestore: null,
+    editScheme: null, confirmSchemeDelete: false,
+    editCat: null, confirmCatDelete: null,
   };
+  const book = () => state.settings.book;
+  const catsOf = (b) => state.settings.cats[b];
+  function catName(b, id) { const c = catsOf(b).find((x) => x.id === id); return c ? c.name : "Other"; }
+  const schemeById = (id) => state.settings.schemes.find((sc) => sc.id === id);
+  function schemeAppliesTo(sc, b, shop) {
+    if (!sc.autoBooks.includes(b)) return false;
+    if (sc.shopsMode === "all") return true;
+    const k = looseKey(shop || "");
+    return !!k && sc.shops.some((n) => looseKey(n) === k);
+  }
+  function rememberCat(b, shop, cat) { const k = looseKey(shop || ""); if (k) state.settings.shopCats[b + "|" + k] = cat; }
+
   let askedPersist = false;
-  function saveSettings() { if (!LS.set("nxc.settings", state.settings)) toast("This browser isn't keeping data, so the change wasn't saved."); }
-  function saveClaims() {
-    if (!LS.set("nxc.claims", state.claims)) { toast("This browser isn't keeping data, so the change wasn't saved."); return false; }
+  function saveSettings() { if (!LS.set("nxe.settings", state.settings)) toast("This browser isn't keeping data, so the change wasn't saved."); }
+  function saveExpenses() {
+    if (!LS.set("nxe.expenses", state.expenses)) { toast("This browser isn't keeping data, so the change wasn't saved."); return false; }
     if (!askedPersist && navigator.storage && navigator.storage.persist) { askedPersist = true; navigator.storage.persist().catch(() => {}); }
     return true;
   }
@@ -759,14 +1067,11 @@ input[type="text"], input[type="email"], input[type="date"] {
   }
 
   /* ---------- email ---------- */
-  function emailFor(c) {
-    const s = state.settings;
-    return {
-      to: s.email,
-      subject: ukDate(c.date) + " Offline Purchase",
-      body: "Hello,\n\nPlease track this as an offline purchase.\n\nNX Membership ID: " + s.memberId + "\nMerchant: " + c.merchant + "\n\nThanks",
-    };
+  function fillTemplate(t, x, sc) {
+    return String(t || "").replace(/\{(date|shop|amount|member)\}/g, (m, k) =>
+      k === "date" ? ukDate(x.date) : k === "shop" ? x.merchant : k === "amount" ? (x.pence / 100).toFixed(2) : sc.memberId);
   }
+  function emailFor(x, sc) { return { to: sc.email, subject: fillTemplate(sc.subject, x, sc), body: fillTemplate(sc.body, x, sc) }; }
   function looksLikeEmail(v) { return /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(v); }
   function mailtoFor(e) {
     return "mailto:" + encodeURIComponent(e.to).replace(/%40/g, "@") +
@@ -805,13 +1110,14 @@ input[type="text"], input[type="email"], input[type="date"] {
         () => toast("The photo couldn't be copied here. Attach it in Mail instead."));
     } catch (e) { toast("The photo couldn't be copied here. Attach it in Mail instead."); }
   }
-  /* Hand the claim to the NX Send shortcut: the photo goes on the clipboard, the subject and message in the link. */
-  function shortcutUrl(c) {
-    const e = emailFor(c);
+  /* Hand an NX Rewards claim to the NX Send shortcut: the photo goes on the clipboard, the subject and message in the link.
+     The shortcut has the NX claims address typed into it, so it is only offered for the NX Rewards scheme. */
+  function shortcutUrl(x, sc) {
+    const e = emailFor(x, sc);
     return "shortcuts://run-shortcut?name=" + encodeURIComponent(SHORTCUT_NAME) + "&input=text&text=" + encodeURIComponent(e.subject + "\n" + e.body);
   }
   function openExternal(url) { window.__nxcOpened = url; location.href = url; }
-  async function sendWithPhoto(c, entry, btn, fallback) {
+  async function sendWithPhoto(x, sc, entry, btn, fallback) {
     btn.disabled = true; btn.textContent = "Copying the photo…";
     try {
       await navigator.clipboard.write([new ClipboardItem({ "image/png": stackedPng(entry.blobs) })]);
@@ -821,47 +1127,78 @@ input[type="text"], input[type="email"], input[type="date"] {
       return;
     }
     btn.textContent = "Opening Shortcuts…";
-    openExternal(shortcutUrl(c));
+    openExternal(shortcutUrl(x, sc));
     setTimeout(() => { btn.disabled = false; btn.textContent = "Send with photo"; fallback.hidden = false; }, 1500);
   }
-  function photoFiles(c, entry) {
-    return entry.blobs.map((b, i) => new File([b], "receipt-" + c.date + (entry.blobs.length > 1 ? "-" + (i + 1) : "") + ".jpg", { type: "image/jpeg" }));
+  function photoFiles(x, entry) {
+    return entry.blobs.map((b, i) => new File([b], "receipt-" + x.date + (entry.blobs.length > 1 ? "-" + (i + 1) : "") + ".jpg", { type: "image/jpeg" }));
   }
   function canShareFiles(files) { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files })); } catch (e) { return false; } }
-  function sharePhoto(c, entry) {
-    const e = emailFor(c);
-    navigator.share({ files: photoFiles(c, entry), title: e.subject, text: e.body }).catch((err) => {
+  function sharePhoto(x, sc, entry) {
+    const e = emailFor(x, sc);
+    navigator.share({ files: photoFiles(x, entry), title: e.subject, text: e.body }).catch((err) => {
       if (!err || err.name !== "AbortError") toast("Sharing didn't work here. Use Open in Mail and attach the photo instead.");
     });
   }
 
   /* ---------- rendering ---------- */
+  function line(label, value, cls) { return el("div", { class: cls || null }, el("dt", null, label), el("dd", null, value)); }
+  function monthRows(b, month) { return state.expenses.filter((x) => x.book === b && x.date.slice(0, 7) === month); }
+  function claimState(x) {
+    if (!x.claims.length) return "";
+    return x.claims.some((c) => c.status !== "sent") ? "ready" : "sent";
+  }
+
+  function renderBooks() {
+    for (const btn of $("bookSeg").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.book === book()));
+  }
+
   function renderSlip() {
-    const s = state.settings, t = tally(state.claims, state.month, s.capPence, s.rateBp);
-    const level = levelFor(t.cb, s.capPence), hasCap = s.capPence > 0;
-    $("eyebrow").textContent = "Offline cashback at " + rateLabel(s.rateBp);
-    $("slip").dataset.level = level;
-    $("slipMonth").textContent = (monthName(state.month) + " " + state.month.slice(0, 4)).toUpperCase();
+    const b = book(), rows = monthRows(b, state.month), month = monthName(state.month);
+    $("slipMonth").textContent = (month + " " + state.month.slice(0, 4)).toUpperCase();
+    $("slip").setAttribute("aria-label", bookName(b) + " book, " + month + " " + state.month.slice(0, 4));
     $("nextMonth").disabled = state.month >= todayISO().slice(0, 7);
-    $("heroCb").textContent = fmt(t.cb);
-    $("heroOf").textContent = hasCap ? "of " + fmt(s.capPence) + " cap" : "cashback, no cap set";
-    $("meter").hidden = !hasCap;
-    if (hasCap) {
-      const a = Math.min(100, t.cbSent / s.capPence * 100), b = Math.min(100 - a, (t.cb - t.cbSent) / s.capPence * 100);
-      $("mSent").style.width = a.toFixed(2) + "%"; $("mReady").style.width = Math.max(0, b).toFixed(2) + "%";
-      $("meter").setAttribute("aria-label", fmt(t.cb) + " of the " + fmt(s.capPence) + " cap, " + fmt(t.cbSent) + " of it from receipts already sent");
-    }
-    $("nSent").textContent = "×" + t.nSent; $("nReady").textContent = "×" + t.nReady;
-    $("lSent").textContent = fmt(t.sent); $("lReady").textContent = fmt(t.ready);
-    $("lSpend").textContent = fmt(t.spend);
-    $("lCbLabel").textContent = "Cashback at " + rateLabel(s.rateBp); $("lCb").textContent = fmt(t.cb);
-    $("leftRow").hidden = !hasCap; $("lLeft").textContent = fmt(t.left);
-    const month = monthName(state.month);
-    let note = "";
-    if (hasCap && level === "over") note = "Cap reached for " + month + ". More receipts this month may earn nothing.";
-    else if (hasCap && level === "near") note = "Close to the cap: about " + fmt(t.spendToCap) + " more spend reaches it.";
-    else if (hasCap && t.spend > 0) note = "About " + fmt(t.spendToCap) + " more spend before the cap.";
-    $("capNote").textContent = note; $("capNote").hidden = !note;
+    const spend = rows.reduce((a, x) => a + x.pence, 0);
+    $("heroNum").textContent = fmt(spend);
+    $("heroOf").textContent = rows.length ? "spent, " + rows.length + (rows.length === 1 ? " expense" : " expenses") : "spent";
+    const byCat = new Map();
+    for (const x of rows) byCat.set(x.category, (byCat.get(x.category) || 0) + x.pence);
+    const sorted = [...byCat.entries()].sort((p, q) => q[1] - p[1]);
+    const shown = sorted.length > 6 ? sorted.slice(0, 5) : sorted, rest = sorted.slice(shown.length);
+    const lines = shown.map(([id, p]) => line(catName(b, id), fmt(p)));
+    if (rest.length) lines.push(line(rest.length + " more categories", fmt(rest.reduce((a, r) => a + r[1], 0))));
+    if (rows.length) lines.push(line("Spent", fmt(spend), "sum strong"));
+    const vat = rows.reduce((a, x) => a + x.vatPence, 0);
+    if (b === "business" && vat) lines.push(line("VAT included", fmt(vat)));
+    $("slipLines").replaceChildren(...lines); $("slipLines").hidden = !rows.length;
+    const note = rows.length ? "" : "Nothing in the " + bookName(b) + " book for " + month + " yet.";
+    $("slipNote").textContent = note; $("slipNote").hidden = !note;
+  }
+
+  function renderCash() {
+    const schemes = state.settings.schemes, month = monthName(state.month);
+    $("cash").hidden = !schemes.length;
+    $("cashTitle").textContent = "Cashback in " + month;
+    $("cashList").replaceChildren(...schemes.map((sc) => {
+      const t = schemeTally(state.expenses, sc, state.month), hasCap = sc.capPence > 0, level = levelFor(t.cb, sc.capPence);
+      const sentWord = sc.claimBy === "email" ? "Sent" : "Confirmed", readyWord = sc.claimBy === "email" ? "To send" : "Pending";
+      let meter = null;
+      if (hasCap) {
+        const a = Math.min(100, t.cbSent / sc.capPence * 100), r = Math.max(0, Math.min(100 - a, (t.cb - t.cbSent) / sc.capPence * 100));
+        meter = el("div", { class: "meter", role: "img", "aria-label": fmt(t.cb) + " of the " + fmt(sc.capPence) + " cap, " + fmt(t.cbSent) + " of it " + sentWord.toLowerCase() },
+          el("i", { class: "m-sent", style: "width:" + a.toFixed(2) + "%" }), el("i", { class: "m-ready", style: "width:" + r.toFixed(2) + "%" }));
+      }
+      let note = "";
+      if (hasCap && level === "over") note = "Cap reached for " + month + ". More claims this month may earn nothing.";
+      else if (hasCap && level === "near") note = "Close to the cap: about " + fmt(t.spendToCap) + " more spend reaches it.";
+      else if (hasCap && t.spend > 0) note = "About " + fmt(t.spendToCap) + " more spend before the cap.";
+      return el("div", { class: "cb", "data-level": level },
+        el("div", { class: "cb-head" }, el("b", null, sc.name), el("span", null, rateLabel(sc.rateBp) + (hasCap ? " · cap " + fmt(sc.capPence) : " · no cap"))),
+        el("p", { class: "cb-num" }, el("span", { class: "cb-big" }, fmt(t.cb)), el("span", { class: "hero-of" }, hasCap ? "of " + fmt(sc.capPence) : "cashback")),
+        meter,
+        el("p", { class: "cb-lines" }, sentWord + " " + fmt(t.cbSent) + " ×" + t.nSent + "   ·   " + readyWord + " " + fmt(t.cb - t.cbSent) + " ×" + t.nReady),
+        note ? el("p", { class: "cb-note" }, note) : null);
+    }));
   }
 
   function kitRow(label, value) {
@@ -879,135 +1216,213 @@ input[type="text"], input[type="email"], input[type="date"] {
     setTimeout(() => { btn.textContent = "Copy"; }, 1800);
   }
 
-  function panelFor(c) {
-    const s = state.settings, kids = [];
-    const entry = photoCache.get(c.id) || null;
-    if (c.photos && !entry) loadPhotos(c.id).then(() => { if (state.openId === c.id) renderList(); });
-    const hasPhoto = !!(entry && entry.blobs.length);
-    kids.push(el("p", { class: "p-meta" }, ukDate(c.date) + "  ·  " + fmt(c.pence) + "  ·  cashback " + fmt(cashback(c.pence, s.rateBp))));
-    if (hasPhoto) kids.push(el("div", { class: "thumbs" }, thumbButtons(entry.urls)));
-    if (c.status === "ready") {
-      const e = emailFor(c);
-      kids.push(el("h3", null, "Claim email"));
-      if (!s.memberId) {
-        kids.push(el("div", { class: "notice" },
-          el("span", null, "Your NX Membership ID isn't set, so the message below is missing it."),
-          el("button", { type: "button", class: "link", onclick: openSettings }, "Add it in Settings")));
+  function claimBlock(x, c, sc, entry, hasPhoto) {
+    const kids = [el("h3", null, sc.name + " · cashback " + fmt(cashback(x.pence, sc.rateBp)))];
+    if (sc.claimBy === "none") {
+      if (c.status === "sent") {
+        kids.push(el("p", { class: "hint" }, "Confirmed" + (c.sentAt ? " on " + ukDate(isoOf(new Date(c.sentAt))) : "") + "."));
+        kids.push(el("div", { class: "actions" }, el("button", { type: "button", class: "btn tiny", onclick: () => setClaimStatus(x, sc.id, "ready") }, "Mark as pending")));
+      } else {
+        kids.push(el("p", { class: "hint" }, "Nothing to send for this scheme. Mark it as confirmed once the cashback arrives."));
+        kids.push(el("div", { class: "actions" }, el("button", { type: "button", class: "btn primary grow", onclick: () => setClaimStatus(x, sc.id, "sent") }, "Mark as confirmed")));
       }
-      kids.push(el("div", { class: "kit" }, kitRow("To", e.to), kitRow("Subject", e.subject), kitRow("Message", e.body)));
-      const copyable = hasPhoto && canCopyImage, shareable = hasPhoto && canShareFiles(photoFiles(c, entry));
-      if (copyable && state.settings.useShortcut) {
-        kids.push(el("ol", { class: "steps" },
-          el("li", null, "Send with photo. Your NX Send shortcut opens a Mail draft with the address, subject, message and photo filled in."),
-          el("li", null, "Check the draft and send it."),
-          el("li", null, "Come back here and tap Mark as sent.")));
-        const fallback = el("a", { class: "btn quiet", href: shortcutUrl(c), hidden: true }, "Open NX Send");
-        kids.push(el("div", { class: "actions" },
-          el("button", { type: "button", class: "btn quiet", onclick: (ev) => sendWithPhoto(c, entry, ev.currentTarget, fallback) }, "Send with photo"),
-          fallback,
-          looksLikeEmail(e.to) ? el("a", { class: "btn quiet", href: mailtoFor(e) }, "Open in Mail") : null));
-        kids.push(el("p", { class: "hint" }, "If Shortcuts doesn't open, tap Open NX Send. Open in Mail still works without the photo."));
-      } else if (copyable) {
+      return el("div", { class: "claim-box" }, kids);
+    }
+    if (c.status === "sent") {
+      kids.push(el("p", { class: "hint" }, "Marked as sent" + (c.sentAt ? " on " + ukDate(isoOf(new Date(c.sentAt))) : "") + ". It counts towards the solid part of the bar."));
+      kids.push(el("div", { class: "actions" }, el("button", { type: "button", class: "btn tiny", onclick: () => setClaimStatus(x, sc.id, "ready") }, "Mark as not sent")));
+      return el("div", { class: "claim-box" }, kids);
+    }
+    const e = emailFor(x, sc);
+    if (!sc.memberId && /\{member\}/.test(sc.subject + sc.body)) {
+      kids.push(el("div", { class: "notice" },
+        el("span", null, "Your " + sc.name + " membership ID isn't set, so the message below is missing it."),
+        el("button", { type: "button", class: "link", onclick: () => openSchemeEditor(sc.id) }, "Add it in Settings")));
+    }
+    kids.push(el("div", { class: "kit" }, kitRow("To", e.to), kitRow("Subject", e.subject), kitRow("Message", e.body)));
+    const copyable = hasPhoto && canCopyImage, shareable = hasPhoto && canShareFiles(photoFiles(x, entry));
+    const viaShortcut = copyable && state.settings.useShortcut && sc.id === "nx";
+    const mailLink = looksLikeEmail(e.to) ? el("a", { class: "btn quiet", href: mailtoFor(e) }, "Open in Mail") : null;
+    if (viaShortcut) {
+      kids.push(el("ol", { class: "steps" },
+        el("li", null, "Send with photo. Your NX Send shortcut opens a Mail draft with the address, subject, message and photo filled in."),
+        el("li", null, "Check the draft and send it."),
+        el("li", null, "Come back here and tap Mark as sent.")));
+      const fallback = el("a", { class: "btn quiet", href: shortcutUrl(x, sc), hidden: true }, "Open NX Send");
+      kids.push(el("div", { class: "actions" },
+        el("button", { type: "button", class: "btn quiet", onclick: (ev) => sendWithPhoto(x, sc, entry, ev.currentTarget, fallback) }, "Send with photo"),
+        fallback, mailLink));
+      kids.push(el("p", { class: "hint" }, "If Shortcuts doesn't open, tap Open NX Send. Open in Mail still works without the photo."));
+    } else {
+      if (copyable) {
         kids.push(el("ol", { class: "steps" },
           el("li", null, "Copy photo."),
           el("li", null, "Open in Mail. The address, subject and message are filled in."),
           el("li", null, "Press and hold in the message, choose Paste, then send.")));
       } else {
-        kids.push(el("p", { class: "hint" }, hasPhoto ? "Open in Mail fills in the address, subject and message. Attach the photo there before you send."
-          : "Open in Mail fills in the address, subject and message. Attach the receipt photo there before you send."));
+        kids.push(el("p", { class: "hint" }, "Open in Mail fills in the address, subject and message. Attach the receipt photo there before you send."));
       }
-      if (!(copyable && state.settings.useShortcut)) {
-        kids.push(el("div", { class: "actions" },
-          copyable ? el("button", { type: "button", class: "btn quiet", onclick: (ev) => copyPhoto(entry, ev.currentTarget) }, "Copy photo") : null,
-          looksLikeEmail(e.to) ? el("a", { class: "btn quiet", href: mailtoFor(e) }, "Open in Mail") : null,
-          shareable ? el("button", { type: "button", class: "btn quiet", onclick: () => sharePhoto(c, entry) }, "Share photo instead") : null));
-        if (copyable) kids.push(el("p", { class: "hint" }, "To have the photo attached for you, ", el("a", { href: "send-shortcut.html" }, "set up the NX Send shortcut"), "."));
-      }
-      kids.push(el("div", { class: "actions" }, el("button", { type: "button", class: "btn primary grow", onclick: () => setStatus(c, "sent") }, "Mark as sent")));
-    } else {
-      kids.push(el("p", { class: "hint" }, "Marked as sent" + (c.sentAt ? " on " + ukDate(isoOf(new Date(c.sentAt))) : "") + ". It counts towards the solid part of the bar."));
+      kids.push(el("div", { class: "actions" },
+        copyable ? el("button", { type: "button", class: "btn quiet", onclick: (ev) => copyPhoto(entry, ev.currentTarget) }, "Copy photo") : null,
+        mailLink,
+        shareable ? el("button", { type: "button", class: "btn quiet", onclick: () => sharePhoto(x, sc, entry) }, "Share photo instead") : null));
+      if (copyable && sc.id === "nx") kids.push(el("p", { class: "hint" }, "To have the photo attached for you, ", el("a", { href: "send-shortcut.html" }, "set up the NX Send shortcut"), "."));
     }
+    kids.push(el("div", { class: "actions" }, el("button", { type: "button", class: "btn primary grow", onclick: () => setClaimStatus(x, sc.id, "sent") }, "Mark as sent")));
+    return el("div", { class: "claim-box" }, kids);
+  }
+
+  function panelFor(x) {
+    const kids = [], entry = photoCache.get(x.id) || null;
+    if (x.photos && !entry) loadPhotos(x.id).then(() => { if (state.openId === x.id) renderList(); });
+    const hasPhoto = !!(entry && entry.blobs.length);
+    const meta = [ukDate(x.date), fmt(x.pence), catName(x.book, x.category)];
+    if (x.vatPence) meta.push("VAT " + fmt(x.vatPence));
+    kids.push(el("p", { class: "p-meta" }, meta.join("  ·  ")));
+    if (x.note) kids.push(el("p", { class: "p-note" }, x.note));
+    if (x.source === "bank") kids.push(el("p", { class: "hint" }, "Added from a bank statement."));
+    if (hasPhoto) kids.push(el("div", { class: "thumbs" }, thumbButtons(entry.urls)));
+    for (const c of x.claims) { const sc = schemeById(c.scheme); if (sc) kids.push(claimBlock(x, c, sc, entry, hasPhoto)); }
     const tools = el("div", { class: "actions" });
-    if (state.confirmDeleteId === c.id) {
+    if (state.confirmDeleteId === x.id) {
       tools.append(
-        el("button", { type: "button", class: "btn danger", onclick: () => removeClaim(c) }, c.photos ? "Delete receipt and photo" : "Delete this receipt"),
+        el("button", { type: "button", class: "btn danger", onclick: () => removeExpense(x) }, x.photos ? "Delete expense and photo" : "Delete this expense"),
         el("button", { type: "button", class: "btn quiet", onclick: () => { state.confirmDeleteId = null; renderList(); } }, "Keep it"));
     } else {
-      if (c.status === "sent") tools.append(el("button", { type: "button", class: "btn tiny", onclick: () => setStatus(c, "ready") }, "Mark as not sent"));
       tools.append(
-        el("button", { type: "button", class: "btn tiny", onclick: () => editClaim(c) }, "Edit"),
-        el("button", { type: "button", class: "btn tiny", onclick: () => { state.confirmDeleteId = c.id; renderList(); } }, "Delete"));
+        el("button", { type: "button", class: "btn tiny", onclick: () => openDraft({ expense: x }) }, "Edit"),
+        el("button", { type: "button", class: "btn tiny", onclick: () => { state.confirmDeleteId = x.id; renderList(); } }, "Delete"));
     }
     kids.push(tools);
     return el("div", { class: "panel" }, kids);
   }
 
   function renderList() {
-    const list = $("list"), empty = $("empty"), month = monthName(state.month);
-    $("logTitle").textContent = "Receipts in " + month;
-    const rows = state.claims.filter((c) => c.date.slice(0, 7) === state.month)
-      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
-    list.replaceChildren(...rows.map((c) => {
-      const open = state.openId === c.id;
-      const head = el("button", { type: "button", class: "row", "aria-expanded": String(open), onclick: () => toggleClaim(c.id) },
-        el("span", { class: "r-date" }, shortDate(c.date)),
-        el("span", { class: "r-shop" }, c.merchant || "Unnamed shop"),
-        el("span", { class: "r-amt" }, fmt(c.pence)),
-        el("span", { class: "state " + c.status }, c.status === "sent" ? "Sent" : "To send"));
-      return el("li", { class: "claim", "data-id": c.id }, head, open ? panelFor(c) : null);
+    const b = book(), list = $("list"), empty = $("empty"), month = monthName(state.month);
+    $("logTitle").textContent = bookName(b) + " expenses in " + month;
+    const rows = monthRows(b, state.month).sort((p, q) => (p.date < q.date ? 1 : p.date > q.date ? -1 : q.createdAt - p.createdAt));
+    list.replaceChildren(...rows.map((x) => {
+      const open = state.openId === x.id, st = claimState(x);
+      const head = el("button", { type: "button", class: "row", "aria-expanded": String(open), onclick: () => toggleExpense(x.id) },
+        el("span", { class: "r-date" }, shortDate(x.date)),
+        el("span", { class: "r-shop" }, x.merchant || "Unnamed shop", el("small", { class: "r-cat" }, catName(b, x.category))),
+        el("span", { class: "r-amt" }, fmt(x.pence)),
+        el("span", { class: "state " + (st || "none") }, st === "sent" ? "Claimed" : st === "ready" ? "To claim" : ""));
+      return el("li", { class: "claim", "data-id": x.id }, head, open ? panelFor(x) : null);
     }));
-    const msg = rows.length ? "" : "No receipts logged for " + month + " yet. Add one above and it appears here with its cashback and a ready-made claim email.";
+    const msg = rows.length ? "" : "No " + bookName(b).toLowerCase() + " expenses for " + month + " yet. Add one above and it appears here.";
     empty.textContent = msg; empty.hidden = !msg;
   }
-  function toggleClaim(id) {
+  function toggleExpense(id) {
     state.openId = state.openId === id ? null : id; state.confirmDeleteId = null;
-    renderList(); focusClaim(id);
+    renderList(); focusExpense(id);
   }
-  function focusClaim(id, scroll) {
+  function focusExpense(id, scroll) {
     for (const li of $("list").children) {
       if (li.dataset.id !== id) continue;
-      const b = li.querySelector(".row"); if (b) b.focus({ preventScroll: true });
+      const btn = li.querySelector(".row"); if (btn) btn.focus({ preventScroll: true });
       if (scroll) li.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
     }
   }
 
   function setField(id, value) { const n = $(id); if (document.activeElement !== n) n.value = value; }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function catRow(c, n) {
+    const b = book();
+    if (state.editCat === c.id) {
+      const input = el("input", { type: "text", value: c.name, maxlength: "40", autocomplete: "off", "aria-label": "New name for " + c.name, id: "catRename" });
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); renameCat(c.id, input.value); } });
+      return el("div", { class: "cat-edit" }, input, el("div", { class: "actions" },
+        el("button", { type: "button", class: "btn tiny", onclick: () => renameCat(c.id, input.value) }, "Save name"),
+        el("button", { type: "button", class: "btn tiny", onclick: () => { state.editCat = null; renderSettings(); } }, "Cancel")));
+    }
+    if (state.confirmCatDelete === c.id) {
+      return el("div", { class: "banner" },
+        el("p", null, "Remove " + c.name + " from the " + bookName(b) + " book? " + (n ? plural(n, "expense moves", "expenses move") + " to Other." : "No expenses use it.")),
+        el("div", { class: "actions" },
+          el("button", { type: "button", class: "btn danger", onclick: () => removeCat(c.id) }, "Remove it"),
+          el("button", { type: "button", class: "btn quiet", onclick: () => { state.confirmCatDelete = null; renderSettings(); } }, "Keep it")));
+    }
+    return el("div", { class: "shop-row" },
+      el("b", null, c.name),
+      el("small", null, n ? plural(n, "expense", "expenses") : "Not used yet"),
+      el("div", { class: "row-actions" },
+        el("button", { type: "button", class: "btn tiny", "aria-label": "Rename " + c.name, onclick: () => { state.editCat = c.id; state.confirmCatDelete = null; renderSettings(); const i = $("catRename"); if (i) { i.focus(); i.select(); } } }, "Rename"),
+        c.id === "other" ? null : el("button", { type: "button", class: "btn tiny", "aria-label": "Remove " + c.name, onclick: () => { state.confirmCatDelete = c.id; state.editCat = null; renderSettings(); } }, "Remove")));
+  }
+  function seToggles() {
+    $("seShopsWrap").hidden = !$("seShopsListed").checked;
+    $("seEmailWrap").hidden = !$("seClaimEmail").checked;
+  }
   function renderSettings() {
-    const s = state.settings;
-    setField("sMember", s.memberId); setField("sEmail", s.email); $("sShortcut").checked = !!s.useShortcut;
-    setField("sCap", (s.capPence / 100).toFixed(2)); setField("sRate", String(s.rateBp / 100));
+    const s = state.settings, b = book();
+    $("schemeList").replaceChildren(...(s.schemes.length ? s.schemes.map((sc) =>
+      el("div", { class: "shop-row" },
+        el("b", null, sc.name),
+        el("small", null, rateLabel(sc.rateBp) + (sc.capPence ? ", cap " + fmt(sc.capPence) + " a month" : ", no cap") +
+          (sc.claimBy === "email" ? ", claimed by email" : ", tracked only") + (sc.autoBooks.length ? "" : ", ticked by hand")),
+        el("button", { type: "button", class: "btn tiny", "aria-label": "Edit " + sc.name, onclick: () => openSchemeEditor(sc.id) }, "Edit")))
+      : [el("p", { class: "hint" }, "No schemes yet.")]));
+    $("schemeEditor").hidden = !state.editScheme;
+    $("schemeAdd").hidden = !!state.editScheme;
+    seToggles();
+    $("seDeleteConfirm").hidden = !state.confirmSchemeDelete;
+    if (state.confirmSchemeDelete) {
+      const sc = schemeById(state.editScheme), n = sc ? state.expenses.filter((x) => x.claims.some((c) => c.scheme === sc.id)).length : 0;
+      $("seDeleteText").textContent = sc ? "Delete " + sc.name + "? " + (n ? "Its " + plural(n, "claim is", "claims are") + " removed from your expenses; the expenses themselves stay." : "No expenses are ticked for it.") : "";
+    }
+    const counts = new Map();
+    for (const x of state.expenses) if (x.book === b) counts.set(x.category, (counts.get(x.category) || 0) + 1);
+    $("catTitle").textContent = "Categories for the " + bookName(b) + " book";
+    $("catList").replaceChildren(...catsOf(b).map((c) => catRow(c, counts.get(c.id) || 0)));
+    $("sShortcut").checked = !!s.useShortcut;
     $("shopList").replaceChildren(...s.shops.map((shop) =>
       el("div", { class: "shop-row" },
         el("b", null, shop.name),
         el("small", null, shop.aliases.length ? "Also printed as: " + shop.aliases.join(", ") : "Matched by its name"),
         el("button", { type: "button", class: "btn tiny", "aria-label": "Remove " + shop.name, onclick: () => removeShop(shop.name) }, "Remove"))));
-    const withPhotos = state.claims.filter((c) => c.status === "sent" && c.photos).length;
-    $("purgeBtn").hidden = !withPhotos;
-    $("purgeBtn").textContent = "Delete photos of " + withPhotos + " sent " + (withPhotos === 1 ? "receipt" : "receipts");
+    const purgeable = purgeableExpenses().length;
+    $("purgeBtn").hidden = !purgeable;
+    $("purgeBtn").textContent = "Delete photos of " + plural(purgeable, "claimed personal expense", "claimed personal expenses");
+    $("backupNote").textContent = "Your expenses live only on this phone. A backup file holds your settings and expenses, without the photos. " +
+      (s.lastBackupAt ? "Last backup: " + ukDate(isoOf(new Date(s.lastBackupAt))) + "." : "No backup made yet.");
     $("restoreConfirm").hidden = !state.pendingRestore;
     if (state.pendingRestore) {
-      const n = state.pendingRestore.claims.length;
-      $("restoreText").textContent = "The backup holds " + n + (n === 1 ? " receipt" : " receipts") + ". Restoring replaces the " + state.claims.length + " on this phone, and your settings. Photos stored here are deleted.";
+      const n = state.pendingRestore.expenses.length;
+      $("restoreText").textContent = "The backup holds " + plural(n, "expense", "expenses") + ". Restoring replaces the " + state.expenses.length + " on this phone, and your settings. Photos stored here are deleted.";
     }
   }
-  function renderAll() { renderSlip(); renderList(); renderSettings(); if (state.draft) renderDraft(); }
-
-  /* ---------- receipt actions ---------- */
-  function setStatus(c, status) {
-    state.claims = state.claims.map((x) => (x.id === c.id ? { ...x, status, sentAt: status === "sent" ? Date.now() : 0 } : x));
-    saveClaims(); renderAll();
+  function renderNudge() {
+    const s = state.settings, n = state.expenses.length, snooze = Number(LS.get("nxe.nudgeSnooze", 0)) || 0;
+    const days = s.lastBackupAt ? Math.floor((Date.now() - s.lastBackupAt) / 864e5) : Infinity;
+    const show = n >= 10 && days > 30 && Date.now() > snooze;
+    $("backupNudge").hidden = !show;
+    if (show) $("backupNudgeText").textContent = (s.lastBackupAt ? "Your last backup was " + days + " days ago." : "You haven't made a backup yet.") +
+      " Your expenses are kept only on this phone, so a backup file keeps them safe if its storage is ever cleared.";
   }
-  function removeClaim(c) {
-    state.confirmDeleteId = null; if (state.openId === c.id) state.openId = null;
-    state.claims = state.claims.filter((x) => x.id !== c.id);
-    saveClaims(); dropCache(c.id); photoDB.del(c.id).catch(() => {});
+  function renderAll() { renderBooks(); renderSlip(); renderCash(); renderList(); renderSettings(); renderNudge(); if (state.draft) renderDraft(); }
+
+  /* ---------- expense actions ---------- */
+  function setBook(b) {
+    if (!BOOK_IDS.includes(b) || b === book()) return;
+    state.settings.book = b; state.openId = null; state.confirmDeleteId = null; state.editCat = null; state.confirmCatDelete = null;
+    saveSettings(); renderAll();
+  }
+  function setClaimStatus(x, schemeId, status) {
+    state.expenses = state.expenses.map((e) => (e.id !== x.id ? e : {
+      ...e, claims: e.claims.map((c) => (c.scheme === schemeId ? { ...c, status, sentAt: status === "sent" ? Date.now() : 0 } : c)),
+    }));
+    saveExpenses(); renderAll();
+  }
+  function removeExpense(x) {
+    state.confirmDeleteId = null; if (state.openId === x.id) state.openId = null;
+    state.expenses = state.expenses.filter((e) => e.id !== x.id);
+    saveExpenses(); dropCache(x.id); photoDB.del(x.id).catch(() => {});
     renderAll();
   }
-  function editClaim(c) { openDraft({ editId: c.id, merchant: c.merchant, amount: (c.pence / 100).toFixed(2), date: c.date }); }
   function openSettings() {
     const d = $("settings"); d.open = true;
     d.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
-    $("sMember").focus({ preventScroll: true });
   }
 
   /* ---------- looking at a photo full size ---------- */
@@ -1064,15 +1479,34 @@ input[type="text"], input[type="email"], input[type="date"] {
     $("vHint").textContent = "Drag to move around. Tap again to fit the screen.";
   }
 
-  /* ---------- the draft receipt ---------- */
+  /* ---------- the draft expense ---------- */
   function openDraft(o) {
     closeDraft(true);
-    state.draft = { editId: o.editId || null, photos: [], touched: {}, readState: "", progress: "", token: null, raw: "", hits: [], guess: "", dateUnsure: false };
-    $("dMerchant").value = o.merchant || ""; $("dAmount").value = o.amount || ""; $("dDate").value = o.date || todayISO();
+    const x = o.expense || null;
+    const d = state.draft = {
+      editId: x ? x.id : null, book: x ? x.book : book(), photos: [], touched: {}, readState: "", progress: "", token: null,
+      raw: "", hits: [], guess: "", dateUnsure: false, ticks: {}, tickTouched: new Set(), catTouched: !!x,
+    };
+    $("dMerchant").value = x ? x.merchant : ""; $("dAmount").value = x ? (x.pence / 100).toFixed(2) : ""; $("dDate").value = x ? x.date : todayISO();
+    $("dNote").value = x ? x.note : ""; $("dVat").value = x && x.vatPence ? (x.vatPence / 100).toFixed(2) : "";
+    if (x) for (const sc of state.settings.schemes) { d.ticks[sc.id] = x.claims.some((c) => c.scheme === sc.id); d.tickTouched.add(sc.id); }
+    fillCats(d, x ? x.category : "other");
+    autoFill(d);
     markDate(false);
     draftError("");
     $("draft").hidden = false; renderDraft();
     $("draft").scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+  }
+  function fillCats(d, selected) {
+    const sel = $("dCat"), want = selected || sel.value, cats = catsOf(d.book);
+    sel.replaceChildren(...cats.map((c) => el("option", { value: c.id }, c.name)));
+    sel.value = cats.some((c) => c.id === want) ? want : "other";
+  }
+  /* defaults that follow the shop: its category and which schemes apply, unless chosen by hand */
+  function autoFill(d) {
+    const shop = $("dMerchant").value;
+    if (!d.catTouched) $("dCat").value = hintCat(state.settings, d.book, shop);
+    for (const sc of state.settings.schemes) if (!d.tickTouched.has(sc.id)) d.ticks[sc.id] = schemeAppliesTo(sc, d.book, shop);
   }
   /* highlight the date box when it still holds today's date because none was read from the receipt */
   function markDate(unsure) {
@@ -1090,16 +1524,17 @@ input[type="text"], input[type="email"], input[type="date"] {
     if (d.readState === "reading") return d.progress || "Reading the receipt…";
     if (d.readState === "done") return d.guessed
       ? "Read on this phone. The shop name was taken from the top of the receipt, so check it, and the other fields, before you save."
-      : "Read on this phone. Check all three fields before you save.";
+      : "Read on this phone. Check the shop, total and date before you save.";
     if (d.readState === "partial") return "Read what it could. Fill in the rest from the receipt.";
     if (d.readState === "none") return "Nothing useful could be read from this photo. Type the details, or try a flatter, closer photo.";
     return d.readState || "";
   }
   function renderDraft() {
     const d = state.draft; if (!d) return;
-    $("draftTitle").textContent = d.editId ? "Edit receipt" : "New receipt";
-    $("draftSave").textContent = d.editId ? "Save changes" : "Save and prepare email";
+    $("draftTitle").textContent = d.editId ? "Edit expense" : "New expense";
     $("draftClose").textContent = d.editId ? "Cancel" : "Discard";
+    for (const btn of $("dBook").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.book === d.book));
+    $("dVatWrap").hidden = d.book !== "business";
     const thumbs = $("thumbs"); thumbs.hidden = !d.photos.length;
     if (thumbs.childElementCount !== d.photos.length) thumbs.replaceChildren(...thumbButtons(d.photos.map((p) => p.url)));
     const st = $("readStatus"), msg = readMessage(d), busy = d.readState === "reading" || d.readState === "preparing";
@@ -1111,24 +1546,44 @@ input[type="text"], input[type="email"], input[type="date"] {
     $("rawWrap").hidden = !d.raw; $("rawText").textContent = d.raw;
     $("rawWho").textContent = d.readerName ? "Read by the " + d.readerName + "." : "";
     const hitSet = new Set(d.hits), chips = [];
-    const pick = (name) => { $("dMerchant").value = name; d.touched.merchant = true; };
+    const pick = (name) => { $("dMerchant").value = name; d.touched.merchant = true; autoFill(d); renderDraft(); };
     for (const name of d.hits) chips.push(el("button", { type: "button", class: "chip-btn hit", onclick: () => pick(name) }, "✓ " + name));
     for (const shop of state.settings.shops) if (!hitSet.has(shop.name)) chips.push(el("button", { type: "button", class: "chip-btn", onclick: () => pick(shop.name) }, shop.name));
     $("shopChips").replaceChildren(...chips);
+    const schemes = state.settings.schemes;
+    $("dClaims").hidden = !schemes.length;
+    $("dClaimList").replaceChildren(...schemes.map((sc) => el("label", { class: "toggle" },
+      el("input", { type: "checkbox", checked: !!d.ticks[sc.id], "data-scheme": sc.id,
+        onchange: (e) => { d.ticks[sc.id] = e.target.checked; d.tickTouched.add(sc.id); draftBits(); } }),
+      el("span", null, sc.name + " · " + rateLabel(sc.rateBp) + (sc.claimBy === "email" ? ", claimed by email" : ", tracked only")))));
+    draftBits();
+  }
+  /* the parts of the draft that follow the ticks and the amount */
+  function draftBits() {
+    const d = state.draft; if (!d) return;
+    const emailTick = state.settings.schemes.some((sc) => d.ticks[sc.id] && sc.claimBy === "email");
+    $("draftSave").textContent = d.editId ? "Save changes" : emailTick ? "Save and prepare the claim" : "Save";
     renderProjection();
   }
   function renderProjection() {
     const d = state.draft, p = $("projection"); if (!d) return;
-    const s = state.settings, pence = parsePounds($("dAmount").value), date = $("dDate").value;
-    if (!pence || !validISO(date)) { p.textContent = ""; p.hidden = true; return; }
-    const key = date.slice(0, 7), t = tally(state.claims, key, s.capPence, s.rateBp, d.editId);
-    const after = cashback(t.spend + pence, s.rateBp);
-    let text = "Adds " + fmt(cashback(pence, s.rateBp)) + " cashback.";
-    if (s.capPence > 0) {
-      text += after > s.capPence ? " That takes " + monthName(key) + " " + fmt(after - s.capPence) + " past your " + fmt(s.capPence) + " cap."
-        : " " + monthName(key) + " would stand at " + fmt(after) + " of " + fmt(s.capPence) + ".";
+    const pence = parsePounds($("dAmount").value), date = $("dDate").value;
+    const ticked = state.settings.schemes.filter((sc) => d.ticks[sc.id]);
+    if (!pence || !validISO(date) || !ticked.length) { p.textContent = ""; p.hidden = true; return; }
+    const key = date.slice(0, 7), parts = [];
+    let level = "ok";
+    for (const sc of ticked) {
+      const t = schemeTally(state.expenses, sc, key, d.editId), after = cashback(t.spend + pence, sc.rateBp);
+      let text = sc.name + ": adds " + fmt(cashback(pence, sc.rateBp)) + " cashback.";
+      if (sc.capPence > 0) {
+        text += after > sc.capPence ? " That takes " + monthName(key) + " " + fmt(after - sc.capPence) + " past the " + fmt(sc.capPence) + " cap."
+          : " " + monthName(key) + " would stand at " + fmt(after) + " of " + fmt(sc.capPence) + ".";
+      }
+      parts.push(text);
+      const lv = levelFor(after, sc.capPence);
+      if (lv === "over" || (lv === "near" && level === "ok")) level = lv;
     }
-    p.textContent = text; p.dataset.level = levelFor(after, s.capPence); p.hidden = false;
+    p.textContent = parts.join("\n"); p.dataset.level = level; p.hidden = false;
   }
   function draftError(msg) { const e = $("draftError"); e.textContent = msg; e.hidden = !msg; }
 
@@ -1271,41 +1726,57 @@ input[type="text"], input[type="email"], input[type="date"] {
     if (r.date) { got += 1; if (!d.touched.date) $("dDate").value = r.date; }
     d.dateUnsure = !r.date && !d.touched.date && !d.editId;
     markDate(d.dateUnsure);
+    autoFill(d);
     d.readState = got === 3 ? "done" : got > 0 ? "partial" : "none";
   }
 
   async function saveDraft() {
     const d = state.draft; if (!d || d.saving) return;
-    const merchant = cleanName($("dMerchant").value, 80);
+    const b = d.book, merchant = cleanName($("dMerchant").value, 80);
     const pence = parsePounds($("dAmount").value), date = $("dDate").value, errs = [];
+    const vatRaw = b === "business" ? $("dVat").value.trim() : "", vat = vatRaw ? parsePounds(vatRaw) : 0;
     if (!merchant) errs.push("Enter the shop name.");
-    if (!pence) errs.push("Enter the receipt total in pounds, like 12.50.");
+    if (!pence) errs.push("Enter the total in pounds, like 12.50.");
     if (!validISO(date)) errs.push("Choose the purchase date.");
     else if (date > todayISO()) errs.push("The purchase date is in the future.");
+    if (vatRaw && vat == null) errs.push("Enter the VAT in pounds, like 2.08, or leave it empty.");
+    else if (vat && pence && vat >= pence) errs.push("The VAT should be less than the total.");
     if (errs.length) { draftError(errs.join(" ")); return; }
     draftError(""); d.saving = true; $("draftSave").disabled = true;
-    const prev = d.editId ? state.claims.find((c) => c.id === d.editId) : null;
+    const prev = d.editId ? state.expenses.find((x) => x.id === d.editId) : null;
     const id = prev ? prev.id : "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     let photos = prev ? prev.photos : 0, photoNote = "";
     if (d.photos.length) {
       try { await storePhotos(id, d.photos.map((p) => p.blob)); photos = d.photos.length; dropCache(id); }
       catch (e) { photoNote = " The photo couldn't be stored on this phone, so keep the original."; }
     }
-    const rec = { id, date, merchant, pence, status: prev ? prev.status : "ready", createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(), sentAt: prev ? prev.sentAt : 0, photos };
-    state.claims = state.claims.filter((c) => c.id !== id).concat(rec);
-    d.saving = false; $("draftSave").disabled = false;
-    if (!saveClaims()) return;
-    if (!state.settings.shops.some((s) => s.name.toLowerCase() === merchant.toLowerCase())) {
-      state.settings.shops = normShops(state.settings.shops.concat({ name: merchant, aliases: [] })); saveSettings();
+    const picked = $("dCat").value, category = catsOf(b).some((c) => c.id === picked) ? picked : "other";
+    const claims = [];
+    for (const sc of state.settings.schemes) {
+      if (!d.ticks[sc.id]) continue;
+      const old = prev && prev.claims.find((c) => c.scheme === sc.id);
+      claims.push(old ? { ...old } : { scheme: sc.id, status: "ready", sentAt: 0 });
     }
+    const rec = {
+      id, book: b, date, merchant, pence, category, note: cleanName($("dNote").value, 300), vatPence: vat || 0,
+      source: prev ? prev.source : d.photos.length ? "receipt" : "manual", bankKey: prev ? prev.bankKey : "",
+      createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(), photos, claims,
+    };
+    state.expenses = state.expenses.filter((x) => x.id !== id).concat(rec);
+    d.saving = false; $("draftSave").disabled = false;
+    if (!saveExpenses()) return;
+    rememberCat(b, merchant, category);
+    if (!state.settings.shops.some((s) => s.name.toLowerCase() === merchant.toLowerCase())) {
+      state.settings.shops = normShops(state.settings.shops.concat({ name: merchant, aliases: [] }));
+    }
+    state.settings.book = b; saveSettings();
     state.month = date.slice(0, 7); state.openId = id; state.confirmDeleteId = null;
     closeDraft(true);
-    renderAll(); focusClaim(id, true);
+    renderAll(); focusExpense(id, true);
     if (photoNote) toast("Saved." + photoNote, 7000);
   }
 
   /* ---------- settings actions ---------- */
-  function settingsError(msg) { const e = $("settingsError"); e.textContent = msg; e.hidden = !msg; }
   function removeShop(name) {
     state.settings.shops = state.settings.shops.filter((s) => s.name !== name); saveSettings(); renderSettings(); if (state.draft) renderDraft();
   }
@@ -1317,15 +1788,108 @@ input[type="text"], input[type="email"], input[type="date"] {
     $("sShopNew").value = ""; $("sShopAlias").value = "";
     saveSettings(); renderSettings(); if (state.draft) renderDraft();
   }
-  function backupFile() {
-    const data = { app: "nx-receipt-claims", version: VERSION, exportedAt: new Date().toISOString(), settings: state.settings, claims: state.claims.map((c) => ({ ...c, photos: 0 })) };
-    return new File([JSON.stringify(data, null, 2)], "nx-receipt-claims-" + todayISO() + ".json", { type: "application/json" });
+
+  /* schemes */
+  function seError(msg) { const e = $("seError"); e.textContent = msg; e.hidden = !msg; }
+  function openSchemeEditor(id) {
+    const sc = id === "new" ? null : schemeById(id);
+    state.editScheme = sc ? sc.id : "new"; state.confirmSchemeDelete = false;
+    const v = sc || { name: "", rateBp: 100, capPence: 0, autoBooks: ["personal"], shopsMode: "all", shops: [], claimBy: "none",
+      email: "", memberId: "", subject: "{date} purchase at {shop}", body: NEW_SCHEME_BODY };
+    $("seTitle").textContent = sc ? "Edit " + sc.name : "New scheme";
+    $("seName").value = v.name; $("seRate").value = String(v.rateBp / 100); $("seCap").value = (v.capPence / 100).toFixed(2);
+    $("seBookP").checked = v.autoBooks.includes("personal"); $("seBookB").checked = v.autoBooks.includes("business");
+    $("seShopsAll").checked = v.shopsMode !== "listed"; $("seShopsListed").checked = v.shopsMode === "listed"; $("seShops").value = v.shops.join(", ");
+    $("seClaimEmail").checked = v.claimBy === "email"; $("seClaimNone").checked = v.claimBy !== "email";
+    $("seEmail").value = v.email; $("seMember").value = v.memberId; $("seSubject").value = v.subject; $("seBody").value = v.body;
+    $("seDelete").hidden = !sc;
+    seError("");
+    $("settings").open = true;
+    renderSettings();
+    $("schemeEditor").scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+    (sc && !sc.memberId && sc.claimBy === "email" ? $("seMember") : $("seName")).focus({ preventScroll: true });
   }
+  function closeSchemeEditor() { state.editScheme = null; state.confirmSchemeDelete = false; seError(""); renderSettings(); }
+  function saveScheme(ev) {
+    if (ev) ev.preventDefault();
+    if (!state.editScheme) return;
+    const prev = state.editScheme === "new" ? null : schemeById(state.editScheme);
+    const name = cleanName($("seName").value, 40);
+    const rateRaw = String($("seRate").value).replace("%", "").replace(",", ".").trim(), rate = Number(rateRaw);
+    const cap = parsePounds($("seCap").value.trim() || "0");
+    const claimBy = $("seClaimEmail").checked ? "email" : "none", email = $("seEmail").value.trim();
+    const listed = $("seShopsListed").checked, shops = $("seShops").value.split(",").map((s) => cleanName(s, 60)).filter(Boolean);
+    const errs = [];
+    if (!name) errs.push("Give the scheme a name.");
+    else if (state.settings.schemes.some((s) => s !== prev && s.name.toLowerCase() === name.toLowerCase())) errs.push("There's already a scheme with that name.");
+    if (rateRaw === "" || !Number.isFinite(rate) || rate < 0 || rate > 100) errs.push("Enter the rate as a percentage between 0 and 100, like 2.");
+    if (cap == null) errs.push("Enter the cap in pounds, like 20.00, or 0 for no cap.");
+    if (listed && !shops.length) errs.push("List at least one shop, or choose Every shop.");
+    if (claimBy === "email" && !looksLikeEmail(email)) errs.push("Enter the address that claims are emailed to.");
+    if (errs.length) { seError(errs.join(" ")); return; }
+    const taken = new Set(state.settings.schemes.map((s) => s.id));
+    const sc = {
+      id: prev ? prev.id : uniqueId(slug(name), taken), name, rateBp: Math.round(rate * 100), capPence: cap,
+      autoBooks: [$("seBookP").checked && "personal", $("seBookB").checked && "business"].filter(Boolean),
+      shopsMode: listed ? "listed" : "all", shops: listed ? shops : (prev ? prev.shops : []),
+      claimBy, email: email.slice(0, 120), memberId: $("seMember").value.trim().slice(0, 60),
+      subject: $("seSubject").value.trim().slice(0, 200) || "{date} purchase at {shop}",
+      body: $("seBody").value.replace(/\r\n/g, "\n").replace(/\s+$/, "").slice(0, 2000) || NEW_SCHEME_BODY,
+    };
+    state.settings.schemes = prev ? state.settings.schemes.map((s) => (s.id === prev.id ? sc : s)) : state.settings.schemes.concat(sc);
+    state.editScheme = null; state.confirmSchemeDelete = false;
+    saveSettings(); renderAll();
+    toast(prev ? sc.name + " saved." : sc.name + " added.");
+  }
+  function deleteScheme() {
+    const sc = schemeById(state.editScheme); if (!sc) return;
+    state.settings.schemes = state.settings.schemes.filter((s) => s.id !== sc.id);
+    state.expenses = state.expenses.map((x) => (x.claims.some((c) => c.scheme === sc.id) ? { ...x, claims: x.claims.filter((c) => c.scheme !== sc.id) } : x));
+    state.editScheme = null; state.confirmSchemeDelete = false;
+    saveSettings(); saveExpenses(); renderAll(); toast(sc.name + " deleted.");
+  }
+
+  /* categories, for the book shown at the top */
+  function addCat() {
+    const b = book(), name = cleanName($("catNew").value, 40); if (!name) { $("catNew").focus(); return; }
+    const cats = catsOf(b);
+    if (cats.some((c) => c.name.toLowerCase() === name.toLowerCase())) { toast("There's already a category called " + name + "."); return; }
+    const id = uniqueId(slug(name), new Set(cats.map((c) => c.id)));
+    state.settings.cats[b] = cats.filter((c) => c.id !== "other").concat({ id, name, budgetPence: 0 }, cats.filter((c) => c.id === "other"));
+    $("catNew").value = "";
+    saveSettings(); renderSettings(); if (state.draft && state.draft.book === b) fillCats(state.draft);
+  }
+  function renameCat(id, value) {
+    const b = book(), name = cleanName(value, 40);
+    if (!name) return;
+    if (catsOf(b).some((c) => c.id !== id && c.name.toLowerCase() === name.toLowerCase())) { toast("There's already a category called " + name + "."); return; }
+    state.settings.cats[b] = catsOf(b).map((c) => (c.id === id ? { ...c, name } : c));
+    state.editCat = null; saveSettings(); renderAll();
+    if (state.draft && state.draft.book === b) fillCats(state.draft);
+  }
+  function removeCat(id) {
+    const b = book(); if (id === "other") return;
+    state.settings.cats[b] = catsOf(b).filter((c) => c.id !== id);
+    for (const [k, v] of Object.entries(state.settings.shopCats)) if (v === id && k.startsWith(b + "|")) delete state.settings.shopCats[k];
+    state.expenses = state.expenses.map((x) => (x.book === b && x.category === id ? { ...x, category: "other" } : x));
+    state.confirmCatDelete = null;
+    saveSettings(); saveExpenses(); renderAll();
+    if (state.draft && state.draft.book === b) fillCats(state.draft);
+  }
+
+  /* backup and restore */
+  function backupFile() {
+    const data = { app: "nx-expenses", version: VERSION, exportedAt: new Date().toISOString(), settings: state.settings, expenses: state.expenses.map((x) => ({ ...x, photos: 0 })) };
+    return new File([JSON.stringify(data, null, 2)], "nx-expenses-" + todayISO() + ".json", { type: "application/json" });
+  }
+  function markBackedUp() { state.settings.lastBackupAt = Date.now(); saveSettings(); renderSettings(); renderNudge(); }
   function backup() {
     const file = backupFile();
     if (canShareFiles([file])) {
-      navigator.share({ files: [file], title: "NX Receipt Claims backup" }).catch((err) => { if (!err || err.name !== "AbortError") downloadFile(file); });
-    } else downloadFile(file);
+      navigator.share({ files: [file], title: "Expenses backup" }).then(markBackedUp, (err) => {
+        if (!err || err.name !== "AbortError") { downloadFile(file); markBackedUp(); }
+      });
+    } else { downloadFile(file); markBackedUp(); }
   }
   function downloadFile(file) {
     const url = URL.createObjectURL(file), a = el("a", { href: url, download: file.name });
@@ -1335,30 +1899,44 @@ input[type="text"], input[type="email"], input[type="date"] {
   async function readBackup(file) {
     try {
       const data = JSON.parse(await file.text());
-      if (!data || data.app !== "nx-receipt-claims" || !Array.isArray(data.claims)) throw new Error("not a backup");
-      state.pendingRestore = { settings: normSettings(data.settings), claims: normClaims(data.claims).map((c) => ({ ...c, photos: 0 })) };
-      renderSettings();
+      let r = null;
+      if (data && data.app === "nx-expenses" && Array.isArray(data.expenses)) {
+        const settings = normSettings(data.settings);
+        r = { settings, expenses: normExpenses(data.expenses, settings) };
+      } else if (data && data.app === "nx-receipt-claims" && Array.isArray(data.claims)) {
+        r = fromV1(data.settings, data.claims);
+      }
+      if (!r) throw new Error("not a backup");
+      r.expenses = r.expenses.map((x) => ({ ...x, photos: 0 }));
+      state.pendingRestore = r; renderSettings();
+      $("restoreConfirm").scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
     } catch (e) { toast("That file isn't a backup made by this app."); }
   }
   function applyRestore() {
     const r = state.pendingRestore; if (!r) return;
-    for (const c of state.claims) { dropCache(c.id); if (c.photos) photoDB.del(c.id).catch(() => {}); }
-    state.settings = r.settings; state.claims = r.claims; state.pendingRestore = null; state.openId = null;
-    saveSettings(); saveClaims(); renderAll(); toast("Log restored from the backup.");
+    for (const x of state.expenses) { dropCache(x.id); if (x.photos) photoDB.del(x.id).catch(() => {}); }
+    r.settings.lastBackupAt = Math.max(r.settings.lastBackupAt || 0, state.settings.lastBackupAt || 0);
+    state.settings = r.settings; state.expenses = r.expenses; state.pendingRestore = null; state.openId = null;
+    state.editScheme = null; state.editCat = null; state.confirmCatDelete = null;
+    saveSettings(); saveExpenses(); renderAll(); toast("Restored from the backup.");
   }
-  function purgeSentPhotos() {
-    state.claims = state.claims.map((c) => {
-      if (c.status !== "sent" || !c.photos) return c;
-      dropCache(c.id); photoDB.del(c.id).catch(() => {});
-      return { ...c, photos: 0 };
+  /* Personal expenses whose claims are all sent or confirmed. Business photos are never offered here: they may be needed as records. */
+  function purgeableExpenses() { return state.expenses.filter((x) => x.book === "personal" && x.photos && x.claims.length && x.claims.every((c) => c.status === "sent")); }
+  function purgePhotos() {
+    const ids = new Set(purgeableExpenses().map((x) => x.id));
+    state.expenses = state.expenses.map((x) => {
+      if (!ids.has(x.id)) return x;
+      dropCache(x.id); photoDB.del(x.id).catch(() => {});
+      return { ...x, photos: 0 };
     });
-    saveClaims(); renderAll(); toast("Photos of sent receipts deleted.");
+    saveExpenses(); renderAll(); toast("Photos of claimed personal expenses deleted.");
   }
 
   /* ---------- wiring ---------- */
   const labelKey = (inputId) => (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $(inputId).click(); } };
-  $("prevMonth").addEventListener("click", () => { state.month = shiftMonth(state.month, -1); state.openId = null; renderSlip(); renderList(); });
-  $("nextMonth").addEventListener("click", () => { state.month = shiftMonth(state.month, 1); state.openId = null; renderSlip(); renderList(); });
+  $("bookSeg").addEventListener("click", (e) => { const btn = e.target.closest("button[data-book]"); if (btn) setBook(btn.dataset.book); });
+  $("prevMonth").addEventListener("click", () => { state.month = shiftMonth(state.month, -1); state.openId = null; renderSlip(); renderCash(); renderList(); });
+  $("nextMonth").addEventListener("click", () => { state.month = shiftMonth(state.month, 1); state.openId = null; renderSlip(); renderCash(); renderList(); });
   $("photoLabel").addEventListener("keydown", labelKey("photoInput"));
   $("vClose").addEventListener("click", closeViewer);
   $("vPrev").addEventListener("click", () => stepPhoto(-1));
@@ -1384,35 +1962,37 @@ input[type="text"], input[type="email"], input[type="date"] {
     catch (e) { $("rawCopy").textContent = "Couldn't copy: select the text instead"; }
     setTimeout(() => { $("rawCopy").textContent = "Copy this text"; }, 2500);
   });
-  $("dMerchant").addEventListener("input", () => { if (state.draft) state.draft.touched.merchant = true; });
+  $("dBook").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-book]"), d = state.draft;
+    if (!btn || !d || d.book === btn.dataset.book) return;
+    d.book = btn.dataset.book; d.catTouched = false;
+    fillCats(d); autoFill(d); renderDraft();
+  });
+  $("dMerchant").addEventListener("input", () => { const d = state.draft; if (!d) return; d.touched.merchant = true; autoFill(d); renderDraft(); });
   $("dAmount").addEventListener("input", () => { if (state.draft) state.draft.touched.amount = true; renderProjection(); });
   $("dDate").addEventListener("input", () => { if (state.draft) { state.draft.touched.date = true; state.draft.dateUnsure = false; } markDate(false); renderProjection(); });
+  $("dCat").addEventListener("change", () => { if (state.draft) state.draft.catTouched = true; });
 
+  $("schemeAdd").addEventListener("click", () => openSchemeEditor("new"));
+  $("schemeEditor").addEventListener("submit", saveScheme);
+  $("seCancel").addEventListener("click", closeSchemeEditor);
+  $("seDelete").addEventListener("click", () => { state.confirmSchemeDelete = true; renderSettings(); });
+  $("seDeleteNo").addEventListener("click", () => { state.confirmSchemeDelete = false; renderSettings(); });
+  $("seDeleteYes").addEventListener("click", deleteScheme);
+  for (const id of ["seShopsAll", "seShopsListed", "seClaimEmail", "seClaimNone"]) $(id).addEventListener("change", seToggles);
+  $("catAdd").addEventListener("click", addCat);
+  $("catNew").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addCat(); } });
   $("sShortcut").addEventListener("change", (e) => { state.settings.useShortcut = e.target.checked; saveSettings(); renderList(); });
-  $("sMember").addEventListener("change", (e) => { state.settings.memberId = e.target.value.trim().slice(0, 60); saveSettings(); renderList(); });
-  $("sEmail").addEventListener("change", (e) => {
-    const v = e.target.value.trim();
-    if (!looksLikeEmail(v)) { settingsError("That doesn't look like an email address, so it wasn't saved."); e.target.value = state.settings.email; return; }
-    settingsError(""); state.settings.email = v; saveSettings(); renderList();
-  });
-  $("sCap").addEventListener("change", (e) => {
-    const p = parsePounds(e.target.value);
-    if (p == null) { settingsError("Enter the cap in pounds, like 20.00. Use 0 for no cap."); e.target.value = (state.settings.capPence / 100).toFixed(2); return; }
-    settingsError(""); state.settings.capPence = p; saveSettings(); renderAll();
-  });
-  $("sRate").addEventListener("change", (e) => {
-    const raw = String(e.target.value).replace("%", "").replace(",", ".").trim(), v = Number(raw);
-    if (raw === "" || !Number.isFinite(v) || v < 0 || v > 100) { settingsError("Enter the rate as a percentage between 0 and 100, like 2."); e.target.value = String(state.settings.rateBp / 100); return; }
-    settingsError(""); state.settings.rateBp = Math.round(v * 100); saveSettings(); renderAll();
-  });
   $("sShopAdd").addEventListener("click", addShop);
   $("sShopAlias").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addShop(); } });
   $("backupBtn").addEventListener("click", backup);
+  $("backupNudgeBtn").addEventListener("click", backup);
+  $("backupNudgeLater").addEventListener("click", () => { LS.set("nxe.nudgeSnooze", Date.now() + 7 * 864e5); renderNudge(); });
   $("restoreLabel").addEventListener("keydown", labelKey("restoreInput"));
   $("restoreInput").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) readBackup(f); });
   $("restoreYes").addEventListener("click", applyRestore);
   $("restoreNo").addEventListener("click", () => { state.pendingRestore = null; renderSettings(); });
-  $("purgeBtn").addEventListener("click", purgeSentPhotos);
+  $("purgeBtn").addEventListener("click", purgePhotos);
 
   /* ---------- boot ---------- */
   const standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
@@ -1420,6 +2000,7 @@ input[type="text"], input[type="email"], input[type="date"] {
   $("installTipClose").addEventListener("click", () => { LS.set("nxc.tipHidden", true); $("installTip").hidden = true; });
   $("version").textContent = "Version " + VERSION + ".";
   renderAll();
+  if (store.migrated) toast("Your receipts are now expenses in the Personal book, with their NX Rewards claims kept as they were.", 8000);
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
