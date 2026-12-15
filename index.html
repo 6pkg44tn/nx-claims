@@ -148,7 +148,27 @@ input[type="text"], input[type="email"], input[type="date"] {
 .draft-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .draft-head h2, .log h2, .settings > summary { font-size: var(--t-md); font-weight: 600; }
 .thumbs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.thumbs img { width: 4.5rem; height: 6rem; object-fit: cover; border: 1px solid var(--rule); border-radius: 2px; background: var(--paper); }
+.thumbs img { width: 4.5rem; height: 6rem; object-fit: cover; border: 1px solid var(--rule); border-radius: 2px; background: var(--paper); display: block; }
+.thumb-btn { padding: 0; border: 0; background: none; border-radius: 2px; cursor: zoom-in; }
+.thumb-btn:focus-visible { outline: 2px solid var(--ribbon); outline-offset: 2px; }
+
+/* full-screen photo viewer */
+.viewer { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: #0b0d12; color: #f2f4f8; display: none; grid-template-rows: auto minmax(0, 1fr) auto; }
+.viewer[open] { display: grid; }
+.viewer::backdrop { background: #0b0d12; }
+.v-bar { display: flex; align-items: center; gap: 0.5rem; justify-content: space-between;
+  padding: calc(0.4rem + env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px)) 0.4rem max(0.75rem, env(safe-area-inset-left, 0px)); }
+.v-count { font-family: var(--mono); font-size: var(--t-sm); color: #b8c0d0; }
+.v-btn { min-width: 44px; min-height: 44px; padding: 0 0.8rem; border: 1px solid #3a4152; border-radius: 4px; background: #1b2029; color: #f2f4f8; font: inherit; font-weight: 500; cursor: pointer; }
+.v-btn:disabled { opacity: 0.35; cursor: default; }
+.v-btn:focus-visible { outline: 2px solid #a6aaff; outline-offset: 2px; }
+.v-nav { display: flex; gap: 0.5rem; }
+.v-stage { overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; display: grid; place-items: center; min-height: 0; }
+.v-stage img { max-width: 100%; max-height: 100%; object-fit: contain; cursor: zoom-in; display: block; }
+.v-stage.zoomed { place-items: start; }
+.v-stage.zoomed img { max-width: none; max-height: none; cursor: zoom-out; }
+.v-hint { margin: 0; text-align: center; font-size: var(--t-xs); color: #b8c0d0; padding: 0.4rem 1rem calc(0.5rem + env(safe-area-inset-bottom, 0px)); }
 .read { font-size: var(--t-sm); color: var(--ink-2); display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
 .read[data-state="reading"]::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--ribbon); animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.25; } }
@@ -369,11 +389,23 @@ input[type="text"], input[type="email"], input[type="date"] {
   </footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<dialog class="viewer" id="viewer" aria-label="Receipt photo">
+  <div class="v-bar">
+    <span class="v-count" id="vCount"></span>
+    <div class="v-nav">
+      <button type="button" class="v-btn" id="vPrev" aria-label="Previous photo">‹</button>
+      <button type="button" class="v-btn" id="vNext" aria-label="Next photo">›</button>
+      <button type="button" class="v-btn" id="vClose">Close</button>
+    </div>
+  </div>
+  <div class="v-stage" id="vStage"><img id="vImg" alt="Receipt photo"></div>
+  <p class="v-hint" id="vHint">Tap the photo to zoom in. Drag to move around.</p>
+</dialog>
 
 <script>
 (() => {
   "use strict";
-  const VERSION = "1.4";
+  const VERSION = "1.5";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -853,7 +885,7 @@ input[type="text"], input[type="email"], input[type="date"] {
     if (c.photos && !entry) loadPhotos(c.id).then(() => { if (state.openId === c.id) renderList(); });
     const hasPhoto = !!(entry && entry.blobs.length);
     kids.push(el("p", { class: "p-meta" }, ukDate(c.date) + "  ·  " + fmt(c.pence) + "  ·  cashback " + fmt(cashback(c.pence, s.rateBp))));
-    if (hasPhoto) kids.push(el("div", { class: "thumbs" }, entry.urls.map((u) => el("img", { src: u, alt: "Receipt photo" }))));
+    if (hasPhoto) kids.push(el("div", { class: "thumbs" }, thumbButtons(entry.urls)));
     if (c.status === "ready") {
       const e = emailFor(c);
       kids.push(el("h3", null, "Claim email"));
@@ -978,6 +1010,60 @@ input[type="text"], input[type="email"], input[type="date"] {
     $("sMember").focus({ preventScroll: true });
   }
 
+  /* ---------- looking at a photo full size ---------- */
+  function thumbButtons(urls) {
+    return urls.map((u, i) => el("button", { type: "button", class: "thumb-btn", "aria-label": "Open photo " + (i + 1) + " of " + urls.length,
+      onclick: () => openViewer(urls, i) }, el("img", { src: u, alt: "" })));
+  }
+  const viewer = { urls: [], i: 0, from: null };
+  function showPhoto() {
+    const n = viewer.urls.length;
+    $("vStage").classList.remove("zoomed"); $("vStage").scrollTo(0, 0);
+    $("vImg").src = viewer.urls[viewer.i];
+    $("vImg").alt = "Receipt photo " + (viewer.i + 1) + " of " + n;
+    $("vCount").textContent = n > 1 ? "Photo " + (viewer.i + 1) + " of " + n : "Receipt photo";
+    $("vPrev").hidden = $("vNext").hidden = n < 2;
+    $("vPrev").disabled = viewer.i === 0; $("vNext").disabled = viewer.i === n - 1;
+    $("vHint").textContent = "Tap the photo to zoom in.";
+  }
+  function openViewer(urls, i) {
+    if (!urls.length) return;
+    viewer.urls = urls.slice(); viewer.i = Math.max(0, Math.min(i, urls.length - 1)); viewer.from = document.activeElement;
+    showPhoto();
+    const v = $("viewer");
+    if (typeof v.showModal === "function") v.showModal(); else v.setAttribute("open", "");
+    document.documentElement.style.overflow = "hidden";
+    $("vClose").focus({ preventScroll: true });
+  }
+  function closeViewer() {
+    const v = $("viewer");
+    if (typeof v.close === "function") { if (v.open) v.close(); }
+    else { v.removeAttribute("open"); viewerClosed(); }
+  }
+  function viewerClosed() {
+    document.documentElement.style.overflow = "";
+    $("vImg").removeAttribute("src");
+    if (viewer.from && viewer.from.isConnected) viewer.from.focus({ preventScroll: true });
+  }
+  function stepPhoto(k) {
+    const j = viewer.i + k; if (j < 0 || j >= viewer.urls.length) return;
+    viewer.i = j; showPhoto();
+  }
+  function toggleZoom(ev) {
+    const stage = $("vStage"), img = $("vImg");
+    if (stage.classList.contains("zoomed")) {
+      stage.classList.remove("zoomed"); stage.scrollTo(0, 0);
+      $("vHint").textContent = "Tap the photo to zoom in."; return;
+    }
+    const r = img.getBoundingClientRect();
+    const fx = r.width ? (ev.clientX - r.left) / r.width : 0.5, fy = r.height ? (ev.clientY - r.top) / r.height : 0.5;
+    stage.classList.add("zoomed");
+    /* show the photo at its full stored size, centred on the spot that was tapped */
+    stage.scrollLeft = Math.max(0, fx * img.offsetWidth - stage.clientWidth / 2);
+    stage.scrollTop = Math.max(0, fy * img.offsetHeight - stage.clientHeight / 2);
+    $("vHint").textContent = "Drag to move around. Tap again to fit the screen.";
+  }
+
   /* ---------- the draft receipt ---------- */
   function openDraft(o) {
     closeDraft(true);
@@ -1015,7 +1101,7 @@ input[type="text"], input[type="email"], input[type="date"] {
     $("draftSave").textContent = d.editId ? "Save changes" : "Save and prepare email";
     $("draftClose").textContent = d.editId ? "Cancel" : "Discard";
     const thumbs = $("thumbs"); thumbs.hidden = !d.photos.length;
-    if (thumbs.childElementCount !== d.photos.length) thumbs.replaceChildren(...d.photos.map((p) => el("img", { src: p.url, alt: "Receipt photo" })));
+    if (thumbs.childElementCount !== d.photos.length) thumbs.replaceChildren(...thumbButtons(d.photos.map((p) => p.url)));
     const st = $("readStatus"), msg = readMessage(d), busy = d.readState === "reading" || d.readState === "preparing";
     st.dataset.state = busy ? "reading" : "idle";
     st.replaceChildren(el("span", { id: "readText" }, msg));
@@ -1274,6 +1360,15 @@ input[type="text"], input[type="email"], input[type="date"] {
   $("prevMonth").addEventListener("click", () => { state.month = shiftMonth(state.month, -1); state.openId = null; renderSlip(); renderList(); });
   $("nextMonth").addEventListener("click", () => { state.month = shiftMonth(state.month, 1); state.openId = null; renderSlip(); renderList(); });
   $("photoLabel").addEventListener("keydown", labelKey("photoInput"));
+  $("vClose").addEventListener("click", closeViewer);
+  $("vPrev").addEventListener("click", () => stepPhoto(-1));
+  $("vNext").addEventListener("click", () => stepPhoto(1));
+  $("vImg").addEventListener("click", toggleZoom);
+  $("viewer").addEventListener("close", viewerClosed);
+  $("viewer").addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") { e.preventDefault(); stepPhoto(-1); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); stepPhoto(1); }
+  });
   $("photoInput").addEventListener("change", (e) => {
     const files = Array.from(e.target.files || []); e.target.value = "";
     if (files.length) addPhotos(files);
