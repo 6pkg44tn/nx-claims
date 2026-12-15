@@ -313,7 +313,7 @@ input[type="text"], input[type="email"], input[type="date"] {
 
       <div class="group">
         <h3>Your shops</h3>
-        <p class="hint">The reader looks for each shop's name on the receipt. If a shop prints something different, such as M&amp;S for Marks and Spencer, add that too.</p>
+        <p class="hint">Common UK shops are recognised without being added here. Add a shop when its receipts aren't picked up, with what the receipt prints if that differs, such as M&amp;S for Marks and Spencer. Your list is checked first.</p>
         <div id="shopList"></div>
         <div class="field">
           <label for="sShopNew">Shop name, as you want it in the email</label>
@@ -357,7 +357,7 @@ input[type="text"], input[type="email"], input[type="date"] {
 <script>
 (() => {
   "use strict";
-  const VERSION = "1.0";
+  const VERSION = "1.1";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -514,18 +514,81 @@ input[type="text"], input[type="email"], input[type="date"] {
     const older = found.find((f) => { const g = age(f.iso); return g >= 0 && g <= 400; });
     return older ? older.iso : null;
   }
-  function headerGuess(lines) {
-    for (const raw of lines.slice(0, 6)) {
-      const line = raw.trim(); if (line.length < 3 || line.length > 32) continue;
-      const letters = (line.match(/[A-Za-z]/g) || []).length;
-      if (letters < 3 || letters / line.length < 0.6) continue;
-      return line.toLowerCase().replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+  /* Common UK shops, recognised without setup. Only for naming the shop: not a list of NX-eligible retailers. */
+  const UK_SHOPS = [
+    ["Sainsbury's", ["SAINSBURYS", "SAINSBURY"]], ["Tesco", ["TESCO"]], ["Asda", ["ASDA"]],
+    ["Morrisons", ["MORRISONS", "MORRISON"]], ["Waitrose", ["WAITROSE"]],
+    ["Marks and Spencer", ["MARKS & SPENCER", "MARKS AND SPENCER", "M&S", "M & S"]],
+    ["Co-op", ["CO OP", "COOP", "CO OPERATIVE", "COOPERATIVE"]], ["Aldi", ["ALDI"]], ["Lidl", ["LIDL"]],
+    ["Iceland", ["ICELAND"]], ["Boots", ["BOOTS"]], ["Superdrug", ["SUPERDRUG"]],
+    ["WHSmith", ["WHSMITH", "WH SMITH", "W H SMITH"]], ["Argos", ["ARGOS"]], ["B&Q", ["B&Q", "B & Q"]],
+    ["Currys", ["CURRYS"]], ["TK Maxx", ["TK MAXX", "TKMAXX"]], ["Primark", ["PRIMARK"]],
+    ["John Lewis", ["JOHN LEWIS"]], ["Pets at Home", ["PETS AT HOME"]],
+    ["Holland & Barrett", ["HOLLAND & BARRETT", "HOLLAND AND BARRETT"]], ["Greggs", ["GREGGS"]],
+    ["Costa Coffee", ["COSTA COFFEE", "COSTA"]], ["Pret A Manger", ["PRET A MANGER", "PRET"]],
+    ["Starbucks", ["STARBUCKS"]], ["Dunelm", ["DUNELM"]], ["The Range", ["THE RANGE"]],
+    ["Homebase", ["HOMEBASE"]], ["Wickes", ["WICKES"]], ["Screwfix", ["SCREWFIX"]], ["Toolstation", ["TOOLSTATION"]],
+    ["Halfords", ["HALFORDS"]], ["Matalan", ["MATALAN"]], ["Sports Direct", ["SPORTS DIRECT", "SPORTSDIRECT"]],
+    ["JD Sports", ["JD SPORTS"]], ["H&M", ["H&M", "H & M"]], ["Uniqlo", ["UNIQLO"]], ["Lush", ["LUSH"]],
+    ["Poundland", ["POUNDLAND"]], ["Home Bargains", ["HOME BARGAINS"]], ["B&M", ["B&M", "B & M"]],
+    ["The Works", ["THE WORKS"]], ["Card Factory", ["CARD FACTORY", "CARDFACTORY"]], ["Waterstones", ["WATERSTONES"]],
+    ["Hobbycraft", ["HOBBYCRAFT"]], ["Robert Dyas", ["ROBERT DYAS"]], ["IKEA", ["IKEA"]], ["Decathlon", ["DECATHLON"]],
+    ["Specsavers", ["SPECSAVERS"]], ["Smyths", ["SMYTHS"]], ["Ryman", ["RYMAN"]], ["River Island", ["RIVER ISLAND"]],
+    ["New Look", ["NEW LOOK"]], ["Clarks", ["CLARKS"]], ["The Perfume Shop", ["THE PERFUME SHOP"]],
+    ["Next", ["NEXT RETAIL", "NEXT PLC"]],
+  ];
+  /* a line as words: capitals, apostrophes dropped, digits misread inside words put back as letters */
+  function wordLine(line) {
+    return " " + String(line).toUpperCase().replace(/['’`]/g, "").replace(/[^A-Z0-9&]+/g, " ").trim().split(" ")
+      .map((tok) => (/[A-Z]/.test(tok) ? tok.replace(/0/g, "O").replace(/1/g, "I").replace(/5/g, "S") : tok)).join(" ") + " ";
+  }
+  function matchBuiltIn(lines) {
+    const idx = [];
+    for (let i = 0; i < lines.length; i++) if (i < 12 || i >= lines.length - 8) idx.push(i);
+    const words = idx.map((i) => wordLine(lines[i])), compact = idx.map((i) => looseKey(lines[i])), hits = [];
+    for (const [name, aliases] of UK_SHOPS) {
+      let best = -1;
+      for (const alias of aliases) {
+        const w = wordLine(alias), key = looseKey(alias);
+        for (let j = 0; j < idx.length; j++) {
+          if (words[j].includes(w) || (key.length >= 7 && compact[j].includes(key))) { if (best < 0 || idx[j] < best) best = idx[j]; break; }
+        }
+      }
+      if (best >= 0) hits.push({ name, at: best });
     }
-    return "";
+    return hits.sort((a, b) => a.at - b.at).map((h) => h.name);
+  }
+  /* best-looking shop name near the top, when no known shop matched */
+  function headerGuess(lines) {
+    const isWord = (t) => /^[A-Za-z][A-Za-z'’.-]*$/.test(t) && /[AEIOUYaeiouy]/.test(t) && t.replace(/[^A-Za-z]/g, "").length >= 2;
+    const letters = (s) => s.replace(/[^A-Za-z]/g, "").length;
+    let best = null;
+    for (const raw of lines.slice(0, 8)) {
+      const toks = raw.trim().split(/\s+/), total = letters(raw);
+      let i = 0;
+      while (i < toks.length && !best) {
+        if (!isWord(toks[i])) { i++; continue; }
+        let j = i;
+        while (j + 1 < toks.length && (isWord(toks[j + 1]) || /^(&|and|AND)$/.test(toks[j + 1]))) j++;
+        const whole = toks.slice(i, j + 1);
+        let run = whole.slice();
+        while (run.length > 1 && ((run[0].length < 4 && !/^the$/i.test(run[0])) || run[0] === "&")) run.shift();
+        while (run.length > 1 && (run[run.length - 1].length < 4 || run[run.length - 1] === "&")) run.pop();
+        const longest = Math.max(...run.map((t) => t.length));
+        if (longest >= 4 && letters(whole.join("")) / Math.max(1, total) >= 0.6) best = { text: run.join(" ") };
+        i = j + 1;
+      }
+      if (best) break;
+    }
+    if (!best) return "";
+    const t = best.text.slice(0, 40);
+    return t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s&-])([a-z])/g, (m, a, ch) => a + ch.toUpperCase()) : t;
   }
   function parseReceiptText(text, shops, today) {
     const lines = String(text || "").split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
-    return { shops: matchShops(lines, shops || []), pence: parseTotal(lines), date: parseDate(lines.join("\n"), today || todayISO()), guess: headerGuess(lines) };
+    const own = matchShops(lines, shops || []), seen = new Set(own.map((s) => s.toLowerCase()));
+    const known = matchBuiltIn(lines).filter((s) => !seen.has(s.toLowerCase()));
+    return { shops: own.concat(known), pence: parseTotal(lines), date: parseDate(lines.join("\n"), today || todayISO()), guess: headerGuess(lines) };
   }
   window.NXC = { parseReceiptText, version: VERSION };   // lets a misread receipt be checked from the console
 
@@ -882,7 +945,9 @@ input[type="text"], input[type="email"], input[type="date"] {
   function readMessage(d) {
     if (d.readState === "preparing") return "Opening the photo…";
     if (d.readState === "reading") return d.progress || "Reading the receipt…";
-    if (d.readState === "done") return "Read on this phone. Check all three fields before you save.";
+    if (d.readState === "done") return d.guessed
+      ? "Read on this phone. The shop name was taken from the top of the receipt, so check it, and the other fields, before you save."
+      : "Read on this phone. Check all three fields before you save.";
     if (d.readState === "partial") return "Read what it could. Fill in the rest from the receipt.";
     if (d.readState === "none") return "Nothing useful could be read from this photo. Type the details, or try a flatter, closer photo.";
     return d.readState || "";
@@ -904,7 +969,6 @@ input[type="text"], input[type="email"], input[type="date"] {
     const hitSet = new Set(d.hits), chips = [];
     const pick = (name) => { $("dMerchant").value = name; d.touched.merchant = true; };
     for (const name of d.hits) chips.push(el("button", { type: "button", class: "chip-btn hit", onclick: () => pick(name) }, "✓ " + name));
-    if (d.guess && !d.hits.length) chips.push(el("button", { type: "button", class: "chip-btn", onclick: () => pick(d.guess) }, "Top line: " + d.guess));
     for (const shop of state.settings.shops) if (!hitSet.has(shop.name)) chips.push(el("button", { type: "button", class: "chip-btn", onclick: () => pick(shop.name) }, shop.name));
     $("shopChips").replaceChildren(...chips);
     renderProjection();
@@ -948,8 +1012,15 @@ input[type="text"], input[type="email"], input[type="date"] {
     readReceipt();
   }
 
-  /* the text reader (Tesseract), loaded only when a photo is added */
-  const reader = { worker: null, starting: null, onLog: null };
+  /* The main reader is PaddleOCR (paddle-reader.js), loaded the first time a photo is added.
+     Tesseract stays as a backup for phones where PaddleOCR can't start. */
+  const reader = { worker: null, starting: null, onLog: null, paddleFailed: false };
+  async function getPaddle(onProgress) {
+    if (!window.NXPaddle) await loadScript("paddle-reader.js");
+    const base = new URL(".", location.href).href.replace(/\/$/, "");
+    await window.NXPaddle.load(base, onProgress);
+    return window.NXPaddle;
+  }
   function loadScript(src) {
     return new Promise((res, rej) => {
       const s = document.createElement("script"); s.src = src; s.onload = res;
@@ -1006,18 +1077,36 @@ input[type="text"], input[type="email"], input[type="date"] {
     if (!d || !d.photos.length || d.readState === "reading") return;
     const token = {}; d.token = token; d.readState = "reading"; d.progress = "Loading the text reader…"; renderDraft();
     const live = () => state.draft === d && d.token === token;
-    reader.onLog = (m) => {
-      if (!live() || !m) return;
-      d.progress = m.status === "recognizing text" ? "Reading the receipt… " + Math.round((m.progress || 0) * 100) + "%" : "Loading the text reader…";
-      const t = $("readText"); if (t) t.textContent = d.progress;
-    };
+    const say = (msg) => { if (!live()) return; d.progress = msg; const t = $("readText"); if (t) t.textContent = msg; };
     try {
-      const worker = await getReader();
-      let text = "";
-      for (const p of d.photos) {
-        if (!live()) return;
-        const res = await worker.recognize(await readerCanvas(p.blob));
-        text += (res && res.data && res.data.text ? res.data.text : "") + "\n";
+      let text = "", done = false;
+      if (!reader.paddleFailed) {
+        try {
+          const P = await getPaddle((f) => say(f < 1 ? "Downloading the reader, first time only… " + Math.round(f * 100) + "%" : "Starting the reader…"));
+          for (let i = 0; i < d.photos.length; i++) {
+            if (!live()) return;
+            const img = await loadImage(d.photos[i].blob);
+            const r = await P.read(img, (s) => say(s.stage === "finding" ? "Finding the text…"
+              : "Reading the receipt… " + Math.round((s.done / Math.max(1, s.total)) * 100) + "%"));
+            text += r.text + "\n";
+          }
+          done = true;
+        } catch (e) {
+          if (!live()) return;
+          reader.paddleFailed = true; text = "";
+        }
+      }
+      if (!done) {
+        reader.onLog = (m) => {
+          if (!m) return;
+          say(m.status === "recognizing text" ? "Reading the receipt with the backup reader… " + Math.round((m.progress || 0) * 100) + "%" : "Loading the backup reader…");
+        };
+        const worker = await getReader();
+        for (const p of d.photos) {
+          if (!live()) return;
+          const res = await worker.recognize(await readerCanvas(p.blob));
+          text += (res && res.data && res.data.text ? res.data.text : "") + "\n";
+        }
       }
       if (!live()) return;
       applyReading(d, parseReceiptText(text, state.settings.shops, todayISO()), text);
@@ -1029,9 +1118,10 @@ input[type="text"], input[type="email"], input[type="date"] {
     }
   }
   function applyReading(d, r, text) {
-    d.raw = String(text || "").trim().slice(0, 4000); d.hits = r.shops; d.guess = r.guess;
+    d.raw = String(text || "").trim().slice(0, 4000); d.hits = r.shops; d.guess = r.guess; d.guessed = false;
     let got = 0;
     if (r.shops.length) { got += 1; if (!d.touched.merchant) $("dMerchant").value = r.shops[0]; }
+    else if (r.guess) { got += 1; d.guessed = true; if (!d.touched.merchant) $("dMerchant").value = r.guess; }
     if (r.pence) { got += 1; if (!d.touched.amount) $("dAmount").value = (r.pence / 100).toFixed(2); }
     if (r.date) { got += 1; if (!d.touched.date) $("dDate").value = r.date; }
     d.readState = got === 3 ? "done" : got > 0 ? "partial" : "none";

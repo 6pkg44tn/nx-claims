@@ -1,7 +1,8 @@
 /* Offline support: keeps the app's own files on the phone. Nothing here talks to any other server. */
-const CACHE = "nxc-v1";
-const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-512.png"];
-const READER = ["tesseract.min.js", "worker.min.js", "tesseract-core-simd-lstm.wasm.js", "tesseract-core-lstm.wasm.js", "eng.traineddata.gz"];
+const CACHE = "nxc-v2";
+const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-512.png", "paddle-reader.js"];
+/* the main reader is stored on install so it works offline; the backup reader is stored the first time it is used */
+const READER = ["ort.wasm.min.js", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm", "ppocr-det.onnx", "ppocr-rec.onnx", "ppocr-keys.txt"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {

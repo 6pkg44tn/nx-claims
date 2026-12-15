@@ -1,8 +1,11 @@
 NX Receipt Claims bundles these open-source components so that receipts can be read on the device:
 
-- tesseract.js 6.0.1 (tesseract.min.js, worker.min.js) - Apache License 2.0 - https://github.com/naptha/tesseract.js
+- ONNX Runtime Web 1.23.2 (ort.wasm.min.js, ort-wasm-simd-threaded.*) - MIT License - https://github.com/microsoft/onnxruntime
+- PaddleOCR PP-OCRv4 text detection and recognition models and character list (ppocr-det.onnx, ppocr-rec.onnx, ppocr-keys.txt) - Apache License 2.0 - https://github.com/PaddlePaddle/PaddleOCR
+  ONNX conversions as packaged in @gutenye/ocr-models 1.4.2 (MIT License) - https://github.com/gutenye/ocr
+- tesseract.js 6.0.1 (tesseract.min.js, worker.min.js), used as a backup reader - Apache License 2.0 - https://github.com/naptha/tesseract.js
 - tesseract.js-core 6.1.2 (tesseract-core-*.wasm.js) - Apache License 2.0 - https://github.com/naptha/tesseract.js-core
-- English language data for Tesseract (eng.traineddata.gz, from the tessdata_best project, packaged as @tesseract.js-data/eng) - Apache License 2.0 - https://github.com/tesseract-ocr/tessdata_best
+- English language data for Tesseract (eng.traineddata.gz, from tessdata_best, packaged as @tesseract.js-data/eng) - Apache License 2.0 - https://github.com/tesseract-ocr/tessdata_best
 
 The Apache License 2.0 text follows.
 
@@ -208,3 +211,26 @@ The Apache License 2.0 text follows.
    See the License for the specific language governing permissions and
    limitations under the License.
 
+
+
+----------------------------------------------------------------------
+MIT License, as it applies to ONNX Runtime (Copyright (c) Microsoft Corporation)
+and to @gutenye/ocr-models (copyright its authors, see https://github.com/gutenye/ocr):
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
