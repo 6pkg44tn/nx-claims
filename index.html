@@ -285,6 +285,15 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .cat-edit { display: grid; gap: 0.5rem; padding: 0.45rem 0; border-top: 1px solid var(--rule); }
 .group > .banner { margin-top: 0.2rem; }
 
+/* bank import */
+.irows { display: grid; max-height: 28rem; overflow: auto; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.irow { display: grid; grid-template-columns: auto 3.4rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: baseline; padding: 0.5rem 0; border-top: 1px solid var(--rule); cursor: pointer; }
+.irow:first-child { border-top: 0; }
+.irow input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--ribbon); align-self: center; }
+.irow .r-cat { overflow-wrap: anywhere; }
+.i-why { font-size: var(--t-xs); color: var(--warn); font-weight: 500; }
+.field-stack { display: grid; gap: 0.85rem; }
+
 /* budgets and the report */
 .slip[data-level="near"] #budgetFill { background: var(--warn); }
 .slip[data-level="over"] #budgetFill { background: var(--stop); }
@@ -568,6 +577,73 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
         <div class="actions"><button type="button" class="btn tiny" id="sShopAdd">Add shop</button></div>
       </div>
 
+      <div class="group" id="exportGroup">
+        <h3>Export to a spreadsheet</h3>
+        <div class="pair">
+          <div class="field">
+            <label for="xBook">Book</label>
+            <div class="select"><select id="xBook"><option value="personal">Personal</option><option value="business">Business</option><option value="both">Both books</option></select></div>
+          </div>
+          <div class="field">
+            <label for="xPeriod">Period</label>
+            <div class="select"><select id="xPeriod"></select></div>
+          </div>
+        </div>
+        <div class="pair" id="xDates" hidden>
+          <div class="field"><label for="xFrom">From</label><input id="xFrom" type="date"></div>
+          <div class="field"><label for="xTo">To</label><input id="xTo" type="date"></div>
+        </div>
+        <p class="hint" id="xSummary"></p>
+        <div class="actions"><button type="button" class="btn tiny" id="xGo">Export</button></div>
+        <p class="hint">The file is a CSV, which opens in Excel, Numbers or Google Sheets. Amounts are in pounds, with each scheme's cashback in its own column. Photos aren't included: open an expense to save its photo.</p>
+      </div>
+
+      <div class="group" id="importGroup">
+        <h3>Import a bank statement</h3>
+        <p class="hint">Download a statement from your bank's website or app as a CSV file, then choose it here. Only money going out is imported, and nothing is added until you've checked the list.</p>
+        <div class="actions">
+          <label class="btn tiny" for="importInput" id="importLabel" role="button" tabindex="0">Choose a CSV file</label>
+          <input class="vh" id="importInput" type="file" accept=".csv,text/csv,text/comma-separated-values,text/plain" tabindex="-1">
+        </div>
+        <div class="editor" id="importPanel" hidden>
+          <h4 id="iTitle"></h4>
+          <div class="pair">
+            <div class="field"><label for="iDate">Date column</label><div class="select"><select id="iDate"></select></div></div>
+            <div class="field"><label for="iDesc">Description column</label><div class="select"><select id="iDesc"></select></div></div>
+          </div>
+          <div class="field-stack">
+            <div class="field"><label for="iMode">Amounts</label><div class="select"><select id="iMode">
+              <option value="neg">One column, spending as minus</option>
+              <option value="pos">One column, spending as plus</option>
+              <option value="split">Separate money out and money in</option>
+            </select></div></div>
+            <div class="field"><label for="iOrder">Dates are written</label><div class="select"><select id="iOrder">
+              <option value="dmy">Day first (31/12/2026)</option>
+              <option value="mdy">Month first (12/31/2026)</option>
+            </select></div></div>
+          </div>
+          <div class="pair" id="iAmtSingle">
+            <div class="field"><label for="iAmount">Amount column</label><div class="select"><select id="iAmount"></select></div></div>
+          </div>
+          <div class="pair" id="iAmtSplit">
+            <div class="field"><label for="iOut">Money out column</label><div class="select"><select id="iOut"></select></div></div>
+            <div class="field"><label for="iIn">Money in column</label><div class="select"><select id="iIn"></select></div></div>
+          </div>
+          <div class="field"><label for="iBookTo">Import into</label><div class="select"><select id="iBookTo"><option value="personal">Personal book</option><option value="business">Business book</option></select></div></div>
+          <p class="hint" id="iSummary"></p>
+          <p class="hint">Payments that match an expense you've already logged, or were imported before, start unticked.</p>
+          <div class="actions">
+            <button type="button" class="btn tiny" id="iAll">Tick all</button>
+            <button type="button" class="btn tiny" id="iNone">Untick all</button>
+          </div>
+          <div class="irows" id="iRows"></div>
+          <div class="actions">
+            <button type="button" class="btn primary grow" id="iGo">Import</button>
+            <button type="button" class="btn quiet" id="iCancel">Cancel</button>
+          </div>
+        </div>
+      </div>
+
       <div class="group">
         <h3>Backup</h3>
         <p class="hint" id="backupNote">Your expenses live only on this phone. A backup file holds your settings and expenses, without the photos.</p>
@@ -611,7 +687,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.1";
+  const VERSION = "2.2";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -1051,7 +1127,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     draft: null,
     pendingRestore: null,
     editScheme: null, confirmSchemeDelete: false,
-    editCat: null, confirmCatDelete: null, reportPick: null,
+    editCat: null, confirmCatDelete: null, reportPick: null, imp: null,
   };
   const book = () => state.settings.book;
   const catsOf = (b) => state.settings.cats[b];
@@ -1359,7 +1435,10 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     kids.push(el("p", { class: "p-meta" }, meta.join("  ·  ")));
     if (x.note) kids.push(el("p", { class: "p-note" }, x.note));
     if (x.source === "bank") kids.push(el("p", { class: "hint" }, "Added from a bank statement."));
-    if (hasPhoto) kids.push(el("div", { class: "thumbs" }, thumbButtons(entry.urls)));
+    if (hasPhoto) {
+      kids.push(el("div", { class: "thumbs" }, thumbButtons(entry.urls)));
+      kids.push(el("div", { class: "actions" }, el("button", { type: "button", class: "btn tiny", onclick: () => savePhotos(x, entry) }, entry.blobs.length > 1 ? "Save photos" : "Save photo")));
+    }
     for (const c of x.claims) { const sc = schemeById(c.scheme); if (sc) kids.push(claimBlock(x, c, sc, entry, hasPhoto)); }
     const tools = el("div", { class: "actions" });
     if (state.confirmDeleteId === x.id) {
@@ -1462,6 +1541,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     setField("bookBudget", s.budgets[b] ? (s.budgets[b] / 100).toFixed(2) : "");
     $("catList").replaceChildren(...catsOf(b).map((c) => catRow(c, counts.get(c.id) || 0)));
     $("sShortcut").checked = !!s.useShortcut;
+    renderExport(); renderImport();
     $("shopList").replaceChildren(...s.shops.map((shop) =>
       el("div", { class: "shop-row" },
         el("b", null, shop.name),
@@ -1571,6 +1651,259 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
       sec("The last six months", ...trendChart(b)),
       sec(key.slice(0, 4) + " so far, to the end of " + month, yearTiles(b),
         state.settings.schemes.length ? el("p", { class: "hint" }, "Cashback is an estimate: each scheme's rate times the totals logged, held to its monthly cap.") : null));
+  }
+
+  /* ---------- spreadsheet export ---------- */
+  function taxYear(iso) { const y = Number(iso.slice(0, 4)); return iso >= y + "-04-06" ? y : y - 1; }   // UK tax year starting 6 April
+  function periodOptions() {
+    const m = state.month, y = m.slice(0, 4), last = (k) => { const [yy, mm] = k.split("-").map(Number); return k + "-" + pad(new Date(yy, mm, 0).getDate()); };
+    const ty = taxYear(todayISO()), tyLabel = (t) => "Tax year " + t + "–" + String(t + 1).slice(2) + " (6 Apr to 5 Apr)";
+    return [
+      { id: "month", label: monthName(m) + " " + y, from: m + "-01", to: last(m) },
+      { id: "year", label: "All of " + y, from: y + "-01-01", to: y + "-12-31" },
+      { id: "tax", label: tyLabel(ty), from: ty + "-04-06", to: (ty + 1) + "-04-05" },
+      { id: "taxprev", label: tyLabel(ty - 1), from: (ty - 1) + "-04-06", to: ty + "-04-05" },
+      { id: "all", label: "Everything", from: "0000-01-01", to: "9999-12-31" },
+      { id: "custom", label: "Choose dates", from: "", to: "" },
+    ];
+  }
+  function exportRange() {
+    const opt = periodOptions().find((o) => o.id === $("xPeriod").value) || periodOptions()[0];
+    if (opt.id !== "custom") return { from: opt.from, to: opt.to, label: opt.id === "all" ? "all" : opt.from + "-to-" + opt.to };
+    const from = $("xFrom").value, to = $("xTo").value;
+    if (!validISO(from) || !validISO(to) || from > to) return null;
+    return { from, to, label: from + "-to-" + to };
+  }
+  function exportRows() {
+    const r = exportRange(), which = $("xBook").value; if (!r) return null;
+    return state.expenses.filter((x) => (which === "both" || x.book === which) && x.date >= r.from && x.date <= r.to)
+      .sort((p, q) => (p.date < q.date ? -1 : p.date > q.date ? 1 : p.createdAt - q.createdAt));
+  }
+  /* a CSV cell: quoted when needed; text that a spreadsheet would run as a formula is made plain text */
+  function csvCell(v, isText) {
+    let t = String(v == null ? "" : v);
+    if (isText && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
+    return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  }
+  function renderExport() {
+    const sel = $("xPeriod"), keep = sel.value || "month", opts = periodOptions();
+    sel.replaceChildren(...opts.map((o) => el("option", { value: o.id }, o.label)));
+    sel.value = opts.some((o) => o.id === keep) ? keep : "month";
+    $("xDates").hidden = sel.value !== "custom";
+    const rows = exportRows();
+    $("xSummary").textContent = !rows ? "Choose a start and end date." : rows.length
+      ? plural(rows.length, "expense", "expenses") + ", " + fmt(rows.reduce((a, x) => a + x.pence, 0)) + " in total."
+      : "No expenses in that period.";
+    $("xGo").disabled = !rows || !rows.length;
+  }
+  function exportCsv() {
+    const rows = exportRows(), r = exportRange(); if (!rows || !rows.length) return;
+    const schemes = state.settings.schemes, money = (p) => (p / 100).toFixed(2);
+    const head = ["Date", "Book", "Shop", "Category", "Total (£)", "VAT (£)", "Note", "Source", "Photo"];
+    for (const sc of schemes) head.push(sc.name + " cashback (£)", sc.name + " status");
+    const lines = [head.map((h) => csvCell(h, true)).join(",")];
+    for (const x of rows) {
+      const cells = [csvCell(x.date), csvCell(bookName(x.book)), csvCell(x.merchant, true), csvCell(catName(x.book, x.category), true), money(x.pence),
+        x.vatPence ? money(x.vatPence) : "", csvCell(x.note, true), x.source === "bank" ? "Bank statement" : x.source === "manual" ? "Typed in" : "Receipt", x.photos ? "Yes" : "No"];
+      for (const sc of schemes) {
+        const c = x.claims.find((k) => k.scheme === sc.id);
+        cells.push(c ? money(cashback(x.pence, sc.rateBp)) : "", c ? (c.status === "sent" ? (sc.claimBy === "email" ? "Sent" : "Confirmed") : (sc.claimBy === "email" ? "To send" : "Pending")) : "");
+      }
+      lines.push(cells.join(","));
+    }
+    const which = $("xBook").value;
+    const file = new File(["﻿" + lines.join("\r\n") + "\r\n"], "expenses-" + which + "-" + r.label + ".csv", { type: "text/csv" });
+    if (canShareFiles([file])) navigator.share({ files: [file], title: "Expenses" }).catch((err) => { if (!err || err.name !== "AbortError") downloadFile(file); });
+    else downloadFile(file);
+  }
+  function savePhotos(x, entry) {
+    const files = photoFiles(x, entry);
+    if (canShareFiles(files)) navigator.share({ files, title: "Receipt photo" }).catch((err) => { if (!err || err.name !== "AbortError") files.forEach(downloadFile); });
+    else files.forEach(downloadFile);
+  }
+
+  /* ---------- bank statement import ---------- */
+  function parseCsv(text) {
+    text = String(text).replace(/^﻿/, "");
+    const first = text.split(/\r?\n/, 1)[0] || "";
+    const delim = [",", ";", "\t"].map((d) => [d, first.split(d).length]).sort((p, q) => q[1] - p[1])[0][0];
+    const rows = []; let row = [], cell = "", quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (quoted) {
+        if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; } else cell += ch;
+      } else if (ch === '"') quoted = true;
+      else if (ch === delim) { row.push(cell); cell = ""; }
+      else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+      else cell += ch;
+    }
+    if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+    return rows.map((r) => r.map((c) => c.trim())).filter((r) => r.some((c) => c !== "")).slice(0, 5000);
+  }
+  const MON3 = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  function isoParts(y, m, d) { y = Number(y); if (y < 100) y += 2000; const iso = y + "-" + pad(Number(m)) + "-" + pad(Number(d)); return validISO(iso) ? iso : null; }
+  function parseBankDate(s, order) {
+    const t = String(s || "").trim(); let m;
+    if ((m = t.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))) return isoParts(m[1], m[2], m[3]);
+    if ((m = t.match(/^(\d{1,2})[-\/. ]+([A-Za-z]{3})[A-Za-z]*\.?[-\/. ,]+(\d{2,4})\b/)) && MON3[m[2].toLowerCase()]) return isoParts(m[3], MON3[m[2].toLowerCase()], m[1]);
+    if ((m = t.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})\b/))) return order === "mdy" ? isoParts(m[3], m[1], m[2]) : isoParts(m[3], m[2], m[1]);
+    return null;
+  }
+  const looksDate = (s) => !!parseBankDate(s, "dmy") || !!parseBankDate(s, "mdy");
+  function parseMoney(s) {
+    let t = String(s == null ? "" : s).trim(); if (!t) return null;
+    let neg = false;
+    if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1); }
+    if (/\bDR\b/i.test(t)) neg = !neg;
+    t = t.replace(/\b(DR|CR)\b/gi, "").replace(/[£$€\s,]|GBP/g, "");
+    if (/-$/.test(t)) { neg = !neg; t = t.slice(0, -1); }
+    if (t.startsWith("-")) { neg = !neg; t = t.slice(1); } else if (t.startsWith("+")) t = t.slice(1);
+    if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+    const v = Math.round(parseFloat(t) * 100);
+    return neg ? -v : v;
+  }
+  /* where the table starts: banks put account details above it, and some leave out the heading row */
+  function splitStatement(rows) {
+    for (let i = 0; i < Math.min(15, rows.length); i++) {
+      const r = rows[i];
+      if (r.length >= 3 && r.some(looksDate)) return { headers: r.map((c, k) => "Column " + (k + 1)), body: rows.slice(i), hasHeader: false };
+      if (r.length >= 3 && rows[i + 1] && rows[i + 1].length >= 3 && rows[i + 1].some(looksDate)) return { headers: r, body: rows.slice(i + 1), hasHeader: true };
+    }
+    return null;
+  }
+  function guessMap(headers, body) {
+    const H = headers.map((h) => h.toLowerCase());
+    const find = (re, not) => H.findIndex((h) => re.test(h) && !(not && not.test(h)));
+    const col = (k) => body.slice(0, 50).map((r) => r[k]);
+    let date = find(/date/, /value date|posted|settle/); if (date < 0) date = find(/date/);
+    if (date < 0) date = headers.findIndex((h, k) => col(k).filter(looksDate).length > col(k).length / 2);
+    let desc = -1;
+    for (const re of [/counter ?party|merchant|payee|^name$/, /description|details|narrative/, /memo|reference|transaction/]) { desc = find(re, /date|amount|type|category|balance|\bid\b|id$/); if (desc >= 0) break; }
+    if (desc < 0) desc = headers.findIndex((h, k) => k !== date && col(k).some((v) => /[A-Za-z]{3}/.test(v || "")));
+    const out = find(/paid out|money out|debit|withdraw|^out$|spent/), inn = find(/paid in|money in|credit|deposit|received|^in$/);
+    let amount = find(/amount|value/, /balance|local|currency/);
+    if (amount < 0) amount = headers.findIndex((h, k) => k !== date && !/balance/i.test(h) && col(k).filter((v) => parseMoney(v) != null).length > col(k).length / 2);
+    let mode = "neg";
+    if (out >= 0 && (amount < 0 || /money out|paid out/.test(H[out]))) mode = "split";
+    else if (amount >= 0) { const v = col(amount).map(parseMoney).filter((n) => n != null && n !== 0); mode = v.filter((n) => n < 0).length >= v.filter((n) => n > 0).length ? "neg" : "pos"; }
+    const dmyHit = body.some((r) => { const m = String(r[date] || "").match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.]/); return m && Number(m[1]) > 12; });
+    const mdyHit = body.some((r) => { const m = String(r[date] || "").match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.]/); return m && Number(m[2]) > 12; });
+    return { date, desc, mode, amount, out, inn, order: mdyHit && !dmyHit ? "mdy" : "dmy" };
+  }
+  /* a shop name from a bank description such as "CARD PAYMENT TO TESCO STORES 3021 ON 12-12-2026" */
+  function bankMerchant(desc) {
+    let t = String(desc || "").toUpperCase();
+    t = t.replace(/\b(CARD PAYMENT TO|CARD PURCHASE( AT)?|PURCHASE AT|PAYMENT TO|DEBIT CARD( PAYMENT)?|CONTACTLESS( PAYMENT)?|VISA DEBIT|CHIP AND PIN|APPLE PAY|GOOGLE PAY|POS|CLP|VIS|DPC|BCC)\b/g, " ");
+    /* "AMAZON.CO.UK*AB12CD" keeps the shop; "PAYPAL *EBAY" or "CRV*TESCO" keeps what follows the payment processor */
+    const star = t.trim().match(/^([A-Z0-9 .&'-]{2,}?)\s*\*\s*(.+)$/);
+    if (star) t = /^(PAYPAL|PP|SQ|SUMUP|SUM UP|ZETTLE|IZ|ZTL|STRIPE|CRV|CURVE|SP|GOCARDLESS)$/.test(star[1].trim()) ? star[2] : star[1];
+    t = t.replace(/\bON \d{1,2}[\/\-.]\d{1,2}([\/\-.]\d{2,4})?\b/g, " ").replace(/\b\d{1,2}(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\d{0,4}\b/g, " ");
+    t = t.replace(/\*+/g, " ").replace(/\b\d{3,}\b/g, " ").replace(/[^A-Z0-9&' .-]/g, " ").replace(/\s+/g, " ").trim();
+    const w = wordLine(t);
+    for (const [name, aliases] of UK_SHOPS) if (aliases.some((a) => w.includes(wordLine(a)))) return name;
+    const k = looseKey(t);
+    for (const s of state.settings.shops) if ([s.name].concat(s.aliases).some((a) => { const ak = looseKey(a); return ak.length >= 4 && k.includes(ak); })) return s.name;
+    const words = t.split(" ").filter((x) => x.length > 1 && !/^(GB|GBR|UK|LTD|PLC|LIMITED|ON)$/.test(x)).slice(0, 3).join(" ");
+    return words ? words.toLowerCase().replace(/(^|[\s&-])([a-z])/g, (m, a, c) => a + c.toUpperCase()) : cleanName(desc, 40) || "Unnamed";
+  }
+  function headerSig(imp) { return imp.hasHeader ? "h:" + imp.headers.join("|").toLowerCase().slice(0, 300) : "n:" + imp.headers.length; }
+  async function readStatement(file) {
+    let rows;
+    try { rows = parseCsv(await file.text()); } catch (e) { rows = []; }
+    const split = rows.length ? splitStatement(rows) : null;
+    if (!split) { toast("That file doesn't look like a bank statement CSV, so nothing was imported.", 6000); return; }
+    const imp = { ...split, name: file.name, book: book(), ticked: null };
+    const saved = state.settings.bankMaps[headerSig(imp)];
+    imp.map = saved && typeof saved === "object" ? { ...guessMap(imp.headers, imp.body), ...saved } : guessMap(imp.headers, imp.body);
+    state.imp = imp; buildImport(true); renderImport();
+    $("importPanel").scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+  }
+  function buildImport(fresh) {
+    const imp = state.imp; if (!imp) return;
+    const m = imp.map, items = [], seen = new Map();
+    let moneyIn = 0, unreadable = 0;
+    for (const r of imp.body) {
+      const date = parseBankDate(r[m.date], m.order);
+      let pence = null;
+      if (m.mode === "split") {
+        const o = parseMoney(r[m.out]), i = m.inn >= 0 ? parseMoney(r[m.inn]) : null;
+        if (o != null && o !== 0) pence = Math.abs(o); else if (i != null && i !== 0) pence = -Math.abs(i);
+      } else {
+        const v = parseMoney(r[m.amount]);
+        if (v != null) pence = m.mode === "neg" ? -v : v;
+      }
+      if (!date || pence == null) { unreadable += 1; continue; }
+      if (pence <= 0) { moneyIn += 1; continue; }
+      const desc = cleanName(r[m.desc], 200) || "No description";
+      const base = date + "|" + pence + "|" + looseKey(desc).slice(0, 40), n = (seen.get(base) || 0) + 1; seen.set(base, n);
+      const key = base + "|" + n, merchant = bankMerchant(desc);
+      const before = state.expenses.find((x) => x.bankKey === key);
+      const match = before ? null : state.expenses.find((x) => x.source !== "bank" && x.pence === pence &&
+        Math.abs(new Date(x.date + "T12:00:00") - new Date(date + "T12:00:00")) <= 4 * 864e5);
+      items.push({ date, pence, desc, merchant, key, before, match, cat: hintCat(state.settings, imp.book, merchant) });
+    }
+    items.sort((p, q) => (p.date < q.date ? 1 : p.date > q.date ? -1 : 0));
+    imp.items = items; imp.moneyIn = moneyIn; imp.unreadable = unreadable;
+    if (fresh || !imp.ticked) imp.ticked = new Set(items.filter((it) => !it.before && !it.match).map((it) => it.key));
+    else imp.ticked = new Set(items.filter((it) => imp.ticked.has(it.key)).map((it) => it.key));
+  }
+  function renderImport() {
+    const imp = state.imp; $("importPanel").hidden = !imp; if (!imp) return;
+    const opts = imp.headers.map((h, k) => el("option", { value: String(k) }, h || "Column " + (k + 1)));
+    const fill = (id, v, extra) => { const s = $(id); s.replaceChildren(...(extra ? [el("option", { value: "-1" }, extra)] : []), ...opts.map((o) => o.cloneNode(true))); s.value = String(v); };
+    fill("iDate", imp.map.date, "Choose"); fill("iDesc", imp.map.desc, "Choose"); fill("iAmount", imp.map.amount, "Choose"); fill("iOut", imp.map.out, "Choose"); fill("iIn", imp.map.inn, "None");
+    $("iMode").value = imp.map.mode; $("iOrder").value = imp.map.order; $("iBookTo").value = imp.book;
+    $("iAmtSingle").hidden = imp.map.mode === "split"; $("iAmtSplit").hidden = imp.map.mode !== "split";
+    const items = imp.items, n = imp.ticked.size, total = items.filter((it) => imp.ticked.has(it.key)).reduce((a, it) => a + it.pence, 0);
+    $("iTitle").textContent = imp.name;
+    const bits = [plural(items.length, "payment out", "payments out") + " found"];
+    if (items.length) bits.push("from " + ukDate(items[items.length - 1].date) + " to " + ukDate(items[0].date));
+    if (imp.moneyIn) bits.push(plural(imp.moneyIn, "payment in", "payments in") + " left out");
+    if (imp.unreadable) bits.push(plural(imp.unreadable, "row", "rows") + " couldn't be read");
+    $("iSummary").textContent = bits.join(", ") + ". If the dates or amounts look wrong, change the columns above.";
+    $("iRows").replaceChildren(...items.slice(0, 600).map((it) => {
+      const why = it.before ? "Imported before" : it.match ? "Matches " + (it.match.merchant || "an expense") + ", " + shortDate(it.match.date) + ", already logged" : "";
+      return el("label", { class: "irow" },
+        el("input", { type: "checkbox", checked: imp.ticked.has(it.key), onchange: (e) => { if (e.target.checked) imp.ticked.add(it.key); else imp.ticked.delete(it.key); renderImportCount(); } }),
+        el("span", { class: "r-date" }, shortDate(it.date)),
+        el("span", { class: "r-shop" }, it.merchant, el("small", { class: "r-cat" }, catName(imp.book, it.cat) + " · " + it.desc), why ? el("small", { class: "i-why" }, why) : null),
+        el("span", { class: "r-amt" }, fmt(it.pence)));
+    }));
+    if (items.length > 600) $("iRows").append(el("p", { class: "hint" }, "Showing the latest 600. The rest are imported too if ticked."));
+    renderImportCount();
+  }
+  function renderImportCount() {
+    const imp = state.imp; if (!imp) return;
+    const sel = imp.items.filter((it) => imp.ticked.has(it.key)), total = sel.reduce((a, it) => a + it.pence, 0);
+    $("iGo").textContent = sel.length ? "Import " + plural(sel.length, "expense", "expenses") + ", " + fmt(total) : "Nothing ticked";
+    $("iGo").disabled = !sel.length;
+  }
+  function importMapChanged() {
+    const imp = state.imp; if (!imp) return;
+    const num = (id) => Number($(id).value);
+    imp.map = { date: num("iDate"), desc: num("iDesc"), amount: num("iAmount"), out: num("iOut"), inn: num("iIn"), mode: $("iMode").value, order: $("iOrder").value };
+    imp.book = $("iBookTo").value === "business" ? "business" : "personal";
+    buildImport(true); renderImport();
+  }
+  function doImport() {
+    const imp = state.imp; if (!imp) return;
+    const sel = imp.items.filter((it) => imp.ticked.has(it.key)); if (!sel.length) return;
+    const now = Date.now(), b = imp.book;
+    const added = sel.map((it, i) => ({
+      id: "b" + now.toString(36) + i.toString(36) + Math.random().toString(36).slice(2, 5), book: b, date: it.date, pence: it.pence,
+      merchant: it.merchant.slice(0, 80), category: hintCat(state.settings, b, it.merchant), note: ("Bank: " + it.desc).slice(0, 300), vatPence: 0,
+      source: "bank", bankKey: it.key, createdAt: now + i, photos: 0, claims: [],
+    }));
+    state.expenses = state.expenses.concat(added);
+    const maps = { ...state.settings.bankMaps, [headerSig(imp)]: imp.map }, keys = Object.keys(maps);
+    while (keys.length > 10) delete maps[keys.shift()];
+    state.settings.bankMaps = maps;
+    if (!saveExpenses()) { state.expenses = state.expenses.slice(0, state.expenses.length - added.length); return; }
+    const skipped = imp.items.length - sel.length;
+    state.imp = null; state.settings.book = b; saveSettings();
+    state.month = added.map((x) => x.date).sort().pop().slice(0, 7);
+    renderAll();
+    toast("Imported " + plural(added.length, "expense", "expenses") + " into the " + bookName(b) + " book" + (skipped ? "; " + skipped + " left out" : "") + ".", 7000);
   }
 
   /* ---------- expense actions ---------- */
@@ -2164,6 +2497,15 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   $("sShortcut").addEventListener("change", (e) => { state.settings.useShortcut = e.target.checked; saveSettings(); renderList(); });
   $("sShopAdd").addEventListener("click", addShop);
   $("sShopAlias").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addShop(); } });
+  for (const id of ["xBook", "xPeriod", "xFrom", "xTo"]) $(id).addEventListener("change", renderExport);
+  $("xGo").addEventListener("click", exportCsv);
+  $("importLabel").addEventListener("keydown", labelKey("importInput"));
+  $("importInput").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) readStatement(f); });
+  for (const id of ["iDate", "iDesc", "iAmount", "iOut", "iIn", "iMode", "iOrder", "iBookTo"]) $(id).addEventListener("change", importMapChanged);
+  $("iAll").addEventListener("click", () => { const imp = state.imp; if (!imp) return; imp.ticked = new Set(imp.items.map((it) => it.key)); renderImport(); });
+  $("iNone").addEventListener("click", () => { const imp = state.imp; if (!imp) return; imp.ticked = new Set(); renderImport(); });
+  $("iGo").addEventListener("click", doImport);
+  $("iCancel").addEventListener("click", () => { state.imp = null; renderImport(); });
   $("backupBtn").addEventListener("click", backup);
   $("backupNudgeBtn").addEventListener("click", backup);
   $("backupNudgeLater").addEventListener("click", () => { LS.set("nxe.nudgeSnooze", Date.now() + 7 * 864e5); renderNudge(); });
