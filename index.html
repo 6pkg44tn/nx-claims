@@ -123,13 +123,15 @@ h1 { font-size: var(--t-lg); font-weight: 600; }
 .btn.tiny { min-height: 36px; padding: 0.25rem 0.7rem; font-size: var(--t-sm); border-color: var(--rule); font-weight: 500; }
 .btn:disabled { opacity: 0.55; cursor: default; }
 .link { border: 0; background: transparent; padding: 0.5rem 0; min-height: 44px; color: var(--ribbon); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.field { display: grid; gap: 0.3rem; min-width: 0; }
+.field { display: grid; gap: 0.3rem; min-width: 0; align-content: start; }
 .field label, .kit-label { font-size: var(--t-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); font-weight: 500; }
 input[type="text"], input[type="email"], input[type="date"] {
   width: 100%; min-width: 0; min-height: 46px; padding: 0.4rem 0.7rem;
   border: 1.5px solid var(--rule); border-radius: 4px; background: var(--slip); color: var(--ink);
   font-size: 1rem; -webkit-appearance: none; appearance: none;
 }
+.field.unsure input { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn); }
+.field-note { margin: 0; font-size: var(--t-xs); line-height: 1.35; color: var(--warn); font-weight: 500; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hint { font-size: var(--t-sm); color: var(--ink-2); }
 .hint a { color: var(--ribbon); text-underline-offset: 2px; }
@@ -272,7 +274,8 @@ input[type="text"], input[type="email"], input[type="date"] {
       </div>
       <div class="field">
         <label for="dDate">Purchase date</label>
-        <input id="dDate" type="date">
+        <input id="dDate" type="date" aria-describedby="dDateNote">
+        <p class="field-note" id="dDateNote" hidden>Not found on the receipt, so this is today's date. Check it.</p>
       </div>
     </div>
     <p class="projection" id="projection" data-level="ok" hidden></p>
@@ -370,7 +373,7 @@ input[type="text"], input[type="email"], input[type="date"] {
 <script>
 (() => {
   "use strict";
-  const VERSION = "1.3.1";
+  const VERSION = "1.4";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -978,11 +981,17 @@ input[type="text"], input[type="email"], input[type="date"] {
   /* ---------- the draft receipt ---------- */
   function openDraft(o) {
     closeDraft(true);
-    state.draft = { editId: o.editId || null, photos: [], touched: {}, readState: "", progress: "", token: null, raw: "", hits: [], guess: "" };
+    state.draft = { editId: o.editId || null, photos: [], touched: {}, readState: "", progress: "", token: null, raw: "", hits: [], guess: "", dateUnsure: false };
     $("dMerchant").value = o.merchant || ""; $("dAmount").value = o.amount || ""; $("dDate").value = o.date || todayISO();
+    markDate(false);
     draftError("");
     $("draft").hidden = false; renderDraft();
     $("draft").scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+  }
+  /* highlight the date box when it still holds today's date because none was read from the receipt */
+  function markDate(unsure) {
+    $("dDate").closest(".field").classList.toggle("unsure", !!unsure);
+    $("dDateNote").hidden = !unsure;
   }
   function closeDraft(revoke) {
     const d = state.draft; if (!d) return;
@@ -1174,6 +1183,8 @@ input[type="text"], input[type="email"], input[type="date"] {
     else if (r.guess) { got += 1; d.guessed = true; if (!d.touched.merchant) $("dMerchant").value = r.guess; }
     if (r.pence) { got += 1; if (!d.touched.amount) $("dAmount").value = (r.pence / 100).toFixed(2); }
     if (r.date) { got += 1; if (!d.touched.date) $("dDate").value = r.date; }
+    d.dateUnsure = !r.date && !d.touched.date && !d.editId;
+    markDate(d.dateUnsure);
     d.readState = got === 3 ? "done" : got > 0 ? "partial" : "none";
   }
 
@@ -1280,7 +1291,7 @@ input[type="text"], input[type="email"], input[type="date"] {
   });
   $("dMerchant").addEventListener("input", () => { if (state.draft) state.draft.touched.merchant = true; });
   $("dAmount").addEventListener("input", () => { if (state.draft) state.draft.touched.amount = true; renderProjection(); });
-  $("dDate").addEventListener("input", () => { if (state.draft) state.draft.touched.date = true; renderProjection(); });
+  $("dDate").addEventListener("input", () => { if (state.draft) { state.draft.touched.date = true; state.draft.dateUnsure = false; } markDate(false); renderProjection(); });
 
   $("sShortcut").addEventListener("change", (e) => { state.settings.useShortcut = e.target.checked; saveSettings(); renderList(); });
   $("sMember").addEventListener("change", (e) => { state.settings.memberId = e.target.value.trim().slice(0, 60); saveSettings(); renderList(); });
