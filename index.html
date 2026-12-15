@@ -132,6 +132,9 @@ input[type="text"], input[type="email"], input[type="date"] {
 }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hint { font-size: var(--t-sm); color: var(--ink-2); }
+.hint a { color: var(--ribbon); text-underline-offset: 2px; }
+.toggle { display: flex; gap: 0.6rem; align-items: flex-start; font-size: var(--t-sm); cursor: pointer; }
+.toggle input { width: 1.25rem; height: 1.25rem; margin: 0.1rem 0 0; flex: none; accent-color: var(--ribbon); }
 .error { font-size: var(--t-sm); color: var(--stop); font-weight: 500; }
 
 .add { display: grid; gap: 0.6rem; }
@@ -316,6 +319,12 @@ input[type="text"], input[type="email"], input[type="date"] {
       <p class="error" id="settingsError" role="alert" hidden></p>
 
       <div class="group">
+        <h3>Sending with the photo</h3>
+        <label class="toggle"><input type="checkbox" id="sShortcut"><span>Use my NX Send shortcut, so the photo is attached for me</span></label>
+        <p class="hint">This needs a small shortcut in the Shortcuts app. <a href="send-shortcut.html">How to set it up</a></p>
+      </div>
+
+      <div class="group">
         <h3>Your shops</h3>
         <p class="hint">Common UK shops are recognised without being added here. Add a shop when its receipts aren't picked up, with what the receipt prints if that differs, such as M&amp;S for Marks and Spencer. Your list is checked first.</p>
         <div id="shopList"></div>
@@ -361,13 +370,14 @@ input[type="text"], input[type="email"], input[type="date"] {
 <script>
 (() => {
   "use strict";
-  const VERSION = "1.2";
+  const VERSION = "1.3";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
   const pad = (n) => String(n).padStart(2, "0");
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  const DEFAULTS = { memberId: "", email: "cashback@nxrewards.com", capPence: 2000, rateBp: 200 };
+  const DEFAULTS = { memberId: "", email: "cashback@nxrewards.com", capPence: 2000, rateBp: 200, useShortcut: false };
+  const SHORTCUT_NAME = "NX Send";
   const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function el(tag, props, ...kids) {
@@ -620,6 +630,7 @@ input[type="text"], input[type="email"], input[type="date"] {
       if (Number.isFinite(d.capPence) && d.capPence >= 0 && d.capPence <= 1e8) s.capPence = Math.round(d.capPence);
       if (Number.isFinite(d.rateBp) && d.rateBp >= 0 && d.rateBp <= 10000) s.rateBp = Math.round(d.rateBp);
       s.shops = normShops(d.shops);
+      if (typeof d.useShortcut === "boolean") s.useShortcut = d.useShortcut;
     }
     return s;
   }
@@ -759,6 +770,25 @@ input[type="text"], input[type="email"], input[type="date"] {
         () => toast("The photo couldn't be copied here. Attach it in Mail instead."));
     } catch (e) { toast("The photo couldn't be copied here. Attach it in Mail instead."); }
   }
+  /* Hand the claim to the NX Send shortcut: the photo goes on the clipboard, the subject and message in the link. */
+  function shortcutUrl(c) {
+    const e = emailFor(c);
+    return "shortcuts://run-shortcut?name=" + encodeURIComponent(SHORTCUT_NAME) + "&input=text&text=" + encodeURIComponent(e.subject + "\n" + e.body);
+  }
+  function openExternal(url) { window.__nxcOpened = url; location.href = url; }
+  async function sendWithPhoto(c, entry, btn, fallback) {
+    btn.disabled = true; btn.textContent = "Copying the photo…";
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": stackedPng(entry.blobs) })]);
+    } catch (e) {
+      btn.disabled = false; btn.textContent = "Send with photo";
+      toast("The photo couldn't be copied here. Use Open in Mail and attach the photo instead.", 6000);
+      return;
+    }
+    btn.textContent = "Opening Shortcuts…";
+    openExternal(shortcutUrl(c));
+    setTimeout(() => { btn.disabled = false; btn.textContent = "Send with photo"; fallback.hidden = false; }, 1500);
+  }
   function photoFiles(c, entry) {
     return entry.blobs.map((b, i) => new File([b], "receipt-" + c.date + (entry.blobs.length > 1 ? "-" + (i + 1) : "") + ".jpg", { type: "image/jpeg" }));
   }
@@ -831,7 +861,18 @@ input[type="text"], input[type="email"], input[type="date"] {
       }
       kids.push(el("div", { class: "kit" }, kitRow("To", e.to), kitRow("Subject", e.subject), kitRow("Message", e.body)));
       const copyable = hasPhoto && canCopyImage, shareable = hasPhoto && canShareFiles(photoFiles(c, entry));
-      if (copyable) {
+      if (copyable && state.settings.useShortcut) {
+        kids.push(el("ol", { class: "steps" },
+          el("li", null, "Send with photo. Your NX Send shortcut opens a Mail draft with the address, subject, message and photo filled in."),
+          el("li", null, "Check the draft and send it."),
+          el("li", null, "Come back here and tap Mark as sent.")));
+        const fallback = el("a", { class: "btn quiet", href: shortcutUrl(c), hidden: true }, "Open NX Send");
+        kids.push(el("div", { class: "actions" },
+          el("button", { type: "button", class: "btn quiet", onclick: (ev) => sendWithPhoto(c, entry, ev.currentTarget, fallback) }, "Send with photo"),
+          fallback,
+          looksLikeEmail(e.to) ? el("a", { class: "btn quiet", href: mailtoFor(e) }, "Open in Mail") : null));
+        kids.push(el("p", { class: "hint" }, "If Shortcuts doesn't open, tap Open NX Send. Open in Mail still works without the photo."));
+      } else if (copyable) {
         kids.push(el("ol", { class: "steps" },
           el("li", null, "Copy photo."),
           el("li", null, "Open in Mail. The address, subject and message are filled in."),
@@ -840,10 +881,13 @@ input[type="text"], input[type="email"], input[type="date"] {
         kids.push(el("p", { class: "hint" }, hasPhoto ? "Open in Mail fills in the address, subject and message. Attach the photo there before you send."
           : "Open in Mail fills in the address, subject and message. Attach the receipt photo there before you send."));
       }
-      kids.push(el("div", { class: "actions" },
-        copyable ? el("button", { type: "button", class: "btn quiet", onclick: (ev) => copyPhoto(entry, ev.currentTarget) }, "Copy photo") : null,
-        looksLikeEmail(e.to) ? el("a", { class: "btn quiet", href: mailtoFor(e) }, "Open in Mail") : null,
-        shareable ? el("button", { type: "button", class: "btn quiet", onclick: () => sharePhoto(c, entry) }, "Share photo instead") : null));
+      if (!(copyable && state.settings.useShortcut)) {
+        kids.push(el("div", { class: "actions" },
+          copyable ? el("button", { type: "button", class: "btn quiet", onclick: (ev) => copyPhoto(entry, ev.currentTarget) }, "Copy photo") : null,
+          looksLikeEmail(e.to) ? el("a", { class: "btn quiet", href: mailtoFor(e) }, "Open in Mail") : null,
+          shareable ? el("button", { type: "button", class: "btn quiet", onclick: () => sharePhoto(c, entry) }, "Share photo instead") : null));
+        if (copyable) kids.push(el("p", { class: "hint" }, "To have the photo attached for you, ", el("a", { href: "send-shortcut.html" }, "set up the NX Send shortcut"), "."));
+      }
       kids.push(el("div", { class: "actions" }, el("button", { type: "button", class: "btn primary grow", onclick: () => setStatus(c, "sent") }, "Mark as sent")));
     } else {
       kids.push(el("p", { class: "hint" }, "Marked as sent" + (c.sentAt ? " on " + ukDate(isoOf(new Date(c.sentAt))) : "") + ". It counts towards the solid part of the bar."));
@@ -895,7 +939,7 @@ input[type="text"], input[type="email"], input[type="date"] {
   function setField(id, value) { const n = $(id); if (document.activeElement !== n) n.value = value; }
   function renderSettings() {
     const s = state.settings;
-    setField("sMember", s.memberId); setField("sEmail", s.email);
+    setField("sMember", s.memberId); setField("sEmail", s.email); $("sShortcut").checked = !!s.useShortcut;
     setField("sCap", (s.capPence / 100).toFixed(2)); setField("sRate", String(s.rateBp / 100));
     $("shopList").replaceChildren(...s.shops.map((shop) =>
       el("div", { class: "shop-row" },
@@ -1238,6 +1282,7 @@ input[type="text"], input[type="email"], input[type="date"] {
   $("dAmount").addEventListener("input", () => { if (state.draft) state.draft.touched.amount = true; renderProjection(); });
   $("dDate").addEventListener("input", () => { if (state.draft) state.draft.touched.date = true; renderProjection(); });
 
+  $("sShortcut").addEventListener("change", (e) => { state.settings.useShortcut = e.target.checked; saveSettings(); renderList(); });
   $("sMember").addEventListener("change", (e) => { state.settings.memberId = e.target.value.trim().slice(0, 60); saveSettings(); renderList(); });
   $("sEmail").addEventListener("change", (e) => {
     const v = e.target.value.trim();

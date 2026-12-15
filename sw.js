@@ -1,21 +1,45 @@
 /* Offline support: keeps the app's own files on the phone. Nothing here talks to any other server. */
-const CACHE = "nxc-v2";
-const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-512.png", "paddle-reader.js"];
+const CACHE = "nxc-v3";
+/* The reader's files are large, so they live in a store of their own that app updates leave alone. */
+const READER_CACHE = "nxc-reader-1";
+const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-512.png", "paddle-reader.js", "send-shortcut.html", "mail.html"];
 /* the main reader is stored on install so it works offline; the backup reader is stored the first time it is used */
 const READER = ["ort.wasm.min.js", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm", "ppocr-det.onnx", "ppocr-rec.onnx", "ppocr-keys.txt"];
+const BACKUP_READER = ["tesseract.min.js", "worker.min.js", "tesseract-core-simd-lstm.wasm.js", "tesseract-core-lstm.wasm.js", "eng.traineddata.gz"];
+const KEEP = new Set([CACHE, READER_CACHE]);
+const isReaderFile = (path) => READER.concat(BACKUP_READER).some((f) => path.endsWith("/" + f));
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await cache.addAll(SHELL);
-    try { await cache.addAll(READER); } catch (err) { /* fetched on first use instead */ }
+    const readers = await caches.open(READER_CACHE);
+    for (const f of READER) {
+      try {
+        if (await readers.match(f)) continue;
+        /* reuse a copy an earlier version of the app already downloaded */
+        const old = await caches.match(f, { ignoreSearch: true });
+        if (old) await readers.put(f, old);
+        else await readers.add(f);
+      } catch (err) { /* fetched on first use instead */ }
+    }
     await self.skipWaiting();
   })());
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+    for (const key of await caches.keys()) {
+      if (KEEP.has(key)) continue;
+      /* move any backup-reader files across before an old store is removed */
+      try {
+        const old = await caches.open(key), readers = await caches.open(READER_CACHE);
+        for (const req of await old.keys()) {
+          if (isReaderFile(new URL(req.url).pathname) && !(await readers.match(req))) await readers.put(req, await old.match(req));
+        }
+      } catch (err) { /* not essential */ }
+      await caches.delete(key);
+    }
     await self.clients.claim();
   })());
 });
@@ -37,10 +61,11 @@ self.addEventListener("fetch", (event) => {
         return (await cache.match("index.html")) || (await cache.match("./")) || Response.error();
       }
     }
-    const hit = await cache.match(req, { ignoreSearch: true });
+    const store = isReaderFile(url.pathname) ? await caches.open(READER_CACHE) : cache;
+    const hit = await store.match(req, { ignoreSearch: true });
     if (hit) return hit;
     const res = await fetch(req);
-    if (res && res.ok) cache.put(req, res.clone());
+    if (res && res.ok) store.put(req, res.clone());
     return res;
   })());
 });
