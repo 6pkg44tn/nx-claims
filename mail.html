@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Open in Mail</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<style>
+/* A one-job page: take the email details from the link and hand them to the Mail app. */
+:root {
+  --paper: #e8ecf0; --slip: #fcfdfc; --ink: #1a2132; --ink-2: #566079; --rule: #c7cfd9;
+  --ribbon: #3b3ea3; --ribbon-ink: #ffffff;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #10131a; --slip: #1c212b; --ink: #e7eaf1; --ink-2: #9ba4b8; --rule: #323a4a; --ribbon: #a6aaff; --ribbon-ink: #11131b; color-scheme: dark; }
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 1rem; line-height: 1.45; }
+main {
+  max-width: 34rem; margin-inline: auto; display: grid; gap: 1rem;
+  padding-top: calc(1.5rem + env(safe-area-inset-top, 0px)); padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1, p, dl, dd, pre { margin: 0; }
+.eyebrow { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+h1 { font-size: 1.25rem; font-weight: 600; }
+.btn { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 0.5rem 1rem; border-radius: 4px; background: var(--ribbon); color: var(--ribbon-ink); font-weight: 600; text-decoration: none; }
+.btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+dl { display: grid; gap: 0.8rem; background: var(--slip); padding: 1rem; }
+dt { font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); font-weight: 500; }
+dd pre { font-family: var(--mono); font-size: 0.875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hint { font-size: 0.875rem; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">NX Receipt Claims</p>
+  <h1 id="title">Opening Mail…</h1>
+  <p id="lede">If Mail doesn't open by itself, tap the button.</p>
+  <a class="btn" id="go" href="#" hidden>Open Mail</a>
+  <dl id="details" hidden>
+    <div><dt>To</dt><dd><pre id="vTo"></pre></dd></div>
+    <div><dt>Subject</dt><dd><pre id="vSubject"></pre></dd></div>
+    <div><dt>Message</dt><dd><pre id="vBody"></pre></dd></div>
+  </dl>
+  <p class="hint" id="after" hidden>Attach the receipt photo in Mail before you send. Then go back to your log and mark the receipt as sent.</p>
+</main>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const p = new URLSearchParams(location.hash.replace(/^#/, ""));
+  const to = (p.get("to") || "").trim().slice(0, 120);
+  const subject = (p.get("subject") || "").slice(0, 200);
+  const body = (p.get("body") || "").slice(0, 2000);
+  if (!/^[^\s@<>,;?&]+@[^\s@<>,;?&]+\.[^\s@<>,;?&]+$/.test(to)) {
+    $("title").textContent = "Nothing to open";
+    $("lede").textContent = "This page is opened from the Open in Mail button in your receipt log. On its own it has no email to prepare.";
+    return;
+  }
+  const href = "mailto:" + encodeURIComponent(to).replace(/%40/g, "@") +
+    "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body.replace(/\r?\n/g, "\r\n"));
+  $("vTo").textContent = to; $("vSubject").textContent = subject; $("vBody").textContent = body;
+  $("go").href = href; $("go").hidden = false; $("details").hidden = false; $("after").hidden = false;
+  /* keep the details out of the address bar and browsing history */
+  try { history.replaceState(null, "", location.pathname); } catch (e) { /* not essential */ }
+  setTimeout(() => { location.href = href; }, 200);
+})();
+</script>
+</body>
+</html>

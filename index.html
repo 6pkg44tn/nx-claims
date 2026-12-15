@@ -1,0 +1,1175 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NX Receipt Claims</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NX Claims">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#e8ecf0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#10131a" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<style>
+/* Layout: one phone-width column. The month's till slip sits on top, the add-receipt
+   control under it, then that month's receipts; settings fold away at the bottom. */
+:root {
+  --paper: #e8ecf0;        /* counter top the slip lies on */
+  --slip: #fcfdfc;         /* thermal paper */
+  --ink: #1a2132;          /* blue-black till print */
+  --ink-2: #566079;
+  --rule: #c7cfd9;
+  --ribbon: #3b3ea3;       /* violet printer-ribbon ink: actions only */
+  --ribbon-ink: #ffffff;
+  --ribbon-soft: #e2e3f5;
+  --ok: #1c7a4b;
+  --warn: #8a5800;
+  --stop: #b62a45;
+  --stripe: #f2a7b6;       /* the pink end-of-roll stripe */
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --t-xs: 0.75rem; --t-sm: 0.875rem; --t-md: 1rem; --t-lg: 1.25rem; --t-xl: 2.5rem;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #10131a; --slip: #1c212b; --ink: #e7eaf1; --ink-2: #9ba4b8; --rule: #323a4a;
+    --ribbon: #a6aaff; --ribbon-ink: #11131b; --ribbon-soft: #272b4b;
+    --ok: #62cf99; --warn: #e2b25c; --stop: #ff8198; --stripe: #8a3549;
+    color-scheme: dark;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: var(--t-md); line-height: 1.45; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3, p, ul, ol, dl, dd, pre { margin: 0; }
+ul { padding: 0; list-style: none; }
+img { max-width: 100%; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ribbon); outline-offset: 2px; }
+
+.app {
+  max-width: 34rem; margin-inline: auto;
+  padding-top: calc(1.25rem + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 1.5rem;
+}
+.app > * { min-width: 0; }
+
+.top { display: grid; gap: 0.2rem; }
+.eyebrow { font-family: var(--mono); font-size: var(--t-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+h1 { font-size: var(--t-lg); font-weight: 600; }
+.sub { font-size: var(--t-sm); color: var(--ink-2); }
+
+/* the till slip */
+.slip {
+  --tooth: 7px;
+  background-color: var(--slip);
+  padding: 1rem 1.1rem calc(1.15rem + var(--tooth));
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+  display: grid; gap: 0.85rem;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--tooth)) 100%;
+          mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--tooth)) 100%;
+}
+.slip[data-level="near"], .slip[data-level="over"] {
+  background-image: linear-gradient(90deg, transparent calc(100% - 9px), var(--stripe) calc(100% - 9px));
+  padding-right: calc(1.1rem + 9px);
+}
+.slip-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
+.slip-head h2 { font-size: var(--t-sm); font-weight: 600; letter-spacing: 0.12em; text-align: center; }
+.nav { height: 44px; border: 0; background: transparent; font-family: var(--mono); font-size: 1.4rem; line-height: 1; cursor: pointer; border-radius: 4px; }
+.nav:disabled { color: var(--rule); cursor: default; }
+.hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.6rem; }
+.hero-num { font-size: var(--t-xl); font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
+.hero-of { font-size: var(--t-sm); color: var(--ink-2); }
+.meter { height: 10px; background: var(--rule); display: flex; overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; transition: width 0.3s ease; }
+.meter .m-sent { background: var(--ink); }
+.meter .m-ready { background: repeating-linear-gradient(135deg, var(--ink) 0 2px, transparent 2px 5px); }
+.slip[data-level="near"] .meter .m-sent { background: var(--warn); }
+.slip[data-level="near"] .meter .m-ready { background: repeating-linear-gradient(135deg, var(--warn) 0 2px, transparent 2px 5px); }
+.slip[data-level="over"] .meter .m-sent { background: var(--stop); }
+.slip[data-level="over"] .meter .m-ready { background: repeating-linear-gradient(135deg, var(--stop) 0 2px, transparent 2px 5px); }
+.lines { display: grid; gap: 0.3rem; font-size: var(--t-sm); }
+.lines > div { display: flex; align-items: baseline; gap: 0.5rem; }
+.lines dt { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 0.5rem; }
+.lines dt small { font-size: inherit; color: var(--ink-2); }
+.lines dt::after { content: ""; flex: 1 1 1rem; min-width: 0.75rem; border-bottom: 1px dotted var(--ink-2); transform: translateY(-0.25em); }
+.lines dd { flex: 0 0 auto; text-align: right; }
+.lines .sum { border-top: 1px dashed var(--ink-2); padding-top: 0.45rem; margin-top: 0.15rem; }
+.lines .strong dt, .lines .strong dd { font-weight: 600; }
+.slip-note { font-family: var(--sans); font-size: var(--t-sm); color: var(--ink-2); }
+.slip[data-level="near"] .slip-note { color: var(--warn); }
+.slip[data-level="over"] .slip-note { color: var(--stop); }
+
+/* buttons and fields */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+  min-height: 46px; padding: 0.5rem 1rem; border-radius: 4px;
+  border: 1.5px solid var(--ink); background: transparent; color: var(--ink);
+  font-weight: 600; font-size: var(--t-md); text-decoration: none; text-align: center; cursor: pointer;
+}
+.btn.primary { background: var(--ribbon); border-color: var(--ribbon); color: var(--ribbon-ink); }
+.btn.quiet { border-color: var(--rule); font-weight: 500; }
+.btn.danger { border-color: var(--stop); color: var(--stop); }
+.btn.tiny { min-height: 36px; padding: 0.25rem 0.7rem; font-size: var(--t-sm); border-color: var(--rule); font-weight: 500; }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.link { border: 0; background: transparent; padding: 0.5rem 0; min-height: 44px; color: var(--ribbon); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.field { display: grid; gap: 0.3rem; min-width: 0; }
+.field label, .kit-label { font-size: var(--t-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); font-weight: 500; }
+input[type="text"], input[type="email"], input[type="date"] {
+  width: 100%; min-width: 0; min-height: 46px; padding: 0.4rem 0.7rem;
+  border: 1.5px solid var(--rule); border-radius: 4px; background: var(--slip); color: var(--ink);
+  font-size: 1rem; -webkit-appearance: none; appearance: none;
+}
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.hint { font-size: var(--t-sm); color: var(--ink-2); }
+.error { font-size: var(--t-sm); color: var(--stop); font-weight: 500; }
+
+.add { display: grid; gap: 0.6rem; }
+.add-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+@media (min-width: 26rem) { .add-row { grid-template-columns: minmax(0, 1fr) auto; } }
+
+/* draft form: the one boxed element on the page */
+.draft { border: 1.5px solid var(--ink); border-radius: 4px; padding: 1rem; display: grid; gap: 0.9rem; background: var(--slip); }
+.draft-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.draft-head h2, .log h2, .settings > summary { font-size: var(--t-md); font-weight: 600; }
+.thumbs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.thumbs img { width: 4.5rem; height: 6rem; object-fit: cover; border: 1px solid var(--rule); border-radius: 2px; background: var(--paper); }
+.read { font-size: var(--t-sm); color: var(--ink-2); display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+.read[data-state="reading"]::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--ribbon); animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.25; } }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.9rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chip-btn { min-height: 36px; padding: 0.2rem 0.7rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; font-size: var(--t-sm); cursor: pointer; text-align: left; }
+.chip-btn.hit { border-color: var(--ribbon); color: var(--ribbon); font-weight: 600; }
+.projection { font-family: var(--mono); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+.projection[data-level="near"] { color: var(--warn); }
+.projection[data-level="over"] { color: var(--stop); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.actions .grow { flex: 1 1 12rem; }
+.raw > summary { font-size: var(--t-sm); color: var(--ink-2); cursor: pointer; min-height: 36px; display: flex; align-items: center; }
+.raw pre { font-family: var(--mono); font-size: var(--t-xs); white-space: pre-wrap; overflow-wrap: anywhere; border: 1px dashed var(--rule); padding: 0.6rem; max-height: 16rem; overflow: auto; }
+
+/* log */
+.log { display: grid; gap: 0.5rem; }
+.claim { border-top: 1px solid var(--rule); }
+.claim:last-child { border-bottom: 1px solid var(--rule); }
+.row {
+  width: 100%; min-height: 52px; padding: 0.6rem 0; border: 0; background: transparent; cursor: pointer; text-align: left;
+  display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto auto; align-items: baseline; gap: 0.6rem;
+}
+.r-date { font-family: var(--mono); font-size: var(--t-sm); color: var(--ink-2); }
+.r-shop { overflow-wrap: anywhere; font-weight: 500; }
+.r-amt { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.state { font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; padding: 0.15rem 0.45rem; border-radius: 2px; white-space: nowrap; }
+.state.ready { background: var(--ribbon-soft); color: var(--ribbon); }
+.state.sent { color: var(--ok); border: 1px solid currentColor; }
+.panel { display: grid; gap: 0.8rem; padding: 0.25rem 0 1.1rem; }
+.panel h3 { font-size: var(--t-sm); font-weight: 600; }
+.p-meta { font-family: var(--mono); font-size: var(--t-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.kit { display: grid; gap: 0.6rem; }
+.kit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 0.75rem; align-items: start; }
+.kit-label { grid-column: 1 / -1; }
+.kit-val { min-width: 0; font-family: var(--mono); font-size: var(--t-sm); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.steps { font-size: var(--t-sm); color: var(--ink-2); padding-left: 1.3rem; display: grid; gap: 0.15rem; }
+.notice { font-size: var(--t-sm); border-left: 3px solid var(--warn); padding: 0.1rem 0 0.1rem 0.7rem; display: grid; gap: 0.15rem; justify-items: start; }
+.empty { font-size: var(--t-sm); color: var(--ink-2); padding: 0.75rem 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.banner { font-size: var(--t-sm); border: 1px dashed var(--ink-2); border-radius: 4px; padding: 0.75rem; display: grid; gap: 0.5rem; justify-items: start; }
+
+/* settings */
+.settings { border-top: 1px solid var(--rule); padding-top: 0.5rem; }
+.settings > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 0.5rem; list-style: none; }
+.settings > summary::-webkit-details-marker { display: none; }
+.settings > summary::before { content: "+"; font-family: var(--mono); width: 1ch; }
+.settings[open] > summary::before { content: "\2212"; }
+.settings-body { display: grid; gap: 1.1rem; padding: 0.5rem 0 0.25rem; }
+.group { display: grid; gap: 0.6rem; }
+.group h3 { font-size: var(--t-sm); font-weight: 600; }
+.shop-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 0.75rem; align-items: center; padding: 0.45rem 0; border-top: 1px solid var(--rule); }
+.shop-row b { font-weight: 500; overflow-wrap: anywhere; }
+.shop-row small { grid-column: 1; font-size: var(--t-xs); color: var(--ink-2); overflow-wrap: anywhere; }
+.shop-row .btn { grid-row: 1 / span 2; grid-column: 2; }
+.foot { font-size: var(--t-sm); color: var(--ink-2); display: grid; gap: 0.35rem; max-width: 65ch; }
+
+.toast {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  padding: 0.8rem max(16px, env(safe-area-inset-right, 0px)) calc(0.8rem + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  background: var(--ink); color: var(--paper); font-size: var(--t-sm); font-weight: 500; text-align: center;
+}
+@media (prefers-reduced-motion: reduce) { .meter i { transition: none; } .read[data-state="reading"]::before { animation: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <p class="eyebrow" id="eyebrow">Offline cashback at 2%</p>
+    <h1>NX Receipt Claims</h1>
+    <p class="sub">Log an in-store receipt, check the month against your cap, and get the claim email ready to send.</p>
+  </header>
+
+  <div class="banner" id="installTip" hidden>
+    <p>To use this as an app: tap Share, then Add to Home Screen. Set it up after opening it from the new icon, because the icon keeps its own separate log.</p>
+    <button type="button" class="btn tiny" id="installTipClose">Hide this</button>
+  </div>
+
+  <section class="slip" id="slip" data-level="ok" aria-labelledby="slipMonth">
+    <div class="slip-head">
+      <button type="button" class="nav" id="prevMonth" aria-label="Previous month">&lsaquo;</button>
+      <h2 id="slipMonth">&nbsp;</h2>
+      <button type="button" class="nav" id="nextMonth" aria-label="Next month">&rsaquo;</button>
+    </div>
+    <p class="hero"><span class="hero-num" id="heroCb">£0.00</span><span class="hero-of" id="heroOf">cashback this month</span></p>
+    <div class="meter" id="meter" role="img" aria-label="No cashback logged yet"><i class="m-sent" id="mSent"></i><i class="m-ready" id="mReady"></i></div>
+    <dl class="lines">
+      <div><dt>Sent <small id="nSent"></small></dt><dd id="lSent">£0.00</dd></div>
+      <div><dt>To send <small id="nReady"></small></dt><dd id="lReady">£0.00</dd></div>
+      <div class="sum"><dt>Spend</dt><dd id="lSpend">£0.00</dd></div>
+      <div class="strong"><dt id="lCbLabel">Cashback at 2%</dt><dd id="lCb">£0.00</dd></div>
+      <div id="leftRow"><dt>Left before cap</dt><dd id="lLeft">£0.00</dd></div>
+    </dl>
+    <p class="slip-note" id="capNote" hidden></p>
+  </section>
+
+  <section class="add" aria-label="Add a receipt">
+    <div class="add-row">
+      <label class="btn primary" for="photoInput" id="photoLabel" role="button" tabindex="0">Add a receipt photo</label>
+      <input class="vh" id="photoInput" type="file" accept="image/*" multiple tabindex="-1">
+      <button type="button" class="btn quiet" id="manualBtn">Enter without a photo</button>
+    </div>
+    <p class="hint">Take the photo here or pick one from your library. It is kept with the receipt on this phone until you delete it.</p>
+  </section>
+
+  <section class="draft" id="draft" hidden aria-labelledby="draftTitle">
+    <div class="draft-head">
+      <h2 id="draftTitle">New receipt</h2>
+      <button type="button" class="link" id="draftClose">Discard</button>
+    </div>
+    <div class="thumbs" id="thumbs" hidden></div>
+    <p class="read" id="readStatus" hidden></p>
+    <div class="field">
+      <label for="dMerchant">Shop</label>
+      <input id="dMerchant" type="text" autocomplete="off" autocapitalize="words" maxlength="80" enterkeyhint="next">
+      <div class="chips" id="shopChips"></div>
+    </div>
+    <div class="pair">
+      <div class="field">
+        <label for="dAmount">Receipt total (£)</label>
+        <input id="dAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" maxlength="12">
+      </div>
+      <div class="field">
+        <label for="dDate">Purchase date</label>
+        <input id="dDate" type="date">
+      </div>
+    </div>
+    <p class="projection" id="projection" data-level="ok" hidden></p>
+    <p class="error" id="draftError" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" class="btn primary grow" id="draftSave">Save and prepare email</button>
+      <button type="button" class="btn quiet" id="readAgain" hidden>Read the photo again</button>
+    </div>
+    <details class="raw" id="rawWrap" hidden>
+      <summary>What the reader saw</summary>
+      <pre id="rawText"></pre>
+    </details>
+  </section>
+
+  <section class="log" aria-labelledby="logTitle">
+    <h2 id="logTitle">Receipts</h2>
+    <ul id="list"></ul>
+    <p class="empty" id="empty" hidden></p>
+  </section>
+
+  <details class="settings" id="settings">
+    <summary>Settings</summary>
+    <div class="settings-body">
+      <div class="field">
+        <label for="sMember">NX Membership ID</label>
+        <input id="sMember" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60">
+      </div>
+      <div class="field">
+        <label for="sEmail">Claims email address</label>
+        <input id="sEmail" type="email" autocomplete="off" autocapitalize="off" maxlength="120">
+      </div>
+      <div class="pair">
+        <div class="field">
+          <label for="sCap">Monthly cashback cap (£)</label>
+          <input id="sCap" type="text" inputmode="decimal" autocomplete="off" maxlength="10">
+        </div>
+        <div class="field">
+          <label for="sRate">Cashback rate (%)</label>
+          <input id="sRate" type="text" inputmode="decimal" autocomplete="off" maxlength="6">
+        </div>
+      </div>
+      <p class="error" id="settingsError" role="alert" hidden></p>
+
+      <div class="group">
+        <h3>Your shops</h3>
+        <p class="hint">The reader looks for each shop's name on the receipt. If a shop prints something different, such as M&amp;S for Marks and Spencer, add that too.</p>
+        <div id="shopList"></div>
+        <div class="field">
+          <label for="sShopNew">Shop name, as you want it in the email</label>
+          <input id="sShopNew" type="text" autocomplete="off" autocapitalize="words" maxlength="60">
+        </div>
+        <div class="field">
+          <label for="sShopAlias">Also printed as (optional, commas between)</label>
+          <input id="sShopAlias" type="text" autocomplete="off" autocapitalize="characters" maxlength="120">
+        </div>
+        <div class="actions"><button type="button" class="btn tiny" id="sShopAdd">Add shop</button></div>
+      </div>
+
+      <div class="group">
+        <h3>Backup</h3>
+        <p class="hint" id="backupNote">The log lives only on this phone. A backup file holds your settings and receipts, without the photos.</p>
+        <div class="actions">
+          <button type="button" class="btn tiny" id="backupBtn">Back up the log</button>
+          <label class="btn tiny" for="restoreInput" id="restoreLabel" role="button" tabindex="0">Restore from a backup</label>
+          <input class="vh" id="restoreInput" type="file" accept=".json,application/json" tabindex="-1">
+          <button type="button" class="btn tiny" id="purgeBtn">Delete photos of sent receipts</button>
+        </div>
+        <div class="banner" id="restoreConfirm" hidden>
+          <p id="restoreText"></p>
+          <div class="actions">
+            <button type="button" class="btn danger" id="restoreYes">Replace the log</button>
+            <button type="button" class="btn quiet" id="restoreNo">Keep what's here</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <footer class="foot">
+    <p>Everything stays on this phone: the log, your Membership ID and the photos. The receipt is read on the phone too, so nothing is uploaded. Nothing leaves until you send an email yourself.</p>
+    <p>Cashback here is an estimate: your rate times the receipt totals you logged. The cap is the figure you set, not one this app has checked with NX Rewards.</p>
+    <p>A personal tool, not affiliated with NX Rewards or National Express. <span id="version"></span></p>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(() => {
+  "use strict";
+  const VERSION = "1.0";
+
+  /* ---------- small helpers ---------- */
+  const $ = (id) => document.getElementById(id);
+  const pad = (n) => String(n).padStart(2, "0");
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const DEFAULTS = { memberId: "", email: "cashback@nxrewards.com", capPence: 2000, rateBp: 200 };
+  const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function el(tag, props, ...kids) {
+    const n = document.createElement(tag);
+    if (props) {
+      for (const [k, v] of Object.entries(props)) {
+        if (v == null || v === false) continue;
+        if (k === "class") n.className = v;
+        else if (k.slice(0, 2) === "on") n.addEventListener(k.slice(2), v);
+        else n.setAttribute(k, v === true ? "" : String(v));
+      }
+    }
+    for (const kid of kids.flat()) {
+      if (kid == null || kid === false) continue;
+      n.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+    }
+    return n;
+  }
+
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  };
+
+  function isoOf(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function todayISO() { return isoOf(new Date()); }
+  function validISO(s) {
+    if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    const y = Number(s.slice(0, 4)), m = Number(s.slice(5, 7)), d = Number(s.slice(8, 10));
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  }
+  function ukDate(iso) { return iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4); }
+  function shortDate(iso) { return iso.slice(8, 10) + " " + MONTHS[Number(iso.slice(5, 7)) - 1].slice(0, 3); }
+  function monthName(key) { return MONTHS[Number(key.slice(5, 7)) - 1]; }
+  function shiftMonth(key, n) {
+    let y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) + n;
+    while (m < 1) { m += 12; y -= 1; }
+    while (m > 12) { m -= 12; y += 1; }
+    return y + "-" + pad(m);
+  }
+
+  function fmt(p) {
+    const neg = p < 0; const a = Math.abs(Math.round(p));
+    return (neg ? "−" : "") + "£" + Math.floor(a / 100).toLocaleString("en-GB") + "." + pad(a % 100);
+  }
+  /* "12.50", "£1,234.5", "12,50" -> pence; null if it isn't money */
+  function parsePounds(str) {
+    let t = String(str == null ? "" : str).replace(/[£\s]/g, "");
+    if (/^\d+,\d{1,2}$/.test(t)) t = t.replace(",", "."); else t = t.replace(/,/g, "");
+    if (!/^(\d{1,7}(\.\d{0,2})?|\.\d{1,2})$/.test(t)) return null;
+    const parts = t.split(".");
+    return parseInt(parts[0] || "0", 10) * 100 + parseInt(((parts[1] || "") + "00").slice(0, 2), 10);
+  }
+  function cashback(spendPence, rateBp) { return Math.round(spendPence * rateBp / 10000); }
+  function rateLabel(bp) { return String(bp / 100) + "%"; }
+
+  function tally(claims, month, capPence, rateBp, skipId) {
+    let sent = 0, ready = 0, nSent = 0, nReady = 0;
+    for (const c of claims) {
+      if (c.id === skipId || c.date.slice(0, 7) !== month) continue;
+      if (c.status === "sent") { sent += c.pence; nSent += 1; } else { ready += c.pence; nReady += 1; }
+    }
+    const spend = sent + ready;
+    const cb = cashback(spend, rateBp), cbSent = cashback(sent, rateBp);
+    const spendToCap = capPence > 0 && rateBp > 0 ? Math.max(0, Math.ceil(capPence * 10000 / rateBp) - spend) : 0;
+    return { sent, ready, nSent, nReady, spend, cb, cbSent, left: Math.max(0, capPence - cb), spendToCap };
+  }
+  function levelFor(cb, capPence) {
+    if (!(capPence > 0)) return "ok";
+    if (cb >= capPence) return "over";
+    return cb >= capPence * 0.8 ? "near" : "ok";
+  }
+
+  /* ---------- reading a receipt's text ---------- */
+  function cleanName(s, max) { return String(s == null ? "" : s).trim().replace(/\s+/g, " ").slice(0, max || 60); }
+  /* Compare shop names loosely: case, spacing, punctuation and the usual misread characters don't matter. */
+  function looseKey(s) {
+    return String(s).toUpperCase().replace(/&/g, "AND").replace(/[^A-Z0-9]/g, "")
+      .replace(/0/g, "O").replace(/1/g, "I").replace(/5/g, "S").replace(/8/g, "B");
+  }
+  function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  function matchShops(lines, shops) {
+    const loose = lines.map(looseKey), upper = lines.map((l) => l.toUpperCase()), hits = [];
+    for (const shop of shops) {
+      let best = -1;
+      for (const term of [shop.name].concat(shop.aliases || [])) {
+        const key = looseKey(term); if (!key) continue;
+        let at = -1;
+        if (key.length >= 4) at = loose.findIndex((l) => l.includes(key));
+        else {
+          const re = new RegExp("(^|[^A-Z0-9])" + escapeRe(String(term).toUpperCase().trim()) + "([^A-Z0-9]|$)");
+          at = upper.findIndex((l) => re.test(l));
+        }
+        if (at >= 0 && (best < 0 || at < best)) best = at;
+      }
+      if (best >= 0) hits.push({ name: shop.name, at: best });
+    }
+    return hits.sort((a, b) => a.at - b.at).map((h) => h.name);
+  }
+  function moneyIn(line) {
+    const out = [], re = /(^|[^\d.,])(?:£|GBP)?\s?(\d{1,3}(?:,\d{3})+|\d{1,5})\s?[.,]\s?(\d{2})(?!\d)/g;
+    let m;
+    while ((m = re.exec(line))) out.push(parseInt(m[2].replace(/,/g, ""), 10) * 100 + parseInt(m[3], 10));
+    return out;
+  }
+  const TOTAL_LEVELS = [
+    [/BALANCE\s*(TO\s*PAY|DUE)/, /AMOUNT\s*(DUE|TO\s*PAY|PAYABLE)/, /TOTAL\s*(TO\s*PAY|DUE|PAID)/, /\bTO\s*PAY\b/, /GRAND\s*TOTAL/],
+    [/\bTOTAL\b/],
+    [/\b(VISA|MASTERCARD|MAESTRO|AMEX|DEBIT|CONTACTLESS)\b/],
+  ];
+  const TOTAL_SKIP = [/SUB\s*-?\s*TOTAL/, /TOTAL\s*(SAVINGS?|SAVED|ITEMS?|QTY|NUMBER|DISCOUNTS?|VAT|TAX|POINTS|PROMOTIONS?|OFFERS?)/, /(SAVINGS?|VAT|TAX|DISCOUNTS?|POINTS|PROMOTIONS?)\s*TOTAL/];
+  function parseTotal(lines) {
+    const U = lines.map((l) => l.toUpperCase().replace(/T[O0]TA[L1I]/g, "TOTAL").replace(/BA[L1I]ANCE/g, "BALANCE"));
+    for (let level = 0; level < TOTAL_LEVELS.length; level++) {
+      const found = [];
+      for (let i = 0; i < U.length; i++) {
+        if (!TOTAL_LEVELS[level].some((re) => re.test(U[i]))) continue;
+        if (level === 1 && TOTAL_SKIP.some((re) => re.test(U[i]))) continue;
+        let amounts = moneyIn(U[i]);
+        if (!amounts.length && i + 1 < U.length && !/[A-Z]{3,}/.test(U[i + 1].replace(/GBP/g, ""))) amounts = moneyIn(U[i + 1]);
+        if (amounts.length) found.push(amounts[amounts.length - 1]);
+      }
+      if (found.length) return level === 2 ? Math.max(...found) : found[found.length - 1];
+    }
+    return null;
+  }
+  const MON = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12 };
+  function parseDate(text, today) {
+    const T = text.toUpperCase(), found = [];
+    const add = (pos, y, m, d) => {
+      y = Number(y); if (y < 100) y += 2000;
+      const iso = y + "-" + pad(Number(m)) + "-" + pad(Number(d));
+      if (validISO(iso)) found.push({ pos, iso });
+    };
+    let m;
+    const a = /(^|[^\d])(\d{1,2})\s?[\/\-.]\s?(\d{1,2})\s?[\/\-.]\s?(\d{4}|\d{2})(?!\d)/g;
+    while ((m = a.exec(T))) add(m.index, m[4], m[3], m[2]);
+    const b = /(^|[^\d])(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})(?!\d)/g;
+    while ((m = b.exec(T))) add(m.index, m[2], m[3], m[4]);
+    const c = /(^|[^\d])(\d{1,2})\s?[\-\/ ]?\s?(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s?[\-\/ ,]?\s?(\d{4}|\d{2})(?!\d)/g;
+    while ((m = c.exec(T))) add(m.index, m[4], MON[m[3]], m[2]);
+    const dayMs = 86400000, t0 = new Date(today + "T12:00:00").getTime();
+    const age = (iso) => Math.round((t0 - new Date(iso + "T12:00:00").getTime()) / dayMs);
+    found.sort((x, y) => x.pos - y.pos);
+    const recent = found.find((f) => { const g = age(f.iso); return g >= 0 && g <= 45; });
+    if (recent) return recent.iso;
+    const older = found.find((f) => { const g = age(f.iso); return g >= 0 && g <= 400; });
+    return older ? older.iso : null;
+  }
+  function headerGuess(lines) {
+    for (const raw of lines.slice(0, 6)) {
+      const line = raw.trim(); if (line.length < 3 || line.length > 32) continue;
+      const letters = (line.match(/[A-Za-z]/g) || []).length;
+      if (letters < 3 || letters / line.length < 0.6) continue;
+      return line.toLowerCase().replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+    }
+    return "";
+  }
+  function parseReceiptText(text, shops, today) {
+    const lines = String(text || "").split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+    return { shops: matchShops(lines, shops || []), pence: parseTotal(lines), date: parseDate(lines.join("\n"), today || todayISO()), guess: headerGuess(lines) };
+  }
+  window.NXC = { parseReceiptText, version: VERSION };   // lets a misread receipt be checked from the console
+
+  /* ---------- stored data ---------- */
+  function normShops(list) {
+    const seen = new Set(), out = [];
+    for (const item of Array.isArray(list) ? list : []) {
+      const name = cleanName(typeof item === "string" ? item : item && item.name);
+      if (!name || seen.has(name.toLowerCase())) continue;
+      seen.add(name.toLowerCase());
+      const al = [], alSeen = new Set([name.toLowerCase()]);
+      for (const a of item && Array.isArray(item.aliases) ? item.aliases : []) {
+        const v = cleanName(a); if (!v || alSeen.has(v.toLowerCase())) continue;
+        alSeen.add(v.toLowerCase()); al.push(v);
+      }
+      out.push({ name, aliases: al.slice(0, 8) });
+    }
+    return out.slice(0, 80);
+  }
+  function normSettings(d) {
+    const s = { ...DEFAULTS, shops: [] };
+    if (d && typeof d === "object") {
+      if (typeof d.memberId === "string") s.memberId = d.memberId.trim().slice(0, 60);
+      if (typeof d.email === "string" && d.email.trim()) s.email = d.email.trim().slice(0, 120);
+      if (Number.isFinite(d.capPence) && d.capPence >= 0 && d.capPence <= 1e8) s.capPence = Math.round(d.capPence);
+      if (Number.isFinite(d.rateBp) && d.rateBp >= 0 && d.rateBp <= 10000) s.rateBp = Math.round(d.rateBp);
+      s.shops = normShops(d.shops);
+    }
+    return s;
+  }
+  function normClaim(d) {
+    if (!d || typeof d !== "object" || !validISO(d.date) || typeof d.id !== "string" || !d.id) return null;
+    if (!Number.isFinite(d.pence) || d.pence <= 0) return null;
+    return {
+      id: d.id.slice(0, 40), date: d.date, pence: Math.round(d.pence),
+      merchant: typeof d.merchant === "string" ? d.merchant.slice(0, 80) : "",
+      status: d.status === "sent" ? "sent" : "ready",
+      createdAt: Number.isFinite(d.createdAt) ? d.createdAt : 0,
+      sentAt: Number.isFinite(d.sentAt) && d.sentAt > 0 ? d.sentAt : 0,
+      photos: Number.isFinite(d.photos) && d.photos > 0 ? Math.min(4, Math.round(d.photos)) : 0,
+    };
+  }
+  function normClaims(list) {
+    const seen = new Set(), out = [];
+    for (const item of Array.isArray(list) ? list : []) {
+      const c = normClaim(item); if (!c || seen.has(c.id)) continue;
+      seen.add(c.id); out.push(c);
+    }
+    return out;
+  }
+
+  const state = {
+    settings: normSettings(LS.get("nxc.settings", null)),
+    claims: normClaims(LS.get("nxc.claims", [])),
+    month: todayISO().slice(0, 7),
+    openId: null, confirmDeleteId: null,
+    draft: null,
+    pendingRestore: null,
+  };
+  let askedPersist = false;
+  function saveSettings() { if (!LS.set("nxc.settings", state.settings)) toast("This browser isn't keeping data, so the change wasn't saved."); }
+  function saveClaims() {
+    if (!LS.set("nxc.claims", state.claims)) { toast("This browser isn't keeping data, so the change wasn't saved."); return false; }
+    if (!askedPersist && navigator.storage && navigator.storage.persist) { askedPersist = true; navigator.storage.persist().catch(() => {}); }
+    return true;
+  }
+
+  /* photos live in IndexedDB as raw bytes, keyed by receipt id */
+  const photoDB = (() => {
+    let opening = null;
+    function open() {
+      if (opening) return opening;
+      opening = new Promise((res, rej) => {
+        let req;
+        try { req = indexedDB.open("nxc-photos", 1); } catch (e) { rej(e); return; }
+        req.onupgradeneeded = () => { req.result.createObjectStore("photos"); };
+        req.onsuccess = () => res(req.result);
+        req.onerror = () => rej(req.error);
+      });
+      opening.catch(() => { opening = null; });
+      return opening;
+    }
+    async function run(mode, fn) {
+      const db = await open();
+      return new Promise((res, rej) => {
+        const t = db.transaction("photos", mode), r = fn(t.objectStore("photos"));
+        t.oncomplete = () => res(r ? r.result : undefined);
+        t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+      });
+    }
+    return {
+      put: (id, items) => run("readwrite", (st) => st.put(items, id)),
+      get: (id) => run("readonly", (st) => st.get(id)),
+      del: (id) => run("readwrite", (st) => st.delete(id)),
+    };
+  })();
+  const photoCache = new Map();   // receipt id -> { blobs, urls }
+  function dropCache(id) { const e = photoCache.get(id); if (e) { e.urls.forEach((u) => URL.revokeObjectURL(u)); photoCache.delete(id); } }
+  async function loadPhotos(id) {
+    if (photoCache.has(id)) return photoCache.get(id);
+    let items = null;
+    try { items = await photoDB.get(id); } catch (e) { items = null; }
+    const blobs = (Array.isArray(items) ? items : []).filter((it) => it && it.buf).map((it) => new Blob([it.buf], { type: it.type || "image/jpeg" }));
+    const entry = { blobs, urls: blobs.map((b) => URL.createObjectURL(b)) };
+    photoCache.set(id, entry);
+    return entry;
+  }
+  async function storePhotos(id, blobs) {
+    const items = [];
+    for (const b of blobs) items.push({ type: b.type || "image/jpeg", buf: await b.arrayBuffer() });
+    await photoDB.put(id, items);
+  }
+
+  let toastTimer = 0;
+  function toast(msg, ms) {
+    const t = $("toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms || 4500);
+  }
+
+  /* ---------- email ---------- */
+  function emailFor(c) {
+    const s = state.settings;
+    return {
+      to: s.email,
+      subject: ukDate(c.date) + " Offline Purchase",
+      body: "Hello,\n\nPlease track this as an offline purchase.\n\nNX Membership ID: " + s.memberId + "\nMerchant: " + c.merchant + "\n\nThanks",
+    };
+  }
+  function looksLikeEmail(v) { return /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(v); }
+  function mailtoFor(e) {
+    return "mailto:" + encodeURIComponent(e.to).replace(/%40/g, "@") +
+      "?subject=" + encodeURIComponent(e.subject) + "&body=" + encodeURIComponent(e.body.replace(/\n/g, "\r\n"));
+  }
+  function loadImage(blob) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(blob), img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); res(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("That image couldn't be opened.")); };
+      img.src = url;
+    });
+  }
+  /* one PNG of all the receipt's photos, stacked, for the clipboard */
+  async function stackedPng(blobs) {
+    const imgs = [];
+    for (const b of blobs) imgs.push(await loadImage(b));
+    const W = Math.min(1400, Math.max(...imgs.map((i) => i.naturalWidth)));
+    const hs = imgs.map((i) => Math.round(i.naturalHeight * W / i.naturalWidth));
+    const gap = 12, H = hs.reduce((x, y) => x + y, 0) + gap * (imgs.length - 1);
+    const k = Math.min(1, Math.sqrt(9e6 / (W * H)));
+    const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
+    const ctx = c.getContext("2d"); ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height);
+    let y = 0;
+    imgs.forEach((img, i) => { ctx.drawImage(img, 0, Math.round(y * k), c.width, Math.round(hs[i] * k)); y += hs[i] + gap; });
+    const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    if (!blob) throw new Error("The photo couldn't be prepared.");
+    return blob;
+  }
+  const canCopyImage = !!(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write);
+  function copyPhoto(entry, btn) {
+    try {
+      const item = new ClipboardItem({ "image/png": stackedPng(entry.blobs) });
+      navigator.clipboard.write([item]).then(
+        () => { btn.textContent = "Photo copied"; setTimeout(() => { btn.textContent = "Copy photo"; }, 2500); },
+        () => toast("The photo couldn't be copied here. Attach it in Mail instead."));
+    } catch (e) { toast("The photo couldn't be copied here. Attach it in Mail instead."); }
+  }
+  function photoFiles(c, entry) {
+    return entry.blobs.map((b, i) => new File([b], "receipt-" + c.date + (entry.blobs.length > 1 ? "-" + (i + 1) : "") + ".jpg", { type: "image/jpeg" }));
+  }
+  function canShareFiles(files) { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files })); } catch (e) { return false; } }
+  function sharePhoto(c, entry) {
+    const e = emailFor(c);
+    navigator.share({ files: photoFiles(c, entry), title: e.subject, text: e.body }).catch((err) => {
+      if (!err || err.name !== "AbortError") toast("Sharing didn't work here. Use Open in Mail and attach the photo instead.");
+    });
+  }
+
+  /* ---------- rendering ---------- */
+  function renderSlip() {
+    const s = state.settings, t = tally(state.claims, state.month, s.capPence, s.rateBp);
+    const level = levelFor(t.cb, s.capPence), hasCap = s.capPence > 0;
+    $("eyebrow").textContent = "Offline cashback at " + rateLabel(s.rateBp);
+    $("slip").dataset.level = level;
+    $("slipMonth").textContent = (monthName(state.month) + " " + state.month.slice(0, 4)).toUpperCase();
+    $("nextMonth").disabled = state.month >= todayISO().slice(0, 7);
+    $("heroCb").textContent = fmt(t.cb);
+    $("heroOf").textContent = hasCap ? "of " + fmt(s.capPence) + " cap" : "cashback, no cap set";
+    $("meter").hidden = !hasCap;
+    if (hasCap) {
+      const a = Math.min(100, t.cbSent / s.capPence * 100), b = Math.min(100 - a, (t.cb - t.cbSent) / s.capPence * 100);
+      $("mSent").style.width = a.toFixed(2) + "%"; $("mReady").style.width = Math.max(0, b).toFixed(2) + "%";
+      $("meter").setAttribute("aria-label", fmt(t.cb) + " of the " + fmt(s.capPence) + " cap, " + fmt(t.cbSent) + " of it from receipts already sent");
+    }
+    $("nSent").textContent = "×" + t.nSent; $("nReady").textContent = "×" + t.nReady;
+    $("lSent").textContent = fmt(t.sent); $("lReady").textContent = fmt(t.ready);
+    $("lSpend").textContent = fmt(t.spend);
+    $("lCbLabel").textContent = "Cashback at " + rateLabel(s.rateBp); $("lCb").textContent = fmt(t.cb);
+    $("leftRow").hidden = !hasCap; $("lLeft").textContent = fmt(t.left);
+    const month = monthName(state.month);
+    let note = "";
+    if (hasCap && level === "over") note = "Cap reached for " + month + ". More receipts this month may earn nothing.";
+    else if (hasCap && level === "near") note = "Close to the cap: about " + fmt(t.spendToCap) + " more spend reaches it.";
+    else if (hasCap && t.spend > 0) note = "About " + fmt(t.spendToCap) + " more spend before the cap.";
+    $("capNote").textContent = note; $("capNote").hidden = !note;
+  }
+
+  function kitRow(label, value) {
+    const val = el("pre", { class: "kit-val" }, value);
+    const btn = el("button", { type: "button", class: "btn tiny", "aria-label": "Copy " + label.toLowerCase(), onclick: (ev) => copyText(value, ev.currentTarget, val) }, "Copy");
+    return el("div", { class: "kit-row" }, el("span", { class: "kit-label" }, label), val, btn);
+  }
+  async function copyText(text, btn, valEl) {
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = false; }
+    if (!ok) {
+      try { const r = document.createRange(); r.selectNodeContents(valEl); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e) { /* stays visible to select by hand */ }
+    }
+    btn.textContent = ok ? "Copied" : "Selected";
+    setTimeout(() => { btn.textContent = "Copy"; }, 1800);
+  }
+
+  function panelFor(c) {
+    const s = state.settings, kids = [];
+    const entry = photoCache.get(c.id) || null;
+    if (c.photos && !entry) loadPhotos(c.id).then(() => { if (state.openId === c.id) renderList(); });
+    const hasPhoto = !!(entry && entry.blobs.length);
+    kids.push(el("p", { class: "p-meta" }, ukDate(c.date) + "  ·  " + fmt(c.pence) + "  ·  cashback " + fmt(cashback(c.pence, s.rateBp))));
+    if (hasPhoto) kids.push(el("div", { class: "thumbs" }, entry.urls.map((u) => el("img", { src: u, alt: "Receipt photo" }))));
+    if (c.status === "ready") {
+      const e = emailFor(c);
+      kids.push(el("h3", null, "Claim email"));
+      if (!s.memberId) {
+        kids.push(el("div", { class: "notice" },
+          el("span", null, "Your NX Membership ID isn't set, so the message below is missing it."),
+          el("button", { type: "button", class: "link", onclick: openSettings }, "Add it in Settings")));
+      }
+      kids.push(el("div", { class: "kit" }, kitRow("To", e.to), kitRow("Subject", e.subject), kitRow("Message", e.body)));
+      const copyable = hasPhoto && canCopyImage, shareable = hasPhoto && canShareFiles(photoFiles(c, entry));
+      if (copyable) {
+        kids.push(el("ol", { class: "steps" },
+          el("li", null, "Copy photo."),
+          el("li", null, "Open in Mail. The address, subject and message are filled in."),
+          el("li", null, "Press and hold in the message, choose Paste, then send.")));
+      } else {
+        kids.push(el("p", { class: "hint" }, hasPhoto ? "Open in Mail fills in the address, subject and message. Attach the photo there before you send."
+          : "Open in Mail fills in the address, subject and message. Attach the receipt photo there before you send."));
+      }
+      kids.push(el("div", { class: "actions" },
+        copyable ? el("button", { type: "button", class: "btn quiet", onclick: (ev) => copyPhoto(entry, ev.currentTarget) }, "Copy photo") : null,
+        looksLikeEmail(e.to) ? el("a", { class: "btn quiet", href: mailtoFor(e) }, "Open in Mail") : null,
+        shareable ? el("button", { type: "button", class: "btn quiet", onclick: () => sharePhoto(c, entry) }, "Share photo instead") : null));
+      kids.push(el("div", { class: "actions" }, el("button", { type: "button", class: "btn primary grow", onclick: () => setStatus(c, "sent") }, "Mark as sent")));
+    } else {
+      kids.push(el("p", { class: "hint" }, "Marked as sent" + (c.sentAt ? " on " + ukDate(isoOf(new Date(c.sentAt))) : "") + ". It counts towards the solid part of the bar."));
+    }
+    const tools = el("div", { class: "actions" });
+    if (state.confirmDeleteId === c.id) {
+      tools.append(
+        el("button", { type: "button", class: "btn danger", onclick: () => removeClaim(c) }, c.photos ? "Delete receipt and photo" : "Delete this receipt"),
+        el("button", { type: "button", class: "btn quiet", onclick: () => { state.confirmDeleteId = null; renderList(); } }, "Keep it"));
+    } else {
+      if (c.status === "sent") tools.append(el("button", { type: "button", class: "btn tiny", onclick: () => setStatus(c, "ready") }, "Mark as not sent"));
+      tools.append(
+        el("button", { type: "button", class: "btn tiny", onclick: () => editClaim(c) }, "Edit"),
+        el("button", { type: "button", class: "btn tiny", onclick: () => { state.confirmDeleteId = c.id; renderList(); } }, "Delete"));
+    }
+    kids.push(tools);
+    return el("div", { class: "panel" }, kids);
+  }
+
+  function renderList() {
+    const list = $("list"), empty = $("empty"), month = monthName(state.month);
+    $("logTitle").textContent = "Receipts in " + month;
+    const rows = state.claims.filter((c) => c.date.slice(0, 7) === state.month)
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
+    list.replaceChildren(...rows.map((c) => {
+      const open = state.openId === c.id;
+      const head = el("button", { type: "button", class: "row", "aria-expanded": String(open), onclick: () => toggleClaim(c.id) },
+        el("span", { class: "r-date" }, shortDate(c.date)),
+        el("span", { class: "r-shop" }, c.merchant || "Unnamed shop"),
+        el("span", { class: "r-amt" }, fmt(c.pence)),
+        el("span", { class: "state " + c.status }, c.status === "sent" ? "Sent" : "To send"));
+      return el("li", { class: "claim", "data-id": c.id }, head, open ? panelFor(c) : null);
+    }));
+    const msg = rows.length ? "" : "No receipts logged for " + month + " yet. Add one above and it appears here with its cashback and a ready-made claim email.";
+    empty.textContent = msg; empty.hidden = !msg;
+  }
+  function toggleClaim(id) {
+    state.openId = state.openId === id ? null : id; state.confirmDeleteId = null;
+    renderList(); focusClaim(id);
+  }
+  function focusClaim(id, scroll) {
+    for (const li of $("list").children) {
+      if (li.dataset.id !== id) continue;
+      const b = li.querySelector(".row"); if (b) b.focus({ preventScroll: true });
+      if (scroll) li.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+    }
+  }
+
+  function setField(id, value) { const n = $(id); if (document.activeElement !== n) n.value = value; }
+  function renderSettings() {
+    const s = state.settings;
+    setField("sMember", s.memberId); setField("sEmail", s.email);
+    setField("sCap", (s.capPence / 100).toFixed(2)); setField("sRate", String(s.rateBp / 100));
+    $("shopList").replaceChildren(...s.shops.map((shop) =>
+      el("div", { class: "shop-row" },
+        el("b", null, shop.name),
+        el("small", null, shop.aliases.length ? "Also printed as: " + shop.aliases.join(", ") : "Matched by its name"),
+        el("button", { type: "button", class: "btn tiny", "aria-label": "Remove " + shop.name, onclick: () => removeShop(shop.name) }, "Remove"))));
+    const withPhotos = state.claims.filter((c) => c.status === "sent" && c.photos).length;
+    $("purgeBtn").hidden = !withPhotos;
+    $("purgeBtn").textContent = "Delete photos of " + withPhotos + " sent " + (withPhotos === 1 ? "receipt" : "receipts");
+    $("restoreConfirm").hidden = !state.pendingRestore;
+    if (state.pendingRestore) {
+      const n = state.pendingRestore.claims.length;
+      $("restoreText").textContent = "The backup holds " + n + (n === 1 ? " receipt" : " receipts") + ". Restoring replaces the " + state.claims.length + " on this phone, and your settings. Photos stored here are deleted.";
+    }
+  }
+  function renderAll() { renderSlip(); renderList(); renderSettings(); if (state.draft) renderDraft(); }
+
+  /* ---------- receipt actions ---------- */
+  function setStatus(c, status) {
+    state.claims = state.claims.map((x) => (x.id === c.id ? { ...x, status, sentAt: status === "sent" ? Date.now() : 0 } : x));
+    saveClaims(); renderAll();
+  }
+  function removeClaim(c) {
+    state.confirmDeleteId = null; if (state.openId === c.id) state.openId = null;
+    state.claims = state.claims.filter((x) => x.id !== c.id);
+    saveClaims(); dropCache(c.id); photoDB.del(c.id).catch(() => {});
+    renderAll();
+  }
+  function editClaim(c) { openDraft({ editId: c.id, merchant: c.merchant, amount: (c.pence / 100).toFixed(2), date: c.date }); }
+  function openSettings() {
+    const d = $("settings"); d.open = true;
+    d.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+    $("sMember").focus({ preventScroll: true });
+  }
+
+  /* ---------- the draft receipt ---------- */
+  function openDraft(o) {
+    closeDraft(true);
+    state.draft = { editId: o.editId || null, photos: [], touched: {}, readState: "", progress: "", token: null, raw: "", hits: [], guess: "" };
+    $("dMerchant").value = o.merchant || ""; $("dAmount").value = o.amount || ""; $("dDate").value = o.date || todayISO();
+    draftError("");
+    $("draft").hidden = false; renderDraft();
+    $("draft").scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+  }
+  function closeDraft(revoke) {
+    const d = state.draft; if (!d) return;
+    if (d.readState === "reading") stopReader();
+    if (revoke) d.photos.forEach((p) => URL.revokeObjectURL(p.url));
+    state.draft = null; $("draft").hidden = true;
+  }
+  function readMessage(d) {
+    if (d.readState === "preparing") return "Opening the photo…";
+    if (d.readState === "reading") return d.progress || "Reading the receipt…";
+    if (d.readState === "done") return "Read on this phone. Check all three fields before you save.";
+    if (d.readState === "partial") return "Read what it could. Fill in the rest from the receipt.";
+    if (d.readState === "none") return "Nothing useful could be read from this photo. Type the details, or try a flatter, closer photo.";
+    return d.readState || "";
+  }
+  function renderDraft() {
+    const d = state.draft; if (!d) return;
+    $("draftTitle").textContent = d.editId ? "Edit receipt" : "New receipt";
+    $("draftSave").textContent = d.editId ? "Save changes" : "Save and prepare email";
+    $("draftClose").textContent = d.editId ? "Cancel" : "Discard";
+    const thumbs = $("thumbs"); thumbs.hidden = !d.photos.length;
+    if (thumbs.childElementCount !== d.photos.length) thumbs.replaceChildren(...d.photos.map((p) => el("img", { src: p.url, alt: "Receipt photo" })));
+    const st = $("readStatus"), msg = readMessage(d), busy = d.readState === "reading" || d.readState === "preparing";
+    st.dataset.state = busy ? "reading" : "idle";
+    st.replaceChildren(el("span", { id: "readText" }, msg));
+    if (d.readState === "reading") st.append(el("button", { type: "button", class: "link", onclick: () => { stopReader(); d.readState = "Stopped. Type the details from the receipt."; renderDraft(); } }, "Stop"));
+    st.hidden = !msg;
+    $("readAgain").hidden = !(d.photos.length && d.readState && !busy);
+    $("rawWrap").hidden = !d.raw; $("rawText").textContent = d.raw;
+    const hitSet = new Set(d.hits), chips = [];
+    const pick = (name) => { $("dMerchant").value = name; d.touched.merchant = true; };
+    for (const name of d.hits) chips.push(el("button", { type: "button", class: "chip-btn hit", onclick: () => pick(name) }, "✓ " + name));
+    if (d.guess && !d.hits.length) chips.push(el("button", { type: "button", class: "chip-btn", onclick: () => pick(d.guess) }, "Top line: " + d.guess));
+    for (const shop of state.settings.shops) if (!hitSet.has(shop.name)) chips.push(el("button", { type: "button", class: "chip-btn", onclick: () => pick(shop.name) }, shop.name));
+    $("shopChips").replaceChildren(...chips);
+    renderProjection();
+  }
+  function renderProjection() {
+    const d = state.draft, p = $("projection"); if (!d) return;
+    const s = state.settings, pence = parsePounds($("dAmount").value), date = $("dDate").value;
+    if (!pence || !validISO(date)) { p.textContent = ""; p.hidden = true; return; }
+    const key = date.slice(0, 7), t = tally(state.claims, key, s.capPence, s.rateBp, d.editId);
+    const after = cashback(t.spend + pence, s.rateBp);
+    let text = "Adds " + fmt(cashback(pence, s.rateBp)) + " cashback.";
+    if (s.capPence > 0) {
+      text += after > s.capPence ? " That takes " + monthName(key) + " " + fmt(after - s.capPence) + " past your " + fmt(s.capPence) + " cap."
+        : " " + monthName(key) + " would stand at " + fmt(after) + " of " + fmt(s.capPence) + ".";
+    }
+    p.textContent = text; p.dataset.level = levelFor(after, s.capPence); p.hidden = false;
+  }
+  function draftError(msg) { const e = $("draftError"); e.textContent = msg; e.hidden = !msg; }
+
+  async function toJpeg(file) {
+    const img = await loadImage(file);
+    const w = img.naturalWidth, h = img.naturalHeight; if (!w || !h) throw new Error("empty image");
+    const k = Math.min(1, 2000 / Math.max(w, h));
+    const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.86));
+    if (!blob) throw new Error("no blob");
+    return blob;
+  }
+  async function addPhotos(files) {
+    openDraft({});
+    const d = state.draft; d.readState = "preparing"; renderDraft();
+    const photos = [];
+    for (const f of files.slice(0, 4)) {
+      try { const blob = await toJpeg(f); photos.push({ blob, url: URL.createObjectURL(blob) }); } catch (e) { /* skip a file that isn't a readable image */ }
+    }
+    if (state.draft !== d) { photos.forEach((p) => URL.revokeObjectURL(p.url)); return; }
+    d.photos = photos;
+    if (!photos.length) { d.readState = "That file couldn't be opened as a photo. Choose another, or type the details."; renderDraft(); return; }
+    d.readState = ""; renderDraft();
+    readReceipt();
+  }
+
+  /* the text reader (Tesseract), loaded only when a photo is added */
+  const reader = { worker: null, starting: null, onLog: null };
+  function loadScript(src) {
+    return new Promise((res, rej) => {
+      const s = document.createElement("script"); s.src = src; s.onload = res;
+      s.onerror = () => rej(new Error("The text reader couldn't be loaded.")); document.head.append(s);
+    });
+  }
+  function getReader() {
+    if (reader.worker) return Promise.resolve(reader.worker);
+    if (reader.starting) return reader.starting;
+    const starting = (async () => {
+      if (!window.Tesseract) await loadScript("tesseract.min.js");
+      const base = new URL(".", location.href).href.replace(/\/$/, "");
+      const w = await window.Tesseract.createWorker("eng", 1, {
+        workerPath: base + "/worker.min.js", corePath: base, langPath: base, workerBlobURL: false,
+        logger: (m) => { if (reader.onLog) reader.onLog(m); },
+      });
+      await w.setParameters({ tessedit_pageseg_mode: "6", preserve_interword_spaces: "1" });
+      if (reader.starting !== starting) { w.terminate(); throw new Error("stopped"); }
+      reader.worker = w; reader.starting = null;
+      return w;
+    })();
+    reader.starting = starting;
+    starting.catch(() => { if (reader.starting === starting) reader.starting = null; });
+    return starting;
+  }
+  function stopReader() {
+    const d = state.draft; if (d) d.token = null;
+    reader.onLog = null; reader.starting = null;
+    if (reader.worker) { try { reader.worker.terminate(); } catch (e) { /* already gone */ } reader.worker = null; }
+  }
+  /* grey, contrast-stretched copy of the photo: thermal print is faint */
+  async function readerCanvas(blob) {
+    const img = await loadImage(blob);
+    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const ctx = c.getContext("2d", { willReadFrequently: true }); ctx.drawImage(img, 0, 0);
+    try {
+      const im = ctx.getImageData(0, 0, c.width, c.height), px = im.data, hist = new Uint32Array(256), n = px.length / 4;
+      for (let i = 0; i < px.length; i += 4) { const g = (px[i] * 77 + px[i + 1] * 150 + px[i + 2] * 29) >> 8; px[i] = g; hist[g] += 1; }
+      let lo = 0, hi = 255, acc = 0;
+      for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n * 0.02) { lo = v; break; } }
+      acc = 0;
+      for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc >= n * 0.02) { hi = v; break; } }
+      const span = Math.max(1, hi - lo);
+      for (let i = 0; i < px.length; i += 4) {
+        let g = (px[i] - lo) * 255 / span; g = g < 0 ? 0 : g > 255 ? 255 : g;
+        px[i] = px[i + 1] = px[i + 2] = g;
+      }
+      ctx.putImageData(im, 0, 0);
+    } catch (e) { /* use the plain image */ }
+    return c;
+  }
+  async function readReceipt() {
+    const d = state.draft;
+    if (!d || !d.photos.length || d.readState === "reading") return;
+    const token = {}; d.token = token; d.readState = "reading"; d.progress = "Loading the text reader…"; renderDraft();
+    const live = () => state.draft === d && d.token === token;
+    reader.onLog = (m) => {
+      if (!live() || !m) return;
+      d.progress = m.status === "recognizing text" ? "Reading the receipt… " + Math.round((m.progress || 0) * 100) + "%" : "Loading the text reader…";
+      const t = $("readText"); if (t) t.textContent = d.progress;
+    };
+    try {
+      const worker = await getReader();
+      let text = "";
+      for (const p of d.photos) {
+        if (!live()) return;
+        const res = await worker.recognize(await readerCanvas(p.blob));
+        text += (res && res.data && res.data.text ? res.data.text : "") + "\n";
+      }
+      if (!live()) return;
+      applyReading(d, parseReceiptText(text, state.settings.shops, todayISO()), text);
+    } catch (e) {
+      if (!live()) return;
+      d.readState = "The text reader couldn't run" + (navigator.onLine === false ? " while offline for the first time" : "") + ". Type the details from the receipt.";
+    } finally {
+      if (live()) { d.token = null; reader.onLog = null; renderDraft(); }
+    }
+  }
+  function applyReading(d, r, text) {
+    d.raw = String(text || "").trim().slice(0, 4000); d.hits = r.shops; d.guess = r.guess;
+    let got = 0;
+    if (r.shops.length) { got += 1; if (!d.touched.merchant) $("dMerchant").value = r.shops[0]; }
+    if (r.pence) { got += 1; if (!d.touched.amount) $("dAmount").value = (r.pence / 100).toFixed(2); }
+    if (r.date) { got += 1; if (!d.touched.date) $("dDate").value = r.date; }
+    d.readState = got === 3 ? "done" : got > 0 ? "partial" : "none";
+  }
+
+  async function saveDraft() {
+    const d = state.draft; if (!d || d.saving) return;
+    const merchant = cleanName($("dMerchant").value, 80);
+    const pence = parsePounds($("dAmount").value), date = $("dDate").value, errs = [];
+    if (!merchant) errs.push("Enter the shop name.");
+    if (!pence) errs.push("Enter the receipt total in pounds, like 12.50.");
+    if (!validISO(date)) errs.push("Choose the purchase date.");
+    else if (date > todayISO()) errs.push("The purchase date is in the future.");
+    if (errs.length) { draftError(errs.join(" ")); return; }
+    draftError(""); d.saving = true; $("draftSave").disabled = true;
+    const prev = d.editId ? state.claims.find((c) => c.id === d.editId) : null;
+    const id = prev ? prev.id : "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    let photos = prev ? prev.photos : 0, photoNote = "";
+    if (d.photos.length) {
+      try { await storePhotos(id, d.photos.map((p) => p.blob)); photos = d.photos.length; dropCache(id); }
+      catch (e) { photoNote = " The photo couldn't be stored on this phone, so keep the original."; }
+    }
+    const rec = { id, date, merchant, pence, status: prev ? prev.status : "ready", createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(), sentAt: prev ? prev.sentAt : 0, photos };
+    state.claims = state.claims.filter((c) => c.id !== id).concat(rec);
+    d.saving = false; $("draftSave").disabled = false;
+    if (!saveClaims()) return;
+    if (!state.settings.shops.some((s) => s.name.toLowerCase() === merchant.toLowerCase())) {
+      state.settings.shops = normShops(state.settings.shops.concat({ name: merchant, aliases: [] })); saveSettings();
+    }
+    state.month = date.slice(0, 7); state.openId = id; state.confirmDeleteId = null;
+    closeDraft(true);
+    renderAll(); focusClaim(id, true);
+    if (photoNote) toast("Saved." + photoNote, 7000);
+  }
+
+  /* ---------- settings actions ---------- */
+  function settingsError(msg) { const e = $("settingsError"); e.textContent = msg; e.hidden = !msg; }
+  function removeShop(name) {
+    state.settings.shops = state.settings.shops.filter((s) => s.name !== name); saveSettings(); renderSettings(); if (state.draft) renderDraft();
+  }
+  function addShop() {
+    const name = cleanName($("sShopNew").value); if (!name) { $("sShopNew").focus(); return; }
+    const aliases = $("sShopAlias").value.split(",").map((a) => cleanName(a)).filter(Boolean);
+    const rest = state.settings.shops.filter((s) => s.name.toLowerCase() !== name.toLowerCase());
+    state.settings.shops = normShops(rest.concat({ name, aliases }));
+    $("sShopNew").value = ""; $("sShopAlias").value = "";
+    saveSettings(); renderSettings(); if (state.draft) renderDraft();
+  }
+  function backupFile() {
+    const data = { app: "nx-receipt-claims", version: VERSION, exportedAt: new Date().toISOString(), settings: state.settings, claims: state.claims.map((c) => ({ ...c, photos: 0 })) };
+    return new File([JSON.stringify(data, null, 2)], "nx-receipt-claims-" + todayISO() + ".json", { type: "application/json" });
+  }
+  function backup() {
+    const file = backupFile();
+    if (canShareFiles([file])) {
+      navigator.share({ files: [file], title: "NX Receipt Claims backup" }).catch((err) => { if (!err || err.name !== "AbortError") downloadFile(file); });
+    } else downloadFile(file);
+  }
+  function downloadFile(file) {
+    const url = URL.createObjectURL(file), a = el("a", { href: url, download: file.name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  async function readBackup(file) {
+    try {
+      const data = JSON.parse(await file.text());
+      if (!data || data.app !== "nx-receipt-claims" || !Array.isArray(data.claims)) throw new Error("not a backup");
+      state.pendingRestore = { settings: normSettings(data.settings), claims: normClaims(data.claims).map((c) => ({ ...c, photos: 0 })) };
+      renderSettings();
+    } catch (e) { toast("That file isn't a backup made by this app."); }
+  }
+  function applyRestore() {
+    const r = state.pendingRestore; if (!r) return;
+    for (const c of state.claims) { dropCache(c.id); if (c.photos) photoDB.del(c.id).catch(() => {}); }
+    state.settings = r.settings; state.claims = r.claims; state.pendingRestore = null; state.openId = null;
+    saveSettings(); saveClaims(); renderAll(); toast("Log restored from the backup.");
+  }
+  function purgeSentPhotos() {
+    state.claims = state.claims.map((c) => {
+      if (c.status !== "sent" || !c.photos) return c;
+      dropCache(c.id); photoDB.del(c.id).catch(() => {});
+      return { ...c, photos: 0 };
+    });
+    saveClaims(); renderAll(); toast("Photos of sent receipts deleted.");
+  }
+
+  /* ---------- wiring ---------- */
+  const labelKey = (inputId) => (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $(inputId).click(); } };
+  $("prevMonth").addEventListener("click", () => { state.month = shiftMonth(state.month, -1); state.openId = null; renderSlip(); renderList(); });
+  $("nextMonth").addEventListener("click", () => { state.month = shiftMonth(state.month, 1); state.openId = null; renderSlip(); renderList(); });
+  $("photoLabel").addEventListener("keydown", labelKey("photoInput"));
+  $("photoInput").addEventListener("change", (e) => {
+    const files = Array.from(e.target.files || []); e.target.value = "";
+    if (files.length) addPhotos(files);
+  });
+  $("manualBtn").addEventListener("click", () => { openDraft({}); $("dMerchant").focus({ preventScroll: true }); });
+  $("draftClose").addEventListener("click", () => closeDraft(true));
+  $("draftSave").addEventListener("click", saveDraft);
+  $("readAgain").addEventListener("click", readReceipt);
+  $("dMerchant").addEventListener("input", () => { if (state.draft) state.draft.touched.merchant = true; });
+  $("dAmount").addEventListener("input", () => { if (state.draft) state.draft.touched.amount = true; renderProjection(); });
+  $("dDate").addEventListener("input", () => { if (state.draft) state.draft.touched.date = true; renderProjection(); });
+
+  $("sMember").addEventListener("change", (e) => { state.settings.memberId = e.target.value.trim().slice(0, 60); saveSettings(); renderList(); });
+  $("sEmail").addEventListener("change", (e) => {
+    const v = e.target.value.trim();
+    if (!looksLikeEmail(v)) { settingsError("That doesn't look like an email address, so it wasn't saved."); e.target.value = state.settings.email; return; }
+    settingsError(""); state.settings.email = v; saveSettings(); renderList();
+  });
+  $("sCap").addEventListener("change", (e) => {
+    const p = parsePounds(e.target.value);
+    if (p == null) { settingsError("Enter the cap in pounds, like 20.00. Use 0 for no cap."); e.target.value = (state.settings.capPence / 100).toFixed(2); return; }
+    settingsError(""); state.settings.capPence = p; saveSettings(); renderAll();
+  });
+  $("sRate").addEventListener("change", (e) => {
+    const raw = String(e.target.value).replace("%", "").replace(",", ".").trim(), v = Number(raw);
+    if (raw === "" || !Number.isFinite(v) || v < 0 || v > 100) { settingsError("Enter the rate as a percentage between 0 and 100, like 2."); e.target.value = String(state.settings.rateBp / 100); return; }
+    settingsError(""); state.settings.rateBp = Math.round(v * 100); saveSettings(); renderAll();
+  });
+  $("sShopAdd").addEventListener("click", addShop);
+  $("sShopAlias").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addShop(); } });
+  $("backupBtn").addEventListener("click", backup);
+  $("restoreLabel").addEventListener("keydown", labelKey("restoreInput"));
+  $("restoreInput").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) readBackup(f); });
+  $("restoreYes").addEventListener("click", applyRestore);
+  $("restoreNo").addEventListener("click", () => { state.pendingRestore = null; renderSettings(); });
+  $("purgeBtn").addEventListener("click", purgeSentPhotos);
+
+  /* ---------- boot ---------- */
+  const standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+  $("installTip").hidden = standalone || LS.get("nxc.tipHidden", false) === true;
+  $("installTipClose").addEventListener("click", () => { LS.set("nxc.tipHidden", true); $("installTip").hidden = true; });
+  $("version").textContent = "Version " + VERSION + ".";
+  renderAll();
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
