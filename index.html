@@ -3,16 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>NX Expenses</title>
+<title>Slip</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="NX Claims">
+<meta name="apple-mobile-web-app-title" content="Slip">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#e8ecf0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#10131a" media="(prefers-color-scheme: dark)">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest" id="appManifest">
+<link rel="apple-touch-icon" href="icon-180.png" id="touchIcon">
+<script>
+/* The Home Screen icon is fixed when the app is added, so the icon chosen on icons.html is applied here, before Add to Home Screen. */
+(function () {
+  try {
+    var ok = ["violet", "night", "paper", "mint", "coral"], m = location.search.match(/[?&]icon=([a-z]+)/);
+    var id = m && ok.indexOf(m[1]) >= 0 ? m[1] : localStorage.getItem("slip.icon");
+    if (m && ok.indexOf(m[1]) >= 0) { localStorage.setItem("slip.icon", m[1]); window.__slipIconPicked = m[1]; history.replaceState(null, "", location.pathname); }
+    if (id && ok.indexOf(id) >= 0) {
+      document.getElementById("touchIcon").href = "icon-" + id + "-180.png";
+      document.getElementById("appManifest").href = "manifest-" + id + ".webmanifest";
+    }
+  } catch (e) { /* the default icon stays */ }
+})();
+</script>
 <link rel="icon" type="image/png" href="icon-180.png">
 <style>
 /* Layout: one phone-width column. The month's till slip sits on top, the add-receipt
@@ -285,6 +299,47 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .cat-edit { display: grid; gap: 0.5rem; padding: 0.45rem 0; border-top: 1px solid var(--rule); }
 .group > .banner { margin-top: 0.2rem; }
 
+/* splitting */
+.split-body { display: grid; gap: 0.75rem; padding-top: 0.2rem; }
+.split-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.split-k { font-size: var(--t-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); font-weight: 500; }
+.split-items { display: grid; gap: 0.6rem; }
+.items { display: grid; border-top: 1px solid var(--rule); }
+.item { display: grid; gap: 0.4rem; padding: 0.55rem 0; border-bottom: 1px solid var(--rule); }
+.item-top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.6rem; align-items: center; font-size: var(--t-sm); }
+.item-name { overflow-wrap: anywhere; }
+.item-amt { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.item-x { width: 36px; height: 36px; border: 0; background: transparent; color: var(--ink-2); font-size: 1rem; cursor: pointer; border-radius: 4px; }
+.item-seg { justify-self: start; }
+.item-seg button { min-width: 4.2rem; }
+.split-cb .cb-big { font-family: var(--sans); font-size: var(--t-lg); }
+.split-cb .btn, .split-cb .banner { font-family: var(--sans); }
+
+/* calendar */
+.log-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; }
+.seg.seg-sm button { min-height: 36px; min-width: 0; padding: 0.2rem 0.85rem; font-size: var(--t-sm); }
+.cal { display: grid; gap: 0.55rem; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.cal-wd { text-align: center; font-size: var(--t-xs); color: var(--ink-2); font-weight: 600; padding-bottom: 0.15rem; }
+.cal-day { position: relative; min-height: 54px; min-width: 0; border: 1px solid var(--rule); border-radius: 6px; background: var(--slip); color: var(--ink);
+  padding: 0.3rem 0.1rem 0.3rem; display: grid; align-content: space-between; justify-items: center; font: inherit; cursor: pointer; }
+.cal-day .n { font-size: var(--t-xs); font-weight: 600; color: var(--ink-2); line-height: 1; }
+.cal-day .a { font-family: var(--mono); font-size: 0.68rem; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+.cal-day .dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+.cal-day[data-l="1"] { background: color-mix(in srgb, var(--ribbon) 9%, var(--slip)); }
+.cal-day[data-l="2"] { background: color-mix(in srgb, var(--ribbon) 18%, var(--slip)); }
+.cal-day[data-l="3"] { background: color-mix(in srgb, var(--ribbon) 29%, var(--slip)); }
+.cal-day[data-l="4"] { background: color-mix(in srgb, var(--ribbon) 42%, var(--slip)); }
+.cal-day[aria-pressed="true"] { outline: 2.5px solid var(--ink); outline-offset: 1px; }
+.cal-day.today .n { color: var(--ribbon); text-decoration: underline; text-underline-offset: 2px; }
+.cal-day.future { opacity: 0.5; cursor: default; }
+.cal-blank { min-height: 54px; }
+.cal-key { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: var(--t-xs); color: var(--ink-2); align-items: center; }
+.cal-key i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-right: 0.3rem; vertical-align: middle; }
+.cal-key b { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 0.3rem; vertical-align: middle; background: color-mix(in srgb, var(--ribbon) 42%, var(--slip)); border: 1px solid var(--rule); }
+.cal-dayhead { display: flex; justify-content: space-between; gap: 0.75rem; font-weight: 600; font-size: var(--t-sm); padding-top: 0.3rem; }
+.cal-dayhead span:last-child { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
 /* search */
 .search { display: grid; gap: 0.6rem; }
 .search-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; }
@@ -353,12 +408,12 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
 <div class="app">
   <header class="top">
     <p class="eyebrow">Kept on this phone</p>
-    <h1>Expenses and cashback</h1>
-    <p class="sub">Log receipts and spending in a Personal or a Business book, and keep track of cashback claims such as NX Rewards.</p>
+    <h1>Slip</h1>
+    <p class="sub">Receipts, spending and cashback claims, in a Personal and a Business book.</p>
   </header>
 
   <div class="banner" id="installTip" hidden>
-    <p>To use this as an app: tap Share, then Add to Home Screen. Set it up after opening it from the new icon, because the icon keeps its own separate log.</p>
+    <p id="installTipText">To use Slip as an app: tap Share, then Add to Home Screen. <a href="icons.html">Choose an icon first</a> if you like. Set it up after opening it from the new icon, because the icon keeps its own separate log.</p>
     <button type="button" class="btn tiny" id="installTipClose">Hide this</button>
   </div>
   <div class="banner" id="backupNudge" hidden>
@@ -389,6 +444,23 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   <section class="cash" id="cash" aria-labelledby="cashTitle" hidden>
     <h2 id="cashTitle">Cashback</h2>
     <div class="cash-list" id="cashList"></div>
+  </section>
+
+  <section class="cash" id="splitCard" aria-labelledby="splitTitle" hidden>
+    <h2 id="splitTitle">Split with your partner</h2>
+    <div class="cb split-cb">
+      <p class="cb-big" id="splitBig"></p>
+      <p class="cb-lines" id="splitLines"></p>
+      <p class="cb-lines" id="splitLast" hidden></p>
+      <div class="actions"><button type="button" class="btn tiny" id="settleBtn">Settle up</button></div>
+      <div class="banner" id="settleConfirm" hidden>
+        <p id="settleText"></p>
+        <div class="actions">
+          <button type="button" class="btn primary" id="settleYes">Mark as settled</button>
+          <button type="button" class="btn quiet" id="settleNo">Not yet</button>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="add" aria-label="Add an expense">
@@ -445,6 +517,31 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       <legend>Cashback to claim</legend>
       <div class="ticks" id="dClaimList"></div>
     </fieldset>
+    <fieldset class="ticks" id="dSplit">
+      <legend>Splitting</legend>
+      <label class="toggle"><input type="checkbox" id="dSplitOn"><span id="dSplitLabel">Split this expense with your partner</span></label>
+      <div class="split-body" id="dSplitBody" hidden>
+        <div class="split-row"><span class="split-k">Paid by</span>
+          <div class="seg seg-sm" id="dSplitBy" role="group" aria-label="Who paid"><button type="button" data-by="me">Me</button><button type="button" data-by="partner" id="dSplitByPartner">Partner</button></div></div>
+        <div class="split-row"><span class="split-k">Split</span>
+          <div class="seg seg-sm" id="dSplitMode" role="group" aria-label="How to split"><button type="button" data-mode="half">Half each</button><button type="button" data-mode="items">By item</button><button type="button" data-mode="amount">Amount</button></div></div>
+        <div class="field" id="dSplitAmountWrap" hidden>
+          <label for="dSplitAmount" id="dSplitAmountLabel">Partner's share (£)</label>
+          <input id="dSplitAmount" type="text" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0.00">
+        </div>
+        <div class="split-items" id="dSplitItems" hidden>
+          <p class="hint" id="dItemsHint"></p>
+          <div class="items" id="dItemList"></div>
+          <div class="actions"><button type="button" class="btn tiny" id="dItemsRead">Read the items from the photo</button></div>
+          <div class="pair item-add">
+            <div class="field"><label for="dItemName">Add an item</label><input id="dItemName" type="text" autocomplete="off" maxlength="60" placeholder="Name"></div>
+            <div class="field"><label for="dItemPrice">Price (£)</label><input id="dItemPrice" type="text" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="0.00"></div>
+          </div>
+          <div class="actions"><button type="button" class="btn tiny" id="dItemAdd">Add item</button></div>
+        </div>
+        <p class="projection split-sum" id="dSplitSum"></p>
+      </div>
+    </fieldset>
     <p class="projection" id="projection" data-level="ok" hidden></p>
     <p class="error" id="draftError" role="alert" hidden></p>
     <div class="actions">
@@ -479,11 +576,20 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
             <option value="photo">With a photo</option>
             <option value="nophoto">Without a photo</option>
             <option value="bank">From bank statements</option>
+            <option value="split">Split with my partner</option>
+            <option value="unsettled">Split, not settled</option>
           </select></div>
         </div>
       </div>
     </div>
-    <h2 id="logTitle">Expenses</h2>
+    <div class="log-head">
+      <h2 id="logTitle">Expenses</h2>
+      <div class="seg seg-sm" id="viewSeg" role="group" aria-label="How to show the month">
+        <button type="button" data-view="list">List</button>
+        <button type="button" data-view="cal">Calendar</button>
+      </div>
+    </div>
+    <div class="cal" id="cal" hidden></div>
     <p class="hint" id="qSummary" hidden></p>
     <ul id="list"></ul>
     <p class="empty" id="empty" hidden></p>
@@ -591,6 +697,15 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       </div>
 
       <div class="group">
+        <h3>Splitting with a partner</h3>
+        <div class="field">
+          <label for="sPartner">Partner's name</label>
+          <input id="sPartner" type="text" autocomplete="off" autocapitalize="words" maxlength="30" placeholder="Partner">
+        </div>
+        <p class="hint">Used on split expenses and in the balance card. Splitting is set on each expense; budgets count the full amount when you paid, and your share when your partner paid.</p>
+      </div>
+
+      <div class="group">
         <h3>Sending with the photo</h3>
         <label class="toggle"><input type="checkbox" id="sShortcut"><span>Use my NX Send shortcut, so the photo is attached for me (NX Rewards claims only)</span></label>
         <p class="hint">This needs a small shortcut in the Shortcuts app. <a href="send-shortcut.html">How to set it up</a></p>
@@ -679,6 +794,12 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       </div>
 
       <div class="group">
+        <h3>App icon</h3>
+        <p class="hint">The Home Screen icon and name are fixed when the app is added, and each Home Screen copy keeps its own data. To switch icon: make a backup with photos (below), add the new icon from <a href="icons.html">the icon page</a> in Safari, open it and restore the backup there, then delete the old icon.</p>
+        <div class="actions"><button type="button" class="btn tiny" id="iconLinkCopy">Copy the icon page link</button></div>
+      </div>
+
+      <div class="group">
         <h3>Backup</h3>
         <p class="hint" id="backupNote">Your expenses live only on this phone.</p>
         <label class="toggle"><input type="checkbox" id="bkPhotos"><span>Include the receipt photos (makes a larger .zip file)</span></label>
@@ -702,7 +823,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   <footer class="foot">
     <p>Everything stays on this phone: your expenses, settings and photos. Receipts are read on the phone too, so nothing is uploaded. Nothing leaves until you send an email or save a file yourself.</p>
     <p>Cashback figures are estimates: each scheme's rate times the totals you logged. Caps are the figures you set, not ones checked with the schemes.</p>
-    <p>A personal tool, not affiliated with NX Rewards or National Express. <span id="version"></span></p>
+    <p>Slip is a personal tool, not affiliated with NX Rewards or National Express. <span id="version"></span></p>
   </footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -722,7 +843,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.3";
+  const VERSION = "2.4";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -1049,7 +1170,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     const s = {
       version: 2, book: "personal", useShortcut: false, shops: [],
       cats: { personal: makeCats(DEFAULT_CATS.personal), business: makeCats(DEFAULT_CATS.business) },
-      shopCats: {}, schemes: [nxScheme()], bankMaps: {}, lastBackupAt: 0, budgets: { personal: 0, business: 0 },
+      shopCats: {}, schemes: [nxScheme()], bankMaps: {}, lastBackupAt: 0, budgets: { personal: 0, business: 0 }, partner: { name: "Partner", lastSettledAt: 0 },
     };
     if (!d || typeof d !== "object") return s;
     if (d.book === "business") s.book = "business";
@@ -1062,6 +1183,10 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     if (Array.isArray(d.schemes)) s.schemes = normSchemes(d.schemes);
     if (d.bankMaps && typeof d.bankMaps === "object" && !Array.isArray(d.bankMaps)) s.bankMaps = d.bankMaps;
     if (Number.isFinite(d.lastBackupAt) && d.lastBackupAt > 0) s.lastBackupAt = d.lastBackupAt;
+    if (d.partner && typeof d.partner === "object") {
+      s.partner.name = cleanName(d.partner.name, 30) || "Partner";
+      if (Number.isFinite(d.partner.lastSettledAt) && d.partner.lastSettledAt > 0) s.partner.lastSettledAt = d.partner.lastSettledAt;
+    }
     if (d.budgets && typeof d.budgets === "object") {
       for (const b of BOOK_IDS) if (Number.isFinite(d.budgets[b]) && d.budgets[b] > 0 && d.budgets[b] <= 1e10) s.budgets[b] = Math.round(d.budgets[b]);
     }
@@ -1089,6 +1214,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       createdAt: Number.isFinite(d.createdAt) ? d.createdAt : 0,
       photos: Number.isFinite(d.photos) && d.photos > 0 ? Math.min(4, Math.round(d.photos)) : 0,
       claims,
+      split: normSplit(d.split, Math.round(d.pence)),
     };
   }
   function normExpenses(list, settings) {
@@ -1163,7 +1289,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     pendingRestore: null,
     editScheme: null, confirmSchemeDelete: false,
     editCat: null, confirmCatDelete: null, reportPick: null, imp: null,
-    search: { q: "", scope: "book", show: "all" }, searchOpen: false,
+    search: { q: "", scope: "book", show: "all" }, searchOpen: false, view: "list", calDay: null, confirmSettle: false,
   };
   const book = () => state.settings.book;
   const catsOf = (b) => state.settings.cats[b];
@@ -1314,6 +1440,8 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
 
   /* ---------- rendering ---------- */
   function line(label, value, cls) { return el("div", { class: cls || null }, el("dt", null, label), el("dd", null, value)); }
+  function spendOf(x) { return x.split && x.split.by === "partner" ? x.pence - partnerShare(x) : x.pence; }
+  function partnerShare(x) { return x.split ? x.split.share : 0; }
   function monthRows(b, month) { return state.expenses.filter((x) => x.book === b && x.date.slice(0, 7) === month); }
   function claimState(x) {
     if (!x.claims.length) return "";
@@ -1329,11 +1457,11 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     $("slipMonth").textContent = (month + " " + state.month.slice(0, 4)).toUpperCase();
     $("slip").setAttribute("aria-label", bookName(b) + " book, " + month + " " + state.month.slice(0, 4));
     $("nextMonth").disabled = state.month >= todayISO().slice(0, 7);
-    const spend = rows.reduce((a, x) => a + x.pence, 0);
+    const spend = rows.reduce((a, x) => a + spendOf(x), 0);
     $("heroNum").textContent = fmt(spend);
     $("heroOf").textContent = rows.length ? "spent, " + rows.length + (rows.length === 1 ? " expense" : " expenses") : "spent";
     const byCat = new Map();
-    for (const x of rows) byCat.set(x.category, (byCat.get(x.category) || 0) + x.pence);
+    for (const x of rows) byCat.set(x.category, (byCat.get(x.category) || 0) + spendOf(x));
     const sorted = [...byCat.entries()].sort((p, q) => q[1] - p[1]);
     const shown = sorted.length > 6 ? sorted.slice(0, 5) : sorted, rest = sorted.slice(shown.length);
     const budget = state.settings.budgets[b], level = budgetLevel(spend, budget);
@@ -1350,6 +1478,8 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     });
     if (rest.length) lines.push(line(rest.length + " more categories", fmt(rest.reduce((a, r) => a + r[1], 0))));
     if (rows.length) lines.push(line("Spent", fmt(spend), "sum strong"));
+    const theirs = rows.reduce((a, x) => a + (x.split && x.split.by === "me" ? x.split.share : 0), 0);
+    if (theirs) lines.push(line("Of which " + partnerName() + "'s share", fmt(theirs)));
     if (budget) lines.push(line(spend > budget ? "Over budget by" : "Left in budget", fmt(Math.abs(budget - spend)), level === "ok" ? null : level));
     const vat = rows.reduce((a, x) => a + x.vatPence, 0);
     if (b === "business" && vat) lines.push(line("VAT included", fmt(vat)));
@@ -1475,6 +1605,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       kids.push(el("div", { class: "thumbs" }, thumbButtons(entry.urls)));
       kids.push(el("div", { class: "actions" }, el("button", { type: "button", class: "btn tiny", onclick: () => savePhotos(x, entry) }, entry.blobs.length > 1 ? "Save photos" : "Save photo")));
     }
+    if (x.split) kids.push(splitPanel(x));
     for (const c of x.claims) { const sc = schemeById(c.scheme); if (sc) kids.push(claimBlock(x, c, sc, entry, hasPhoto)); }
     const tools = el("div", { class: "actions" });
     if (state.confirmDeleteId === x.id) {
@@ -1509,6 +1640,8 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       if (show === "photo" && !x.photos) return false;
       if (show === "nophoto" && x.photos) return false;
       if (show === "bank" && x.source !== "bank") return false;
+      if (show === "split" && !x.split) return false;
+      if (show === "unsettled" && !(x.split && !x.split.settled)) return false;
       if (!terms.length) return true;
       const ym = x.date.slice(0, 7);
       const hay = [x.merchant, x.note, catName(x.book, x.category), bookName(x.book), monthName(ym), monthName(ym).slice(0, 3), ukDate(x.date)]
@@ -1525,7 +1658,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   }
   function expenseItem(x, terms, showBook) {
     const open = state.openId === x.id, st = claimState(x);
-    const sub = (showBook ? bookName(x.book) + " · " : "") + catName(x.book, x.category);
+    const sub = (showBook ? bookName(x.book) + " · " : "") + catName(x.book, x.category) + (x.split ? " · split with " + partnerName() + (x.split.settled ? "" : ", not settled") : "");
     const head = el("button", { type: "button", class: "row", "aria-expanded": String(open), onclick: () => toggleExpense(x.id) },
       el("span", { class: "r-date" }, shortDate(x.date)),
       el("span", { class: "r-shop" }, el("span", { class: "r-name" }, ...marked(x.merchant || "Unnamed shop", terms)), el("small", { class: "r-cat" }, sub)),
@@ -1533,8 +1666,40 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       el("span", { class: "state " + (st || "none") }, st === "sent" ? "Claimed" : st === "ready" ? "To claim" : ""));
     return el("li", { class: "claim", "data-id": x.id }, head, open ? panelFor(x) : null);
   }
+  /* ---------- calendar ---------- */
+  const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  function shortMoney(p) { return p < 1000 ? fmt(p) : p < 100000 ? "£" + Math.round(p / 100) : "£" + (p / 100000).toFixed(1) + "k"; }
+  function dayLabel(iso) { const d = new Date(iso + "T12:00:00"); return DAY_NAMES[d.getDay()] + " " + d.getDate() + " " + monthName(iso.slice(0, 7)); }
+  function renderCalendar(rows) {
+    const [y, m] = state.month.split("-").map(Number), days = new Date(y, m, 0).getDate(), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7, today = todayISO();
+    const byDay = new Map();
+    for (const x of rows) {
+      const e = byDay.get(x.date) || { p: 0, n: 0, claim: false };
+      e.p += spendOf(x); e.n += 1; if (x.claims.some((c) => c.status !== "sent")) e.claim = true;
+      byDay.set(x.date, e);
+    }
+    const max = Math.max(1, ...[...byDay.values()].map((e) => e.p));
+    const cells = WEEKDAYS.map((w) => el("div", { class: "cal-wd", "aria-hidden": "true" }, w));
+    for (let i = 0; i < lead; i++) cells.push(el("div", { class: "cal-blank", "aria-hidden": "true" }));
+    for (let d = 1; d <= days; d++) {
+      const iso = state.month + "-" + pad(d), e = byDay.get(iso), future = iso > today;
+      const level = e ? Math.min(4, 1 + Math.floor((e.p / max) * 3.999)) : 0;
+      const label = dayLabel(iso) + ": " + (e ? fmt(e.p) + ", " + plural(e.n, "expense", "expenses") + (e.claim ? ", a claim to send" : "") : "nothing spent");
+      cells.push(el("button", { type: "button", class: "cal-day" + (iso === today ? " today" : "") + (future ? " future" : ""), "data-l": String(level),
+        "aria-pressed": String(state.calDay === iso), "aria-label": label, disabled: future ? true : null,
+        onclick: () => { state.calDay = state.calDay === iso ? null : iso; state.openId = null; renderList(); } },
+        el("span", { class: "n" }, String(d)), e ? el("span", { class: "a" }, shortMoney(e.p)) : el("span", { class: "a" }, ""), e && e.claim ? el("i", { class: "dot" }) : null));
+    }
+    $("cal").replaceChildren(el("div", { class: "cal-grid", role: "group", "aria-label": "Days of " + monthName(state.month) }, cells),
+      el("p", { class: "cal-key" }, el("span", null, el("b"), "Darker means more spent"), el("span", null, el("i"), "A claim to send")));
+  }
+
   function renderList() {
     const b = book(), list = $("list"), empty = $("empty"), month = monthName(state.month), sum = $("qSummary");
+    const cal = !searchActive() && state.view === "cal";
+    $("viewSeg").hidden = searchActive();
+    for (const btn of $("viewSeg").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.view === (cal ? "cal" : "list")));
+    $("cal").hidden = !cal;
     const opts = state.search.show !== "all" || state.search.scope !== "book";
     $("qOpts").hidden = !state.searchOpen && !opts;
     $("qFiltersBtn").setAttribute("aria-expanded", String(!$("qOpts").hidden));
@@ -1544,7 +1709,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       const rows = searchRows(), terms = searchTerms(state.search.q), both = state.search.scope === "both", shown = rows.slice(0, 300);
       $("logTitle").textContent = "Search results";
       sum.hidden = false;
-      sum.textContent = rows.length ? plural(rows.length, "expense", "expenses") + ", " + fmt(rows.reduce((a, x) => a + x.pence, 0)) + " in total" +
+      sum.textContent = rows.length ? plural(rows.length, "expense", "expenses") + ", " + fmt(rows.reduce((a, x) => a + spendOf(x), 0)) + " in total" +
         (both ? ", both books" : ", " + bookName(b) + " book") + "." + (rows.length > shown.length ? " Showing the latest " + shown.length + "." : "") : "";
       const items = []; let last = "";
       for (const x of shown) {
@@ -1552,7 +1717,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
         if (ym !== last) {
           last = ym;
           const inMonth = rows.filter((r) => r.date.slice(0, 7) === ym);
-          items.push(el("li", { class: "month-head", "aria-hidden": "true" }, el("span", null, monthName(ym) + " " + ym.slice(0, 4)), el("span", null, fmt(inMonth.reduce((a, r) => a + r.pence, 0)))));
+          items.push(el("li", { class: "month-head", "aria-hidden": "true" }, el("span", null, monthName(ym) + " " + ym.slice(0, 4)), el("span", null, fmt(inMonth.reduce((a, r) => a + spendOf(r), 0)))));
         }
         items.push(expenseItem(x, terms, both));
       }
@@ -1564,6 +1729,16 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     sum.hidden = true;
     $("logTitle").textContent = bookName(b) + " expenses in " + month;
     const rows = monthRows(b, state.month).sort((p, q2) => (p.date < q2.date ? 1 : p.date > q2.date ? -1 : q2.createdAt - p.createdAt));
+    if (cal) {
+      if (state.calDay && state.calDay.slice(0, 7) !== state.month) state.calDay = null;
+      renderCalendar(rows);
+      const dayRows = state.calDay ? rows.filter((x) => x.date === state.calDay) : [];
+      const head = state.calDay ? el("li", { class: "cal-dayhead", "aria-live": "polite" }, el("span", null, dayLabel(state.calDay)), el("span", null, fmt(dayRows.reduce((a, x) => a + spendOf(x), 0)))) : null;
+      list.replaceChildren(...(head ? [head] : []), ...dayRows.map((x) => expenseItem(x, [], false)));
+      const msg = !state.calDay ? (rows.length ? "Tap a day to see what was spent." : "No " + bookName(b).toLowerCase() + " expenses for " + month + " yet.") : dayRows.length ? "" : "Nothing spent on this day.";
+      empty.textContent = msg; empty.hidden = !msg;
+      return;
+    }
     list.replaceChildren(...rows.map((x) => expenseItem(x, [], false)));
     const msg = rows.length ? "" : "No " + bookName(b).toLowerCase() + " expenses for " + month + " yet. Add one above and it appears here.";
     empty.textContent = msg; empty.hidden = !msg;
@@ -1639,6 +1814,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     setField("bookBudget", s.budgets[b] ? (s.budgets[b] / 100).toFixed(2) : "");
     $("catList").replaceChildren(...catsOf(b).map((c) => catRow(c, counts.get(c.id) || 0)));
     $("sShortcut").checked = !!s.useShortcut;
+    setField("sPartner", s.partner.name === "Partner" ? "" : s.partner.name);
     renderExport(); renderImport();
     $("shopList").replaceChildren(...s.shops.map((shop) =>
       el("div", { class: "shop-row" },
@@ -1666,10 +1842,10 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     if (show) $("backupNudgeText").textContent = (s.lastBackupAt ? "Your last backup was " + days + " days ago." : "You haven't made a backup yet.") +
       " Your expenses are kept only on this phone, so a backup file keeps them safe if its storage is ever cleared.";
   }
-  function renderAll() { renderBooks(); renderSlip(); renderCash(); renderList(); renderReport(); renderSettings(); renderNudge(); if (state.draft) renderDraft(); }
+  function renderAll() { renderBooks(); renderSlip(); renderCash(); renderSplitCard(); renderList(); renderReport(); renderSettings(); renderNudge(); if (state.draft) renderDraft(); }
 
   /* ---------- the report ---------- */
-  function monthTotal(b, key) { let t = 0; for (const x of state.expenses) if (x.book === b && x.date.slice(0, 7) === key) t += x.pence; return t; }
+  function monthTotal(b, key) { let t = 0; for (const x of state.expenses) if (x.book === b && x.date.slice(0, 7) === key) t += spendOf(x); return t; }
   /* estimated cashback for one month across every scheme, each held to its own cap */
   function monthCashback(key) {
     let t = 0;
@@ -1683,7 +1859,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   }
   function categoryBars(b, rows) {
     const spent = new Map();
-    for (const x of rows) spent.set(x.category, (spent.get(x.category) || 0) + x.pence);
+    for (const x of rows) spent.set(x.category, (spent.get(x.category) || 0) + spendOf(x));
     const items = catsOf(b).map((c) => ({ c, p: spent.get(c.id) || 0 })).filter((it) => it.p > 0 || it.c.budgetPence > 0).sort((p, q) => q.p - p.p || q.c.budgetPence - p.c.budgetPence);
     const scale = Math.max(1, ...items.map((it) => Math.max(it.p, it.c.budgetPence)));
     const bars = items.map(({ c, p }) => {
@@ -1705,7 +1881,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     const by = new Map();
     for (const x of rows) {
       const k = looseKey(x.merchant) || "?", e = by.get(k) || { name: x.merchant || "Unnamed shop", n: 0, p: 0 };
-      e.n += 1; e.p += x.pence; by.set(k, e);
+      e.n += 1; e.p += spendOf(x); by.set(k, e);
     }
     const list = [...by.values()].sort((p, q) => q.p - p.p).slice(0, 8);
     return el("div", { class: "shops-top" }, list.map((e) => el("div", null, el("span", null, e.name), el("small", null, "×" + e.n), el("b", null, fmt(e.p)))));
@@ -1731,7 +1907,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     const y = state.month.slice(0, 4), keys = [];
     for (let m = 1; m <= Number(state.month.slice(5, 7)); m++) keys.push(y + "-" + pad(m));
     const inYear = state.expenses.filter((x) => x.book === b && x.date.slice(0, 4) === y && x.date.slice(0, 7) <= state.month);
-    const spent = inYear.reduce((a, x) => a + x.pence, 0), vat = inYear.reduce((a, x) => a + x.vatPence, 0);
+    const spent = inYear.reduce((a, x) => a + spendOf(x), 0), vat = inYear.reduce((a, x) => a + x.vatPence, 0);
     const cb = keys.reduce((a, k) => a + monthCashback(k), 0);
     const tile = (label, value) => el("div", { class: "tile" }, el("span", null, label), el("b", null, value));
     return el("div", { class: "tiles" },
@@ -1801,6 +1977,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     const schemes = state.settings.schemes, money = (p) => (p / 100).toFixed(2);
     const head = ["Date", "Book", "Shop", "Category", "Total (£)", "VAT (£)", "Note", "Source", "Photo"];
     for (const sc of schemes) head.push(sc.name + " cashback (£)", sc.name + " status");
+    head.push("Split", "Paid by", "Partner's share (£)", "Settled");
     const lines = [head.map((h) => csvCell(h, true)).join(",")];
     for (const x of rows) {
       const cells = [csvCell(x.date), csvCell(bookName(x.book)), csvCell(x.merchant, true), csvCell(catName(x.book, x.category), true), money(x.pence),
@@ -1809,6 +1986,9 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
         const c = x.claims.find((k) => k.scheme === sc.id);
         cells.push(c ? money(cashback(x.pence, sc.rateBp)) : "", c ? (c.status === "sent" ? (sc.claimBy === "email" ? "Sent" : "Confirmed") : (sc.claimBy === "email" ? "To send" : "Pending")) : "");
       }
+      const sp = x.split;
+      cells.push(sp ? (sp.mode === "items" ? "By item" : sp.mode === "amount" ? "Set amount" : "Half each") : "", sp ? (sp.by === "me" ? "Me" : csvCell(partnerName(), true)) : "",
+        sp ? money(sp.share) : "", sp ? (sp.settled ? "Yes" : "No") : "");
       lines.push(cells.join(","));
     }
     const which = $("xBook").value;
@@ -2006,6 +2186,166 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     toast("Imported " + plural(added.length, "expense", "expenses") + " into the " + bookName(b) + " book" + (skipped ? "; " + skipped + " left out" : "") + ".", 7000);
   }
 
+  /* ---------- splitting with a partner ---------- */
+  const partnerName = () => (state.settings.partner && state.settings.partner.name) || "Partner";
+  function normSplit(d, pence) {
+    if (!d || typeof d !== "object") return null;
+    const mode = ["half", "items", "amount"].includes(d.mode) ? d.mode : "half";
+    const items = mode === "items" && Array.isArray(d.items) ? d.items.slice(0, 80).map((it) => ({
+      name: it && typeof it.name === "string" ? it.name.slice(0, 60) : "",
+      pence: it && Number.isFinite(it.pence) ? Math.round(it.pence) : 0,
+      owner: it && ["shared", "me", "partner"].includes(it.owner) ? it.owner : "shared",
+    })).filter((it) => it.pence !== 0) : [];
+    const share = Number.isFinite(d.share) ? Math.max(0, Math.min(pence, Math.round(d.share))) : Math.round(pence / 2);
+    return { by: d.by === "partner" ? "partner" : "me", mode, share, items, settled: !!d.settled, settledAt: Number.isFinite(d.settledAt) && d.settledAt > 0 ? d.settledAt : 0 };
+  }
+  /* the partner's part: half; the items marked theirs plus half of what's shared (anything not itemised counts as shared); or an amount */
+  function computeShare(mode, pence, items, amount) {
+    if (mode === "amount") return Math.max(0, Math.min(pence, amount || 0));
+    if (mode === "items") {
+      let theirs = 0, shared = 0, listed = 0;
+      for (const it of items) { listed += it.pence; if (it.owner === "partner") theirs += it.pence; else if (it.owner === "shared") shared += it.pence; }
+      return Math.max(0, Math.min(pence, theirs + Math.round((shared + (pence - listed)) / 2)));
+    }
+    return Math.round(pence / 2);
+  }
+  function itemsBreakdown(items, pence) {
+    let theirs = 0, mine = 0, shared = 0, listed = 0;
+    for (const it of items) { listed += it.pence; if (it.owner === "partner") theirs += it.pence; else if (it.owner === "me") mine += it.pence; else shared += it.pence; }
+    return { theirs, mine, shared, listed, rest: pence - listed };
+  }
+  /* what's owed now: positive means the partner owes you */
+  function partnerBalance() {
+    let bal = 0, open = 0, any = 0;
+    for (const x of state.expenses) {
+      if (!x.split) continue; any += 1;
+      if (x.split.settled) continue;
+      open += 1; bal += x.split.by === "me" ? x.split.share : -(x.pence - x.split.share);
+    }
+    return { bal, open, any };
+  }
+  function oweSentence(bal) {
+    const p = partnerName();
+    return bal > 0 ? p + " owes you " + fmt(bal) : bal < 0 ? "You owe " + p + " " + fmt(-bal) : "All settled up";
+  }
+
+  /* items read from a receipt: priced lines before the final total, without totals, payments and the like */
+  const ITEM_SKIP = /\b(SUB\s*-?\s*TOTAL|TOTAL|BALANCE|AMOUNT DUE|TO PAY|CHANGE|CASH|CARD|VISA|MASTERCARD|MAESTRO|AMEX|CONTACTLESS|GIFT CARD|DEBIT|CREDIT|AUTH|VAT|POINTS|NECTAR SUMMARY|CLUBCARD|YOUR SAVINGS|SAVINGS TODAY|ORIGINAL PRICE|WAS|TENDER|PAID|APPROVED|MERCHANT|TERMINAL|PAN SEQ|ITEMS?\s*SOLD|NUMBER OF ITEMS|QTY|BALANCE DUE)\b/i;
+  function parseItems(text, pence) {
+    const lines = String(text || "").split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+    let end = lines.length;
+    for (let i = lines.length - 1; i >= 0; i--) if (/(BALANCE\s*(DUE|TO\s*PAY)|TOTAL\s*TO\s*PAY|AMOUNT\s*DUE|\bTOTAL\b)/i.test(lines[i]) && !/SUB\s*-?\s*TOTAL|SAVING/i.test(lines[i])) { end = i; break; }
+    const out = [];
+    for (const line of lines.slice(0, end)) {
+      const m = line.match(/^(.*?[A-Za-z]{2}.*?)\s+(-)?\s*[£E]?\s*(-)?(\d{1,4}[.,]\d{2})(-)?\s*[A-Z*]{0,2}$/);
+      if (!m || ITEM_SKIP.test(m[1])) continue;
+      let v = Math.round(parseFloat(m[4].replace(",", ".")) * 100);
+      if (m[2] || m[3] || m[5]) v = -v;
+      if (!v || Math.abs(v) > pence * 1.5) continue;
+      const name = m[1].replace(/^\d+\s*[Xx@]\s*/, "").replace(/\s{2,}/g, " ").trim();
+      out.push({ name: name.charAt(0).toUpperCase() + name.slice(1).toLowerCase(), pence: v, owner: "shared" });
+      if (out.length >= 60) break;
+    }
+    return out;
+  }
+  async function readItemsFromPhotos(d) {
+    const hint = $("dItemsHint");
+    let blobs = d.photos.map((p) => p.blob);
+    if (!blobs.length && d.editId) { const x = state.expenses.find((e) => e.id === d.editId); if (x && x.photos) blobs = (await loadPhotos(x.id)).blobs; }
+    if (!blobs.length) { hint.textContent = "There's no photo to read. Add the items by hand below."; return; }
+    if (d.raw) { setItems(d, parseItems(d.raw, draftPence())); return; }
+    hint.textContent = "Reading the receipt…";
+    try {
+      const P = await getPaddle((f) => { hint.textContent = f < 1 ? "Downloading the reader, first time only… " + Math.round(f * 100) + "%" : "Starting the reader…"; });
+      let text = "";
+      for (const b of blobs) { if (state.draft !== d) return; const img = await loadImage(b); text += (await P.read(img, () => {})).text + "\n"; }
+      d.raw = text.trim().slice(0, 4000);
+      setItems(d, parseItems(text, draftPence()));
+    } catch (e) { hint.textContent = "The photo couldn't be read here. Add the items by hand below."; }
+  }
+  function setItems(d, items) {
+    if (state.draft !== d) return;
+    d.split.items = items;
+    if (!items.length) $("dItemsHint").textContent = "No items with prices were found. Add them by hand below.";
+    renderSplitDraft();
+  }
+  function draftPence() { return parsePounds($("dAmount").value) || 0; }
+
+  function renderSplitDraft() {
+    const d = state.draft; if (!d) return;
+    const sp = d.split, P = partnerName(), pence = draftPence();
+    $("dSplitLabel").textContent = "Split this expense with " + P;
+    $("dSplitOn").checked = sp.on;
+    $("dSplitBody").hidden = !sp.on;
+    if (!sp.on) return;
+    $("dSplitByPartner").textContent = P;
+    for (const btn of $("dSplitBy").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.by === sp.by));
+    for (const btn of $("dSplitMode").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.mode === sp.mode));
+    $("dSplitAmountWrap").hidden = sp.mode !== "amount";
+    $("dSplitAmountLabel").textContent = P + "'s share (£)";
+    $("dSplitItems").hidden = sp.mode !== "items";
+    if (sp.mode === "items") {
+      const hint = $("dItemsHint");
+      if (!sp.items.length && !/Reading|Downloading|Starting|No items|couldn't|no photo/.test(hint.textContent)) hint.textContent = "Mark each item as shared, yours or " + P + "'s.";
+      else if (sp.items.length) hint.textContent = "Mark each item as shared, yours or " + P + "'s. Shared items are split 50:50.";
+      const short = P.length <= 7 ? P : "Theirs";
+      $("dItemList").replaceChildren(...sp.items.map((it, i) => el("div", { class: "item" },
+        el("div", { class: "item-top" }, el("span", { class: "item-name" }, it.name || "Item"), el("span", { class: "item-amt" }, fmt(it.pence)),
+          el("button", { type: "button", class: "item-x", "aria-label": "Remove " + (it.name || "item"), onclick: () => { sp.items.splice(i, 1); renderSplitDraft(); } }, "✕")),
+        el("div", { class: "seg seg-sm item-seg", role: "group", "aria-label": "Whose is " + (it.name || "this item") },
+          ...[["shared", "Shared"], ["me", "Mine"], ["partner", short]].map(([k, label]) => el("button", { type: "button", "aria-pressed": String(it.owner === k),
+            onclick: () => { it.owner = k; renderSplitDraft(); } }, label))))));
+      const hasPhoto = d.photos.length || (d.editId && (state.expenses.find((e) => e.id === d.editId) || {}).photos);
+      $("dItemsRead").hidden = !hasPhoto;
+      $("dItemsRead").textContent = sp.items.length ? "Read the items again" : "Read the items from the photo";
+    }
+    const share = computeShare(sp.mode, pence, sp.items, parsePounds($("dSplitAmount").value)), mine = pence - share;
+    let text = pence ? P + "'s share " + fmt(share) + "  ·  Yours " + fmt(mine) + "\n" + (sp.by === "me" ? P + " will owe you " + fmt(share) + "." : "You'll owe " + P + " " + fmt(mine) + ".") : "Enter the total to see the split.";
+    if (pence && sp.mode === "items" && sp.items.length) {
+      const bd = itemsBreakdown(sp.items, pence);
+      if (bd.rest) text += "\nThe items add up to " + fmt(bd.listed) + "; the other " + fmt(Math.abs(bd.rest)) + (bd.rest > 0 ? " is shared." : " is taken off the shared part.");
+    }
+    $("dSplitSum").textContent = text;
+  }
+  function splitPanel(x) {
+    const sp = x.split, P = partnerName(), how = sp.mode === "items" ? "by item" : sp.mode === "amount" ? "set amount" : "half each";
+    const kids = [el("h3", null, "Split with " + P + " · " + how)];
+    kids.push(el("p", { class: "p-meta" }, P + "'s share " + fmt(sp.share) + "  ·  Yours " + fmt(x.pence - sp.share)));
+    if (sp.mode === "items" && sp.items.length) {
+      const n = (o) => sp.items.filter((it) => it.owner === o).length;
+      kids.push(el("p", { class: "hint" }, plural(n("partner"), "item", "items") + " " + P + "'s, " + plural(n("me"), "item", "items") + " yours, " + n("shared") + " shared."));
+    }
+    const owe = sp.by === "me" ? P + " owes you " + fmt(sp.share) : "You owe " + P + " " + fmt(x.pence - sp.share);
+    kids.push(el("p", { class: "hint" }, (sp.by === "me" ? "You paid. " : P + " paid. ") + (sp.settled ? "Settled" + (sp.settledAt ? " on " + ukDate(isoOf(new Date(sp.settledAt))) : "") + "." : owe + ", not settled yet.")));
+    kids.push(el("div", { class: "actions" }, el("button", { type: "button", class: "btn tiny", onclick: () => setSettled(x.id, !sp.settled) }, sp.settled ? "Mark as not settled" : "Mark as settled")));
+    return el("div", { class: "claim-box" }, kids);
+  }
+  function setSettled(id, settled) {
+    state.expenses = state.expenses.map((x) => (x.id === id && x.split ? { ...x, split: { ...x.split, settled, settledAt: settled ? Date.now() : 0 } } : x));
+    saveExpenses(); renderAll();
+  }
+  function renderSplitCard() {
+    const b = partnerBalance(), card = $("splitCard");
+    card.hidden = !b.any;
+    if (!b.any) return;
+    $("splitTitle").textContent = "Split with " + partnerName();
+    $("splitBig").textContent = oweSentence(b.bal);
+    $("splitLines").textContent = b.open ? plural(b.open, "split expense", "split expenses") + " not settled yet." : "Nothing waiting to be settled.";
+    const last = state.settings.partner.lastSettledAt;
+    $("splitLast").textContent = last ? "Last settled up on " + ukDate(isoOf(new Date(last))) + "." : "";
+    $("splitLast").hidden = !last;
+    $("settleBtn").hidden = !b.open || state.confirmSettle;
+    $("settleConfirm").hidden = !state.confirmSettle;
+    if (state.confirmSettle) $("settleText").textContent = "Mark all " + plural(b.open, "split expense", "split expenses") + " as settled? Do this once " +
+      (b.bal > 0 ? partnerName() + " has paid you " + fmt(b.bal) : b.bal < 0 ? "you've paid " + partnerName() + " " + fmt(-b.bal) : "you're square") + ".";
+  }
+  function settleUp() {
+    const now = Date.now();
+    state.expenses = state.expenses.map((x) => (x.split && !x.split.settled ? { ...x, split: { ...x.split, settled: true, settledAt: now } } : x));
+    state.settings.partner.lastSettledAt = now; state.confirmSettle = false;
+    saveExpenses(); saveSettings(); renderAll(); toast("Settled up with " + partnerName() + ".");
+  }
+
   /* ---------- expense actions ---------- */
   function setBook(b) {
     if (!BOOK_IDS.includes(b) || b === book()) return;
@@ -2090,7 +2430,10 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     const d = state.draft = {
       editId: x ? x.id : null, book: x ? x.book : book(), photos: [], touched: {}, readState: "", progress: "", token: null,
       raw: "", hits: [], guess: "", dateUnsure: false, ticks: {}, tickTouched: new Set(), catTouched: !!x,
+      split: x && x.split ? { on: true, by: x.split.by, mode: x.split.mode, items: x.split.items.map((it) => ({ ...it })) } : { on: false, by: "me", mode: "half", items: [] },
     };
+    $("dSplitAmount").value = x && x.split && x.split.mode === "amount" ? (x.split.share / 100).toFixed(2) : "";
+    $("dItemsHint").textContent = "";
     $("dMerchant").value = x ? x.merchant : ""; $("dAmount").value = x ? (x.pence / 100).toFixed(2) : ""; $("dDate").value = x ? x.date : todayISO();
     $("dNote").value = x ? x.note : ""; $("dVat").value = x && x.vatPence ? (x.vatPence / 100).toFixed(2) : "";
     if (x) for (const sc of state.settings.schemes) { d.ticks[sc.id] = x.claims.some((c) => c.scheme === sc.id); d.tickTouched.add(sc.id); }
@@ -2149,6 +2492,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     $("readAgain").hidden = !(d.photos.length && d.readState && !busy);
     $("rawWrap").hidden = !d.raw; $("rawText").textContent = d.raw;
     $("rawWho").textContent = d.readerName ? "Read by the " + d.readerName + "." : "";
+    renderSplitDraft();
     const hitSet = new Set(d.hits), chips = [];
     const pick = (name) => { $("dMerchant").value = name; d.touched.merchant = true; autoFill(d); renderDraft(); };
     for (const name of d.hits) chips.push(el("button", { type: "button", class: "chip-btn hit", onclick: () => pick(name) }, "✓ " + name));
@@ -2345,6 +2689,11 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     else if (date > todayISO()) errs.push("The purchase date is in the future.");
     if (vatRaw && vat == null) errs.push("Enter the VAT in pounds, like 2.08, or leave it empty.");
     else if (vat && pence && vat >= pence) errs.push("The VAT should be less than the total.");
+    if (d.split.on && d.split.mode === "amount") {
+      const a = parsePounds($("dSplitAmount").value);
+      if (a == null || !$("dSplitAmount").value.trim()) errs.push("Enter " + partnerName() + "'s share in pounds, like 6.50.");
+      else if (pence && a > pence) errs.push(partnerName() + "'s share can't be more than the total.");
+    }
     if (errs.length) { draftError(errs.join(" ")); return; }
     draftError(""); d.saving = true; $("draftSave").disabled = true;
     const prev = d.editId ? state.expenses.find((x) => x.id === d.editId) : null;
@@ -2361,10 +2710,17 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       const old = prev && prev.claims.find((c) => c.scheme === sc.id);
       claims.push(old ? { ...old } : { scheme: sc.id, status: "ready", sentAt: 0 });
     }
+    let split = null;
+    if (d.split.on) {
+      const sp = d.split, items = sp.mode === "items" ? sp.items.map((it) => ({ ...it })) : [];
+      const share = computeShare(sp.mode, pence, items, parsePounds($("dSplitAmount").value));
+      const was = prev && prev.split;
+      split = { by: sp.by, mode: sp.mode, share, items, settled: !!(was && was.settled && was.share === share && was.by === sp.by), settledAt: was && was.settled && was.share === share && was.by === sp.by ? was.settledAt : 0 };
+    }
     const rec = {
       id, book: b, date, merchant, pence, category, note: cleanName($("dNote").value, 300), vatPence: vat || 0,
       source: prev ? prev.source : d.photos.length ? "receipt" : "manual", bankKey: prev ? prev.bankKey : "",
-      createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(), photos, claims,
+      createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(), photos, claims, split,
     };
     state.expenses = state.expenses.filter((x) => x.id !== id).concat(rec);
     d.saving = false; $("draftSave").disabled = false;
@@ -2547,7 +2903,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     const head = { app: "nx-expenses", version: VERSION, exportedAt: new Date().toISOString(), settings: state.settings }, stamp = todayISO();
     if (!withPhotos || !state.expenses.some((x) => x.photos)) {
       const data = { ...head, expenses: state.expenses.map((x) => ({ ...x, photos: 0 })) };
-      return { file: new File([JSON.stringify(data, null, 2)], "nx-expenses-" + stamp + ".json", { type: "application/json" }), photos: 0 };
+      return { file: new File([JSON.stringify(data, null, 2)], "slip-backup-" + stamp + ".json", { type: "application/json" }), photos: 0 };
     }
     const entries = [], expenses = [];
     let photos = 0;
@@ -2565,7 +2921,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     }
     entries.unshift({ name: "backup.json", data: new TextEncoder().encode(JSON.stringify({ ...head, expenses }, null, 2)) });
     const zip = await makeZip(entries);
-    return { file: new File([zip], "nx-expenses-" + stamp + ".zip", { type: "application/zip" }), photos };
+    return { file: new File([zip], "slip-backup-" + stamp + ".zip", { type: "application/zip" }), photos };
   }
   function markBackedUp() { state.settings.lastBackupAt = Date.now(); saveSettings(); renderSettings(); renderNudge(); }
   let backingUp = false;
@@ -2670,6 +3026,12 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     searchTimer = setTimeout(() => { state.search.q = e.target.value.slice(0, 80); state.openId = null; renderList(); }, 150);
   });
   $("q").addEventListener("search", (e) => { state.search.q = e.target.value; state.openId = null; renderList(); });
+  $("viewSeg").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-view]"); if (!btn) return;
+    state.view = btn.dataset.view === "cal" ? "cal" : "list"; LS.set("slip.view", state.view);
+    if (state.view === "cal" && !state.calDay && todayISO().slice(0, 7) === state.month) state.calDay = todayISO();
+    state.openId = null; renderList();
+  });
   $("qFiltersBtn").addEventListener("click", () => { state.searchOpen = $("qOpts").hidden; renderList(); });
   $("qScope").addEventListener("change", (e) => { state.search.scope = e.target.value === "both" ? "both" : "book"; state.openId = null; renderList(); });
   $("qShow").addEventListener("change", (e) => { state.search.show = e.target.value; state.openId = null; renderList(); });
@@ -2704,7 +3066,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     fillCats(d); autoFill(d); renderDraft();
   });
   $("dMerchant").addEventListener("input", () => { const d = state.draft; if (!d) return; d.touched.merchant = true; autoFill(d); renderDraft(); });
-  $("dAmount").addEventListener("input", () => { if (state.draft) state.draft.touched.amount = true; renderProjection(); });
+  $("dAmount").addEventListener("input", () => { if (state.draft) state.draft.touched.amount = true; renderProjection(); renderSplitDraft(); });
   $("dDate").addEventListener("input", () => { if (state.draft) { state.draft.touched.date = true; state.draft.dateUnsure = false; } markDate(false); renderProjection(); });
   $("dCat").addEventListener("change", () => { if (state.draft) state.draft.catTouched = true; });
 
@@ -2716,6 +3078,31 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   $("seDeleteYes").addEventListener("click", deleteScheme);
   for (const id of ["seShopsAll", "seShopsListed", "seClaimEmail", "seClaimNone"]) $(id).addEventListener("change", seToggles);
   $("catAdd").addEventListener("click", addCat);
+  $("sPartner").addEventListener("change", (e) => { state.settings.partner.name = cleanName(e.target.value, 30) || "Partner"; saveSettings(); renderAll(); });
+  $("settleBtn").addEventListener("click", () => { state.confirmSettle = true; renderSplitCard(); });
+  $("settleNo").addEventListener("click", () => { state.confirmSettle = false; renderSplitCard(); });
+  $("settleYes").addEventListener("click", settleUp);
+  $("dSplitOn").addEventListener("change", (e) => { const d = state.draft; if (!d) return; d.split.on = e.target.checked; renderSplitDraft(); });
+  $("dSplitBy").addEventListener("click", (e) => { const btn = e.target.closest("button[data-by]"), d = state.draft; if (!btn || !d) return; d.split.by = btn.dataset.by; renderSplitDraft(); });
+  $("dSplitMode").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-mode]"), d = state.draft; if (!btn || !d) return;
+    d.split.mode = btn.dataset.mode;
+    if (d.split.mode === "items" && !d.split.items.length && d.raw) d.split.items = parseItems(d.raw, draftPence());
+    if (d.split.mode === "amount" && !$("dSplitAmount").value) $("dSplitAmount").value = (Math.round(draftPence() / 2) / 100).toFixed(2);
+    renderSplitDraft();
+  });
+  $("dSplitAmount").addEventListener("input", renderSplitDraft);
+  $("dItemsRead").addEventListener("click", () => { const d = state.draft; if (d) { d.raw = d.photos.length ? d.raw : ""; readItemsFromPhotos(d); } });
+  const addItem = () => {
+    const d = state.draft; if (!d) return;
+    const name = cleanName($("dItemName").value, 60), p = parsePounds(String($("dItemPrice").value).replace(/^-/, ""));
+    if (!name || !p) { toast("Enter the item's name and price, like 2.50."); return; }
+    const neg = /^\s*-/.test($("dItemPrice").value);
+    d.split.items.push({ name, pence: neg ? -p : p, owner: "shared" });
+    $("dItemName").value = ""; $("dItemPrice").value = ""; renderSplitDraft(); $("dItemName").focus();
+  };
+  $("dItemAdd").addEventListener("click", addItem);
+  $("dItemPrice").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addItem(); } });
   $("bookBudget").addEventListener("change", (e) => {
     const raw = e.target.value.trim(), p = raw ? parsePounds(raw) : 0, err = $("budgetError");
     if (p == null) { err.textContent = "Enter the budget in pounds, like 800, or leave it empty for none."; err.hidden = false; return; }
@@ -2737,6 +3124,12 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   $("iCancel").addEventListener("click", () => { state.imp = null; renderImport(); });
   $("bkPhotos").checked = LS.get("nxe.bkPhotos", true) !== false;
   $("bkPhotos").addEventListener("change", (e) => LS.set("nxe.bkPhotos", e.target.checked));
+  $("iconLinkCopy").addEventListener("click", async (e) => {
+    const url = new URL("icons.html", location.href).href, btn = e.currentTarget;
+    try { await navigator.clipboard.writeText(url); btn.textContent = "Copied: paste it into Safari"; }
+    catch (err) { btn.textContent = url; }
+    setTimeout(() => { btn.textContent = "Copy the icon page link"; }, 4000);
+  });
   $("backupBtn").addEventListener("click", backup);
   $("backupNudgeBtn").addEventListener("click", backup);
   $("backupNudgeLater").addEventListener("click", () => { LS.set("nxe.nudgeSnooze", Date.now() + 7 * 864e5); renderNudge(); });
@@ -2749,9 +3142,17 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   /* ---------- boot ---------- */
   const standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
   $("installTip").hidden = standalone || LS.get("nxc.tipHidden", false) === true;
+  if (!standalone && window.__slipIconPicked) {
+    const names = { violet: "Violet", night: "Night", paper: "Paper", mint: "Mint", coral: "Coral" };
+    $("installTip").hidden = false;
+    $("installTipText").textContent = "Icon chosen: " + names[window.__slipIconPicked] + ". Now tap Share, then Add to Home Screen. The name box says Slip; you can change it there. " +
+      "If you're moving from an older icon, open the new one and restore your backup there before deleting the old one.";
+  }
   $("installTipClose").addEventListener("click", () => { LS.set("nxc.tipHidden", true); $("installTip").hidden = true; });
   $("version").textContent = "Version " + VERSION + ".";
   $("report").open = LS.get("nxe.reportOpen", false) === true;
+  state.view = LS.get("slip.view", "list") === "cal" ? "cal" : "list";
+  if (state.view === "cal") state.calDay = todayISO();
   renderAll();
   if (store.migrated) toast("Your receipts are now expenses in the Personal book, with their NX Rewards claims kept as they were.", 8000);
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {

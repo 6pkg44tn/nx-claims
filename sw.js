@@ -1,8 +1,8 @@
 /* Offline support: keeps the app's own files on the phone. Nothing here talks to any other server. */
-const CACHE = "nxc-v4";
+const CACHE = "nxc-v5";
 /* The reader's files are large, so they live in a store of their own that app updates leave alone. */
 const READER_CACHE = "nxc-reader-1";
-const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-512.png", "paddle-reader.js", "send-shortcut.html", "mail.html"];
+const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-512.png", "paddle-reader.js", "send-shortcut.html", "mail.html", "icons.html"];
 /* the main reader is stored on install so it works offline; the backup reader is stored the first time it is used */
 const READER = ["ort.wasm.min.js", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm", "ppocr-det.onnx", "ppocr-rec.onnx", "ppocr-keys.txt"];
 const BACKUP_READER = ["tesseract.min.js", "worker.min.js", "tesseract-core-simd-lstm.wasm.js", "tesseract-core-lstm.wasm.js", "eng.traineddata.gz"];
