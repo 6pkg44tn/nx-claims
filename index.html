@@ -125,7 +125,7 @@ h1 { font-size: var(--t-lg); font-weight: 600; }
 .link { border: 0; background: transparent; padding: 0.5rem 0; min-height: 44px; color: var(--ribbon); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .field { display: grid; gap: 0.3rem; min-width: 0; align-content: start; }
 .field label, .kit-label { font-size: var(--t-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); font-weight: 500; }
-input[type="text"], input[type="email"], input[type="date"] {
+input[type="text"], input[type="email"], input[type="date"], input[type="search"] {
   width: 100%; min-width: 0; min-height: 46px; padding: 0.4rem 0.7rem;
   border: 1.5px solid var(--rule); border-radius: 4px; background: var(--slip); color: var(--ink);
   font-size: 1rem; -webkit-appearance: none; appearance: none;
@@ -284,6 +284,16 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .row-actions { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 0.4rem; }
 .cat-edit { display: grid; gap: 0.5rem; padding: 0.45rem 0; border-top: 1px solid var(--rule); }
 .group > .banner { margin-top: 0.2rem; }
+
+/* search */
+.search { display: grid; gap: 0.6rem; }
+.search-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; }
+.search input[type="search"] { -webkit-appearance: none; appearance: none; }
+.search .btn.tiny { min-height: 46px; }
+.search .btn.tiny[aria-pressed="true"], .search .btn.tiny.on { border-color: var(--ribbon); color: var(--ribbon); }
+#list .month-head { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.9rem 0 0.3rem; font-size: var(--t-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); font-weight: 600; border-bottom: 1px solid var(--rule); }
+#list .month-head span:last-child { font-family: var(--mono); letter-spacing: 0; }
+mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
 
 /* bank import */
 .irows { display: grid; max-height: 28rem; overflow: auto; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
@@ -450,7 +460,31 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   </section>
 
   <section class="log" aria-labelledby="logTitle">
+    <div class="search" role="search">
+      <div class="search-row">
+        <label class="vh" for="q">Search all months</label>
+        <input id="q" type="search" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Search all months: shop, note, amount">
+        <button type="button" class="btn tiny" id="qFiltersBtn" aria-expanded="false" aria-controls="qOpts">Filters</button>
+      </div>
+      <div class="pair" id="qOpts" hidden>
+        <div class="field">
+          <label for="qScope">Books</label>
+          <div class="select"><select id="qScope"><option value="book">This book</option><option value="both">Both books</option></select></div>
+        </div>
+        <div class="field">
+          <label for="qShow">Show</label>
+          <div class="select"><select id="qShow">
+            <option value="all">All expenses</option>
+            <option value="toclaim">With a claim to send</option>
+            <option value="photo">With a photo</option>
+            <option value="nophoto">Without a photo</option>
+            <option value="bank">From bank statements</option>
+          </select></div>
+        </div>
+      </div>
+    </div>
     <h2 id="logTitle">Expenses</h2>
+    <p class="hint" id="qSummary" hidden></p>
     <ul id="list"></ul>
     <p class="empty" id="empty" hidden></p>
   </section>
@@ -646,11 +680,12 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
       <div class="group">
         <h3>Backup</h3>
-        <p class="hint" id="backupNote">Your expenses live only on this phone. A backup file holds your settings and expenses, without the photos.</p>
+        <p class="hint" id="backupNote">Your expenses live only on this phone.</p>
+        <label class="toggle"><input type="checkbox" id="bkPhotos"><span>Include the receipt photos (makes a larger .zip file)</span></label>
         <div class="actions">
           <button type="button" class="btn tiny" id="backupBtn">Back up</button>
           <label class="btn tiny" for="restoreInput" id="restoreLabel" role="button" tabindex="0">Restore from a backup</label>
-          <input class="vh" id="restoreInput" type="file" accept=".json,application/json" tabindex="-1">
+          <input class="vh" id="restoreInput" type="file" accept=".json,.zip,application/json,application/zip" tabindex="-1">
           <button type="button" class="btn tiny" id="purgeBtn">Delete photos of claimed expenses</button>
         </div>
         <div class="banner" id="restoreConfirm" hidden>
@@ -687,7 +722,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.2";
+  const VERSION = "2.3";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -1128,6 +1163,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     pendingRestore: null,
     editScheme: null, confirmSchemeDelete: false,
     editCat: null, confirmCatDelete: null, reportPick: null, imp: null,
+    search: { q: "", scope: "book", show: "all" }, searchOpen: false,
   };
   const book = () => state.settings.book;
   const catsOf = (b) => state.settings.cats[b];
@@ -1454,19 +1490,81 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     return el("div", { class: "panel" }, kids);
   }
 
+  /* ---------- search across all months ---------- */
+  function searchActive() { return !!(state.search.q.trim() || state.search.show !== "all" || state.search.scope !== "book"); }
+  function searchTerms(q) { return q.toLowerCase().replace(/[£,]/g, "").split(/\s+/).filter(Boolean).slice(0, 8); }
+  function termMatches(x, t, hay) {
+    if (/^\d+(\.\d{1,2})?$/.test(t)) {
+      if (/^(19|20)\d\d$/.test(t) && x.date.startsWith(t)) return true;                      // a year
+      if (t.includes(".")) return (x.pence / 100).toFixed(2) === Number(t).toFixed(2);         // an exact amount
+      return Math.floor(x.pence / 100) === Number(t);                                           // whole pounds
+    }
+    return hay.includes(t);
+  }
+  function searchRows() {
+    const { q, scope, show } = state.search, terms = searchTerms(q), b = book();
+    return state.expenses.filter((x) => {
+      if (scope === "book" && x.book !== b) return false;
+      if (show === "toclaim" && !x.claims.some((c) => c.status !== "sent")) return false;
+      if (show === "photo" && !x.photos) return false;
+      if (show === "nophoto" && x.photos) return false;
+      if (show === "bank" && x.source !== "bank") return false;
+      if (!terms.length) return true;
+      const ym = x.date.slice(0, 7);
+      const hay = [x.merchant, x.note, catName(x.book, x.category), bookName(x.book), monthName(ym), monthName(ym).slice(0, 3), ukDate(x.date)]
+        .concat(x.claims.map((c) => (schemeById(c.scheme) || {}).name || "")).join(" \n ").toLowerCase();
+      return terms.every((t) => termMatches(x, t, hay));
+    }).sort((p, q2) => (p.date < q2.date ? 1 : p.date > q2.date ? -1 : q2.createdAt - p.createdAt));
+  }
+  /* the shop name with the words searched for marked */
+  function marked(text, terms) {
+    const words = terms.filter((t) => !/^\d+(\.\d+)?$/.test(t));
+    if (!words.length || !text) return [text];
+    const re = new RegExp("(" + words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
+    return String(text).split(re).map((part, i) => (i % 2 ? el("mark", { class: "hit" }, part) : part)).filter((n) => n !== "");
+  }
+  function expenseItem(x, terms, showBook) {
+    const open = state.openId === x.id, st = claimState(x);
+    const sub = (showBook ? bookName(x.book) + " · " : "") + catName(x.book, x.category);
+    const head = el("button", { type: "button", class: "row", "aria-expanded": String(open), onclick: () => toggleExpense(x.id) },
+      el("span", { class: "r-date" }, shortDate(x.date)),
+      el("span", { class: "r-shop" }, el("span", { class: "r-name" }, ...marked(x.merchant || "Unnamed shop", terms)), el("small", { class: "r-cat" }, sub)),
+      el("span", { class: "r-amt" }, fmt(x.pence)),
+      el("span", { class: "state " + (st || "none") }, st === "sent" ? "Claimed" : st === "ready" ? "To claim" : ""));
+    return el("li", { class: "claim", "data-id": x.id }, head, open ? panelFor(x) : null);
+  }
   function renderList() {
-    const b = book(), list = $("list"), empty = $("empty"), month = monthName(state.month);
+    const b = book(), list = $("list"), empty = $("empty"), month = monthName(state.month), sum = $("qSummary");
+    const opts = state.search.show !== "all" || state.search.scope !== "book";
+    $("qOpts").hidden = !state.searchOpen && !opts;
+    $("qFiltersBtn").setAttribute("aria-expanded", String(!$("qOpts").hidden));
+    $("qFiltersBtn").classList.toggle("on", opts);
+    $("qFiltersBtn").textContent = opts ? "Filters on" : "Filters";
+    if (searchActive()) {
+      const rows = searchRows(), terms = searchTerms(state.search.q), both = state.search.scope === "both", shown = rows.slice(0, 300);
+      $("logTitle").textContent = "Search results";
+      sum.hidden = false;
+      sum.textContent = rows.length ? plural(rows.length, "expense", "expenses") + ", " + fmt(rows.reduce((a, x) => a + x.pence, 0)) + " in total" +
+        (both ? ", both books" : ", " + bookName(b) + " book") + "." + (rows.length > shown.length ? " Showing the latest " + shown.length + "." : "") : "";
+      const items = []; let last = "";
+      for (const x of shown) {
+        const ym = x.date.slice(0, 7);
+        if (ym !== last) {
+          last = ym;
+          const inMonth = rows.filter((r) => r.date.slice(0, 7) === ym);
+          items.push(el("li", { class: "month-head", "aria-hidden": "true" }, el("span", null, monthName(ym) + " " + ym.slice(0, 4)), el("span", null, fmt(inMonth.reduce((a, r) => a + r.pence, 0)))));
+        }
+        items.push(expenseItem(x, terms, both));
+      }
+      list.replaceChildren(...items);
+      const msg = rows.length ? "" : "Nothing matches" + (state.search.q.trim() ? " \u201c" + state.search.q.trim() + "\u201d" : "") + ". Try fewer words, or check the filters.";
+      empty.textContent = msg; empty.hidden = !msg;
+      return;
+    }
+    sum.hidden = true;
     $("logTitle").textContent = bookName(b) + " expenses in " + month;
-    const rows = monthRows(b, state.month).sort((p, q) => (p.date < q.date ? 1 : p.date > q.date ? -1 : q.createdAt - p.createdAt));
-    list.replaceChildren(...rows.map((x) => {
-      const open = state.openId === x.id, st = claimState(x);
-      const head = el("button", { type: "button", class: "row", "aria-expanded": String(open), onclick: () => toggleExpense(x.id) },
-        el("span", { class: "r-date" }, shortDate(x.date)),
-        el("span", { class: "r-shop" }, x.merchant || "Unnamed shop", el("small", { class: "r-cat" }, catName(b, x.category))),
-        el("span", { class: "r-amt" }, fmt(x.pence)),
-        el("span", { class: "state " + (st || "none") }, st === "sent" ? "Claimed" : st === "ready" ? "To claim" : ""));
-      return el("li", { class: "claim", "data-id": x.id }, head, open ? panelFor(x) : null);
-    }));
+    const rows = monthRows(b, state.month).sort((p, q2) => (p.date < q2.date ? 1 : p.date > q2.date ? -1 : q2.createdAt - p.createdAt));
+    list.replaceChildren(...rows.map((x) => expenseItem(x, [], false)));
     const msg = rows.length ? "" : "No " + bookName(b).toLowerCase() + " expenses for " + month + " yet. Add one above and it appears here.";
     empty.textContent = msg; empty.hidden = !msg;
   }
@@ -1550,12 +1648,14 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     const purgeable = purgeableExpenses().length;
     $("purgeBtn").hidden = !purgeable;
     $("purgeBtn").textContent = "Delete photos of " + plural(purgeable, "claimed personal expense", "claimed personal expenses");
-    $("backupNote").textContent = "Your expenses live only on this phone. A backup file holds your settings and expenses, without the photos. " +
+    $("backupNote").textContent = "Your expenses live only on this phone. A backup file holds your settings and expenses, and the receipt photos too if the box below is ticked. " +
       (s.lastBackupAt ? "Last backup: " + ukDate(isoOf(new Date(s.lastBackupAt))) + "." : "No backup made yet.");
     $("restoreConfirm").hidden = !state.pendingRestore;
     if (state.pendingRestore) {
       const n = state.pendingRestore.expenses.length;
-      $("restoreText").textContent = "The backup holds " + plural(n, "expense", "expenses") + ". Restoring replaces the " + state.expenses.length + " on this phone, and your settings. Photos stored here are deleted.";
+      const ph = state.pendingRestore.photoCount || 0;
+      $("restoreText").textContent = "The backup holds " + plural(n, "expense", "expenses") + (ph ? " and " + plural(ph, "photo", "photos") : ", without photos") +
+        ". Restoring replaces the " + state.expenses.length + " expenses on this phone, their photos and your settings.";
     }
   }
   function renderNudge() {
@@ -2383,13 +2483,103 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   }
 
   /* backup and restore */
-  function backupFile() {
-    const data = { app: "nx-expenses", version: VERSION, exportedAt: new Date().toISOString(), settings: state.settings, expenses: state.expenses.map((x) => ({ ...x, photos: 0 })) };
-    return new File([JSON.stringify(data, null, 2)], "nx-expenses-" + todayISO() + ".json", { type: "application/json" });
+  /* A zip that stores files as they are (photos are already compressed). Built from the photos' own blobs, so they aren't copied in memory. */
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  function crc32(bytes) { let c = 0xffffffff; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  async function makeZip(entries) {
+    const enc = new TextEncoder(), parts = [], central = [], d = new Date();
+    const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    let offset = 0;
+    for (const e of entries) {
+      const blob = e.data instanceof Blob ? e.data : new Blob([e.data]);
+      const size = blob.size, crc = crc32(new Uint8Array(await blob.arrayBuffer())), name = enc.encode(e.name);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, time, true); h.setUint16(12, date, true); h.setUint32(14, crc, true); h.setUint32(18, size, true); h.setUint32(22, size, true);
+      h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      parts.push(h.buffer, name, blob);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, time, true); c.setUint16(14, date, true); c.setUint32(16, crc, true); c.setUint32(20, size, true); c.setUint32(24, size, true);
+      c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+      central.push(c.buffer, name);
+      offset += 30 + name.length + size;
+    }
+    const cdSize = central.reduce((a, p) => a + p.byteLength, 0), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+    end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, end.buffer], { type: "application/zip" });
+  }
+  async function readZip(file) {
+    const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    let eocd = -1;
+    for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error("not a zip");
+    const count = dv.getUint16(eocd + 10, true), dec = new TextDecoder(), files = new Map();
+    let p = dv.getUint32(eocd + 16, true);
+    for (let n = 0; n < count; n++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("damaged zip");
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true);
+      const xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), local = dv.getUint32(p + 42, true);
+      const name = dec.decode(buf.subarray(p + 46, p + 46 + nlen));
+      const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+      files.set(name, { method, data: buf.subarray(start, start + csize) });
+      p += 46 + nlen + xlen + clen;
+    }
+    return {
+      names: [...files.keys()],
+      async get(name) {
+        const f = files.get(name); if (!f) return null;
+        if (f.method === 0) return f.data;
+        if (f.method === 8 && typeof DecompressionStream === "function") {
+          return new Uint8Array(await new Response(new Blob([f.data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+        }
+        throw new Error("unsupported zip");
+      },
+    };
+  }
+  const safeName = (s) => String(s || "").replace(/[^A-Za-z0-9 ._-]+/g, "").replace(/\s+/g, " ").trim().slice(0, 40);
+  async function backupFile(withPhotos) {
+    const head = { app: "nx-expenses", version: VERSION, exportedAt: new Date().toISOString(), settings: state.settings }, stamp = todayISO();
+    if (!withPhotos || !state.expenses.some((x) => x.photos)) {
+      const data = { ...head, expenses: state.expenses.map((x) => ({ ...x, photos: 0 })) };
+      return { file: new File([JSON.stringify(data, null, 2)], "nx-expenses-" + stamp + ".json", { type: "application/json" }), photos: 0 };
+    }
+    const entries = [], expenses = [];
+    let photos = 0;
+    for (const x of state.expenses) {
+      const rec = { ...x, photos: 0 };
+      if (x.photos) {
+        const entry = await loadPhotos(x.id);
+        rec.photoFiles = entry.blobs.map((b, i) => {
+          const name = "photos/" + [x.date, safeName(x.merchant), (x.pence / 100).toFixed(2), x.id].filter(Boolean).join(" ") + (entry.blobs.length > 1 ? "-" + (i + 1) : "") + ".jpg";
+          entries.push({ name, data: b }); photos += 1;
+          return name;
+        });
+      }
+      expenses.push(rec);
+    }
+    entries.unshift({ name: "backup.json", data: new TextEncoder().encode(JSON.stringify({ ...head, expenses }, null, 2)) });
+    const zip = await makeZip(entries);
+    return { file: new File([zip], "nx-expenses-" + stamp + ".zip", { type: "application/zip" }), photos };
   }
   function markBackedUp() { state.settings.lastBackupAt = Date.now(); saveSettings(); renderSettings(); renderNudge(); }
-  function backup() {
-    const file = backupFile();
+  let backingUp = false;
+  async function backup() {
+    if (backingUp) return;
+    const withPhotos = $("bkPhotos").checked, btns = [$("backupBtn"), $("backupNudgeBtn")];
+    backingUp = true; btns.forEach((b) => { b.disabled = true; b.dataset.label = b.textContent; b.textContent = withPhotos ? "Preparing photos…" : "Preparing…"; });
+    let made = null;
+    try { made = await backupFile(withPhotos); }
+    catch (e) { toast("The backup couldn't be made on this phone. Try again, or untick Include the photos."); }
+    backingUp = false; btns.forEach((b) => { b.disabled = false; b.textContent = b.dataset.label || "Back up"; });
+    if (!made) return;
+    const file = made.file, mb = file.size / 1048576;
+    if (made.photos) toast("Backup ready: " + plural(made.photos, "photo", "photos") + ", " + (mb < 1 ? "under 1" : mb.toFixed(mb < 10 ? 1 : 0)) + " MB.");
     if (canShareFiles([file])) {
       navigator.share({ files: [file], title: "Expenses backup" }).then(markBackedUp, (err) => {
         if (!err || err.name !== "AbortError") { downloadFile(file); markBackedUp(); }
@@ -2399,11 +2589,19 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   function downloadFile(file) {
     const url = URL.createObjectURL(file), a = el("a", { href: url, download: file.name });
     document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
   async function readBackup(file) {
     try {
-      const data = JSON.parse(await file.text());
+      let data, zip = null, base = "";
+      const magic = new Uint8Array(await file.slice(0, 4).arrayBuffer());   // zip files start with "PK", whatever they're called
+      if (magic[0] === 0x50 && magic[1] === 0x4b && magic[2] === 3 && magic[3] === 4) {
+        zip = await readZip(file);
+        const json = zip.names.find((n) => /(^|\/)backup\.json$/.test(n) && !/__MACOSX/.test(n));
+        if (!json) throw new Error("no backup.json");
+        base = json.slice(0, json.length - "backup.json".length);
+        data = JSON.parse(new TextDecoder().decode(await zip.get(json)));
+      } else data = JSON.parse(await file.text());
       let r = null;
       if (data && data.app === "nx-expenses" && Array.isArray(data.expenses)) {
         const settings = normSettings(data.settings);
@@ -2413,17 +2611,39 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
       }
       if (!r) throw new Error("not a backup");
       r.expenses = r.expenses.map((x) => ({ ...x, photos: 0 }));
+      r.photoMap = new Map();
+      if (zip) {
+        for (const raw of data.expenses) {
+          if (!raw || typeof raw.id !== "string" || !Array.isArray(raw.photoFiles)) continue;
+          const names = raw.photoFiles.filter((n) => typeof n === "string").map((n) => base + n).filter((n) => zip.names.includes(n)).slice(0, 4);
+          if (names.length) r.photoMap.set(raw.id, names);
+        }
+      }
+      r.zip = zip;
+      r.photoCount = [...r.photoMap.values()].reduce((a, v) => a + v.length, 0);
       state.pendingRestore = r; renderSettings();
       $("restoreConfirm").scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
     } catch (e) { toast("That file isn't a backup made by this app."); }
   }
-  function applyRestore() {
-    const r = state.pendingRestore; if (!r) return;
-    for (const x of state.expenses) { dropCache(x.id); if (x.photos) photoDB.del(x.id).catch(() => {}); }
+  async function applyRestore() {
+    const r = state.pendingRestore; if (!r || r.busy) return;
+    r.busy = true; $("restoreYes").disabled = true; $("restoreYes").textContent = "Restoring…";
+    for (const x of state.expenses) { dropCache(x.id); if (x.photos) { try { await photoDB.del(x.id); } catch (e) { /* already gone */ } } }
+    let restored = 0, failed = 0;
+    for (const x of r.expenses) {
+      const names = r.photoMap.get(x.id); if (!names) continue;
+      try {
+        const blobs = [];
+        for (const n of names) { const bytes = await r.zip.get(n); if (bytes) blobs.push(new Blob([bytes], { type: "image/jpeg" })); }
+        if (blobs.length) { await storePhotos(x.id, blobs); x.photos = blobs.length; restored += blobs.length; }
+      } catch (e) { failed += names.length; }
+    }
     r.settings.lastBackupAt = Math.max(r.settings.lastBackupAt || 0, state.settings.lastBackupAt || 0);
     state.settings = r.settings; state.expenses = r.expenses; state.pendingRestore = null; state.openId = null;
     state.editScheme = null; state.editCat = null; state.confirmCatDelete = null;
-    saveSettings(); saveExpenses(); renderAll(); toast("Restored from the backup.");
+    $("restoreYes").disabled = false; $("restoreYes").textContent = "Replace what's here";
+    saveSettings(); saveExpenses(); renderAll();
+    toast("Restored from the backup" + (restored ? ", with " + plural(restored, "photo", "photos") : "") + "." + (failed ? " " + plural(failed, "photo", "photos") + " couldn't be read." : ""), 6000);
   }
   /* Personal expenses whose claims are all sent or confirmed. Business photos are never offered here: they may be needed as records. */
   function purgeableExpenses() { return state.expenses.filter((x) => x.book === "personal" && x.photos && x.claims.length && x.claims.every((c) => c.status === "sent")); }
@@ -2444,6 +2664,15 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   $("prevMonth").addEventListener("click", () => goMonth(shiftMonth(state.month, -1)));
   $("nextMonth").addEventListener("click", () => goMonth(shiftMonth(state.month, 1)));
   $("photoLabel").addEventListener("keydown", labelKey("photoInput"));
+  let searchTimer = 0;
+  $("q").addEventListener("input", (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { state.search.q = e.target.value.slice(0, 80); state.openId = null; renderList(); }, 150);
+  });
+  $("q").addEventListener("search", (e) => { state.search.q = e.target.value; state.openId = null; renderList(); });
+  $("qFiltersBtn").addEventListener("click", () => { state.searchOpen = $("qOpts").hidden; renderList(); });
+  $("qScope").addEventListener("change", (e) => { state.search.scope = e.target.value === "both" ? "both" : "book"; state.openId = null; renderList(); });
+  $("qShow").addEventListener("change", (e) => { state.search.show = e.target.value; state.openId = null; renderList(); });
   $("vClose").addEventListener("click", closeViewer);
   $("vPrev").addEventListener("click", () => stepPhoto(-1));
   $("vNext").addEventListener("click", () => stepPhoto(1));
@@ -2506,6 +2735,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   $("iNone").addEventListener("click", () => { const imp = state.imp; if (!imp) return; imp.ticked = new Set(); renderImport(); });
   $("iGo").addEventListener("click", doImport);
   $("iCancel").addEventListener("click", () => { state.imp = null; renderImport(); });
+  $("bkPhotos").checked = LS.get("nxe.bkPhotos", true) !== false;
+  $("bkPhotos").addEventListener("change", (e) => LS.set("nxe.bkPhotos", e.target.checked));
   $("backupBtn").addEventListener("click", backup);
   $("backupNudgeBtn").addEventListener("click", backup);
   $("backupNudgeLater").addEventListener("click", () => { LS.set("nxe.nudgeSnooze", Date.now() + 7 * 864e5); renderNudge(); });
