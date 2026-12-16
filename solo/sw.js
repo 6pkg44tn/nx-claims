@@ -1,5 +1,5 @@
 /* Offline support: keeps the app's own files on the phone. Nothing here talks to any other server. */
-const CACHE = "solo-v10";
+const CACHE = "solo-v11";
 /* Where the shared files live, and which stores belong to this copy of the app. The no-splitting copy in solo/ is built from this file. */
 const ASSETS = "../", OWN = (key) => key.startsWith("solo-"), OTHER_COPY = "";
 /* The reader's files are large, so they live in a store of their own that app updates leave alone. */

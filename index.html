@@ -374,7 +374,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .mini[data-level="near"] .mini-note { color: var(--warn); }
 .mini[data-level="over"] .mini-note { color: var(--stop); }
 .mini .m-sent { background: var(--ribbon); }
-.slip-foot { display: grid; justify-items: center; gap: 0.3rem; padding-top: 0.2rem; }
+.slip-foot { display: grid; justify-items: center; gap: 0.3rem; width: 100%; padding: 0.35rem 0 0.15rem; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.slip-foot:active { opacity: 0.6; }
+.slip-foot:focus-visible { outline: 2px solid var(--ribbon); outline-offset: 2px; }
 .barcode { display: block; width: min(60%, 13rem); height: 26px; opacity: 0.85;
   background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 4px, var(--ink) 4px 5px, transparent 5px 8px, var(--ink) 8px 11px, transparent 11px 12px, var(--ink) 12px 13px, transparent 13px 16px, var(--ink) 16px 17px, transparent 17px 19px); }
 .slip-foot span { font-size: var(--t-xs); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
@@ -703,7 +705,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       <div class="meter" id="budgetMeter" role="img" hidden><i class="m-sent" id="budgetFill"></i></div>
       <dl class="lines" id="slipLines"></dl>
       <p class="slip-note" id="slipNote" hidden></p>
-      <div class="slip-foot" aria-hidden="true"><i class="barcode"></i><span>* Kept on this phone *</span></div>
+      <button type="button" class="slip-foot" id="slipReport" aria-label="Open this month's report"><i class="barcode" aria-hidden="true"></i><span aria-hidden="true">* Tap for the month's report *</span></button>
     </section>
 
     <section class="log" aria-labelledby="logTitle">
@@ -1021,7 +1023,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.7.1";
+  const VERSION = "2.7.2";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -3650,6 +3652,10 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     err.hidden = true; state.settings.budgets[book()] = p; saveSettings(); renderAll();
   });
   $("report").addEventListener("toggle", () => { LS.set("nxe.reportOpen", $("report").open); renderReport(); });
+  $("slipReport").addEventListener("click", () => {
+    const r = $("report"); r.open = true; renderReport();
+    requestAnimationFrame(() => r.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" }));
+  });
   $("catNew").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addCat(); } });
   $("sShortcut").addEventListener("change", (e) => { state.settings.useShortcut = e.target.checked; saveSettings(); renderSettings(); renderList(); });
   $("sSendNow").addEventListener("change", (e) => { state.settings.sendNow = e.target.checked; saveSettings(); renderList(); });
