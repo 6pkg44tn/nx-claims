@@ -1,5 +1,5 @@
 /* Offline support: keeps the app's own files on the phone. Nothing here talks to any other server. */
-const CACHE = "nxc-v6";
+const CACHE = "nxc-v7";
 /* The reader's files are large, so they live in a store of their own that app updates leave alone. */
 const READER_CACHE = "nxc-reader-1";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-512.png", "paddle-reader.js", "send-shortcut.html", "mail.html", "icons.html"];
