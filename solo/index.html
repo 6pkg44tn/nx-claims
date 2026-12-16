@@ -628,6 +628,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       <fieldset class="ticks" id="dClaims">
         <legend>Cashback to claim</legend>
         <div class="ticks" id="dClaimList"></div>
+        <p class="hint" id="dClaimsNote" hidden>NX Rewards is unticked because this receipt isn't in pounds, and most purchases abroad don't count. Tick it if this one does.</p>
       </fieldset>
       <fieldset class="ticks" id="dSplit">
         <legend>Splitting</legend>
@@ -1020,7 +1021,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.7";
+  const VERSION = "2.7.1";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -2964,7 +2965,8 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   function autoFill(d) {
     const shop = $("dMerchant").value;
     if (!d.catTouched) $("dCat").value = hintCat(state.settings, d.book, shop);
-    for (const sc of state.settings.schemes) if (!d.tickTouched.has(sc.id)) d.ticks[sc.id] = schemeAppliesTo(sc, d.book, shop);
+    /* NX Rewards cashback is mostly for UK purchases, so a receipt in another currency starts unticked */
+    for (const sc of state.settings.schemes) if (!d.tickTouched.has(sc.id)) d.ticks[sc.id] = schemeAppliesTo(sc, d.book, shop) && !(sc.id === "nx" && d.cur !== HOME);
   }
   /* highlight the date box when it still holds today's date because none was read from the receipt */
   function markDate(unsure) {
@@ -3014,8 +3016,9 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     $("dClaims").hidden = !schemes.length;
     $("dClaimList").replaceChildren(...schemes.map((sc) => el("label", { class: "toggle" },
       el("input", { type: "checkbox", checked: !!d.ticks[sc.id], "data-scheme": sc.id,
-        onchange: (e) => { d.ticks[sc.id] = e.target.checked; d.tickTouched.add(sc.id); draftBits(); } }),
+        onchange: (e) => { d.ticks[sc.id] = e.target.checked; d.tickTouched.add(sc.id); $("dClaimsNote").hidden = true; draftBits(); } }),
       el("span", null, sc.name + " · " + rateLabel(sc.rateBp) + (sc.claimBy === "email" ? ", claimed by email" : ", tracked only")))));
+    $("dClaimsNote").hidden = !(d.cur !== HOME && schemes.some((sc) => sc.id === "nx") && !d.ticks.nx && !d.tickTouched.has("nx"));
     draftBits();
   }
   /* the parts of the draft that follow the ticks and the amount */
@@ -3597,7 +3600,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     const d = state.draft; if (!d) return;
     d.cur = e.target.value; d.curTouched = true; d.curFromReceipt = false;
     if (d.cur === HOME) { d.chargedCur = HOME; $("dCharged").value = ""; }
-    refreshRates(); renderFx(); renderProjection(); renderSplitDraft();
+    autoFill(d); renderDraft();
   });
   $("dChargedCur").addEventListener("change", (e) => { const d = state.draft; if (!d) return; d.chargedCur = e.target.value; refreshRates(); renderFx(); renderProjection(); renderSplitDraft(); });
   $("dCharged").addEventListener("input", () => { refreshRates(); renderFx(); renderProjection(); renderSplitDraft(); });
