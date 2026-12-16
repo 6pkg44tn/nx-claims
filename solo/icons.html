@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Choose an icon for Slip</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" href="../icon-180.png">
+<style>
+  [hidden] { display: none !important; }
+/* Icon chooser for Slip. Picks the icon used when the app is added to the Home Screen. */
+:root {
+  --paper: #e8ecf0; --slip: #fcfdfc; --ink: #1a2132; --ink-2: #566079; --rule: #c7cfd9;
+  --ribbon: #3b3ea3; --ribbon-ink: #ffffff;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #10131a; --slip: #1c212b; --ink: #e7eaf1; --ink-2: #9ba4b8; --rule: #323a4a; --ribbon: #a6aaff; --ribbon-ink: #11131b; color-scheme: dark; }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 1rem; line-height: 1.5; }
+main {
+  max-width: 36rem; margin-inline: auto; display: grid; gap: 1rem;
+  padding-top: calc(1.25rem + env(safe-area-inset-top, 0px)); padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1, h2, p, ol { margin: 0; }
+h1 { font-size: 1.35rem; font-weight: 650; line-height: 1.25; }
+h2 { font-size: 1.05rem; font-weight: 650; margin-top: 0.4rem; }
+a { color: var(--ribbon); text-underline-offset: 2px; }
+.back { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; }
+.hint { font-size: 0.875rem; color: var(--ink-2); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.9rem; }
+.choice { display: grid; justify-items: center; gap: 0.45rem; padding: 0.7rem 0.4rem 0.6rem; border: 2px solid transparent; border-radius: 14px; background: transparent; color: var(--ink); font: inherit; font-weight: 500; cursor: pointer; }
+.choice img { width: 76px; height: 76px; border-radius: 17px; display: block; box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
+.choice[aria-pressed="true"] { border-color: var(--ribbon); background: var(--slip); }
+.choice:focus-visible { outline: 2px solid var(--ribbon); outline-offset: 2px; }
+.card { background: var(--slip); padding: 1rem; display: grid; gap: 0.7rem; border-radius: 4px; }
+ol { padding-left: 1.3rem; display: grid; gap: 0.35rem; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0.55rem 1.1rem; border-radius: 4px; font: inherit; font-weight: 600; text-decoration: none; border: 1.5px solid var(--ribbon); background: var(--ribbon); color: var(--ribbon-ink); cursor: pointer; }
+.btn.quiet { background: transparent; color: var(--ink); border-color: var(--rule); font-weight: 500; }
+.notice { border: 1.5px dashed var(--rule); border-radius: 4px; padding: 0.8rem 0.9rem; display: grid; gap: 0.6rem; font-size: 0.95rem; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← Back to Slip</a>
+  <h1>Choose an icon for Slip</h1>
+  <p class="hint">The icon is set when Slip is added to your Home Screen and can't change afterwards, so pick one first.</p>
+
+  <div class="notice" id="inApp" hidden>
+    <p>You're inside the Home Screen app, where Add to Home Screen isn't available. Open this page in Safari instead.</p>
+    <div><button type="button" class="btn quiet" id="copyLink">Copy this page's link</button></div>
+  </div>
+
+  <div class="grid" role="group" aria-label="Icons" id="grid"></div>
+
+  <div class="card" id="steps">
+    <h2 id="stepsTitle">Add Slip with the Violet icon</h2>
+    <ol>
+      <li>Tap the button below. Slip opens with your chosen icon ready.</li>
+      <li>Tap Share, then <b>Add to Home Screen</b>. The name box says Slip; you can change it there.</li>
+      <li>Open Slip from the new icon.</li>
+    </ol>
+    <div><a class="btn" id="go" href="./?icon=violet">Open Slip with this icon</a></div>
+  </div>
+
+  <h2>Moving from an older icon</h2>
+  <p>Each Home Screen icon keeps its own data, so move yours across with a backup:</p>
+  <ol>
+    <li>In the old app, go to Settings, then Backup, keep <b>Include the receipt photos</b> ticked, and tap Back up. Save the file to iCloud Drive.</li>
+    <li>Add the new icon using the steps above.</li>
+    <li>Open the new icon, go to Settings, then Backup, tap <b>Restore from a backup</b> and pick the file.</li>
+    <li>Once everything's there, delete the old icon from your Home Screen.</li>
+  </ol>
+  <p class="hint">Your NX Send shortcut keeps working with the new icon; nothing in it needs changing.</p>
+  <a class="back" href="./">← Back to Slip</a>
+</main>
+<script>
+(() => {
+  "use strict";
+  const ICONS = [["violet", "Violet"], ["night", "Night"], ["paper", "Paper"], ["mint", "Mint"], ["coral", "Coral"]];
+  const grid = document.getElementById("grid");
+  let current = "violet";
+  try { const saved = localStorage.getItem("slip.icon"); if (ICONS.some(([k]) => k === saved)) current = saved; } catch (e) { /* default */ }
+  function render() {
+    grid.replaceChildren(...ICONS.map(([k, label]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "choice"; b.setAttribute("aria-pressed", String(k === current));
+      const img = document.createElement("img"); img.src = "../icon-" + k + "-180.png"; img.alt = "";
+      const span = document.createElement("span"); span.textContent = label;
+      b.append(img, span);
+      b.addEventListener("click", () => { current = k; render(); });
+      return b;
+    }));
+    const label = ICONS.find(([k]) => k === current)[1];
+    document.getElementById("stepsTitle").textContent = "Add Slip with the " + label + " icon";
+    document.getElementById("go").href = "./?icon=" + current;
+  }
+  render();
+  const standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+  document.getElementById("inApp").hidden = !standalone;
+  document.getElementById("steps").hidden = standalone;
+  document.getElementById("copyLink").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    try { await navigator.clipboard.writeText(location.href.split("#")[0]); btn.textContent = "Copied: paste it into Safari"; }
+    catch (err) { btn.textContent = location.href; }
+  });
+})();
+</script>
+</body>
+</html>

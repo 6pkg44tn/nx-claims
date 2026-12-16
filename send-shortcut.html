@@ -42,7 +42,7 @@ code { font-family: var(--mono); font-size: 0.9em; background: var(--paper); pad
 </head>
 <body>
 <main>
-  <a class="back" href="./">← Back to NX Claims</a>
+  <a class="back" href="./">← Back to Slip</a>
   <p class="eyebrow">NX Receipt Claims</p>
   <h1>Set up the NX Send shortcut</h1>
   <p>With this shortcut, <b>Send with photo</b> opens a Mail draft with the address, subject, message and receipt photo already filled in. You check it and tap Send. Nothing is sent until you do.</p>
@@ -112,7 +112,7 @@ code { font-family: var(--mono); font-size: 0.9em; background: var(--paper); pad
   <h2>3. Switch it on in the app</h2>
   <div class="card">
     <ol>
-      <li>In NX Claims, open <b>Settings</b> at the bottom.</li>
+      <li>In Slip, tap the <b>gear</b> at the top right to open Settings.</li>
       <li>Under <b>Sending with the photo</b>, turn on <b>Use my NX Send shortcut</b>.</li>
     </ol>
   </div>
@@ -123,8 +123,22 @@ code { font-family: var(--mono); font-size: 0.9em; background: var(--paper); pad
       <li>Open a receipt that has a photo and tap <b>Send with photo</b>.</li>
       <li>The first time, iOS may ask whether to open Shortcuts, and whether the shortcut may paste or use the clipboard. Allow both.</li>
       <li>A Mail draft opens. Check the address, subject, message and the photo at the bottom, then tap Send.</li>
-      <li>Switch back to NX Claims and tap <b>Mark as sent</b>.</li>
+      <li>Switch back to Slip and tap <b>Mark as sent</b>.</li>
     </ol>
+  </div>
+
+  <h2 id="send-now">5. Optional: send straight away</h2>
+  <p>If you'd rather skip the Mail draft, make a second copy of the shortcut that sends by itself. Slip still shows you the address, subject and message before you tap, and you can switch back any time.</p>
+  <div class="card">
+    <ol>
+      <li>In Shortcuts, touch and hold <b>NX Send</b> and choose <b>Duplicate</b>.</li>
+      <li>Touch and hold the copy, choose <b>Rename</b>, and call it exactly <code>NX Send Now</code>.</li>
+      <li>Open NX Send Now. In the Send Email action, tap the circled arrow and turn <b>Show Compose Sheet</b> off. Tap Done.</li>
+      <li>In Slip, open Settings with the gear. Under <b>Sending with the photo</b>, turn on <b>Send straight away</b>.</li>
+      <li>The button on a claim now reads <b>Send now with photo</b>. The first time, iOS may ask whether the shortcut can send email; allow it.</li>
+      <li>Check your Mail's Sent folder after the first one, then come back to Slip and tap <b>Mark as sent</b>.</li>
+    </ol>
+    <p class="what">The email goes from the account Mail uses by default, the same one the draft would have used. Keep the original NX Send too: turning the setting off goes back to it.</p>
   </div>
 
   <h2>If something goes wrong</h2>
@@ -132,12 +146,13 @@ code { font-family: var(--mono); font-size: 0.9em; background: var(--paper); pad
     <li><b>Nothing opens:</b> tap <b>Open NX Send</b>, which appears under the button.</li>
     <li><b>Shortcuts says it can't find the shortcut:</b> check its name is exactly <code>NX Send</code>.</li>
     <li><b>The draft has the photo but no message:</b> the message and photo must both sit in Send Email's first field (step 2 of action 5), not in a variable built with Add to Variable.</li>
-    <li><b>The draft has no photo, or the wrong picture:</b> go back to NX Claims and tap Send with photo again, so the photo is copied fresh.</li>
+    <li><b>The draft has no photo, or the wrong picture:</b> go back to Slip and tap Send with photo again, so the photo is copied fresh.</li>
     <li><b>The subject or message is empty or wrong:</b> check that actions 3 and 4 read from Shortcut Input, that their patterns are typed exactly, and that Regular Expression is on in action 4.</li>
+    <li><b>Send straight away does nothing, or the email never arrives:</b> some people find iOS holds back emails sent by a shortcut. Turn Send straight away off in Settings to go back to the draft.</li>
     <li><b>Still stuck:</b> turn the switch off in Settings. Copy photo and Open in Mail keep working as before.</li>
   </ul>
 
-  <a class="back" href="./">← Back to NX Claims</a>
+  <a class="back" href="./">← Back to Slip</a>
 </main>
 </body>
 </html>

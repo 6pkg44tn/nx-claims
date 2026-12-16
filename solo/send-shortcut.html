@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Set up NX Send</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<style>
+/* Set-up guide for the NX Send shortcut. Plain page, works offline once the app has stored it. */
+:root {
+  --paper: #e8ecf0; --slip: #fcfdfc; --ink: #1a2132; --ink-2: #566079; --rule: #c7cfd9;
+  --ribbon: #3b3ea3; --ribbon-ink: #ffffff;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #10131a; --slip: #1c212b; --ink: #e7eaf1; --ink-2: #9ba4b8; --rule: #323a4a; --ribbon: #a6aaff; --ribbon-ink: #11131b; color-scheme: dark; }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 1rem; line-height: 1.5; }
+main {
+  max-width: 36rem; margin-inline: auto; display: grid; gap: 1rem;
+  padding-top: calc(1.25rem + env(safe-area-inset-top, 0px)); padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1, h2, p, ol, ul { margin: 0; }
+.eyebrow { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+h1 { font-size: 1.35rem; font-weight: 650; line-height: 1.25; }
+h2 { font-size: 1.05rem; font-weight: 650; margin-top: 0.5rem; }
+a { color: var(--ribbon); text-underline-offset: 2px; }
+.back { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; }
+.card { background: var(--slip); padding: 1rem; display: grid; gap: 0.6rem; border-radius: 4px; }
+.card h3 { margin: 0; font-size: 1rem; font-weight: 650; }
+ol, ul { padding-left: 1.3rem; display: grid; gap: 0.35rem; }
+code { font-family: var(--mono); font-size: 0.9em; background: var(--paper); padding: 0.05em 0.35em; border-radius: 3px; overflow-wrap: anywhere; }
+.hint { font-size: 0.875rem; color: var(--ink-2); }
+.what { font-size: 0.875rem; color: var(--ink-2); border-left: 3px solid var(--rule); padding-left: 0.6rem; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← Back to Slip</a>
+  <p class="eyebrow">NX Receipt Claims</p>
+  <h1>Set up the NX Send shortcut</h1>
+  <p>With this shortcut, <b>Send with photo</b> opens a Mail draft with the address, subject, message and receipt photo already filled in. You check it and tap Send. Nothing is sent until you do.</p>
+  <p class="hint">It's 5 actions and takes about 5 minutes. The app copies the photo, then opens the shortcut and hands it the subject and message. These steps were written without an iPhone to test on, so a label on your screen may differ slightly.</p>
+
+  <h2>1. Create the shortcut</h2>
+  <div class="card">
+    <ol>
+      <li>Open the <b>Shortcuts</b> app and tap <b>+</b> at the top right.</li>
+      <li>Tap the name at the top, choose <b>Rename</b>, type <code>NX Send</code> and tap Done. The name must be exactly this, with a capital N, X and S and one space, or the app can't find it.</li>
+    </ol>
+  </div>
+
+  <h2>2. Add the 5 actions</h2>
+  <p class="hint">Same habits as before: search for an action at the bottom and tap it to add it; tap a blue field to change it; the circled arrow on a card shows its extra settings; <b>Select Variable</b> in the bar above the keyboard lets you tap the card a value should come from.</p>
+
+  <div class="card">
+    <h3>Action 1: Get Clipboard</h3>
+    <p>Search <code>Get Clipboard</code> and add it. Nothing to set.</p>
+    <p class="what">This picks up the receipt photo the app has just copied.</p>
+  </div>
+
+  <div class="card">
+    <h3>Action 2: Convert Image</h3>
+    <p>Search <code>Convert Image</code> and add it. The card should read “Convert <b>Clipboard</b> to <b>JPEG</b>”. If it shows another format, tap it and choose <b>JPEG</b>. If the first field isn't Clipboard, tap it, then Select Variable and tap the Get Clipboard card.</p>
+    <p class="what">The app copies the photo as a large PNG; JPEG keeps the email small.</p>
+  </div>
+
+  <div class="card">
+    <h3>Action 3: Match Text (the subject)</h3>
+    <ol>
+      <li>Search <code>Match Text</code> and add it. The card reads “Match <b>Pattern</b> in <b>Text</b>”.</li>
+      <li>In the first field type exactly <code>\A[^\n]+</code> (capital A, small n; the backslash and brackets are on the #+= keyboard).</li>
+      <li>Tap the second field and choose <b>Shortcut Input</b> from the bar above the keyboard. It sits with Clipboard and Current Date; swipe the bar sideways if you can't see it.</li>
+      <li>A new card, “Receive … input from …”, appears at the top of the shortcut. Leave it as it is.</li>
+    </ol>
+    <p class="what">The app sends the subject on the first line and the message below it. This takes the first line.</p>
+  </div>
+
+  <div class="card">
+    <h3>Action 4: Replace Text (the message)</h3>
+    <ol>
+      <li>Search <code>Replace Text</code> and add it. The card reads “Replace <b>Text</b> with <b>Text</b> in <b>Text</b>”.</li>
+      <li>First field (what to find): type exactly <code>\A[^\n]*\n</code> (capital A, both other letters small n).</li>
+      <li>Second field (replace with): leave empty.</li>
+      <li>Third field: tap it and choose <b>Shortcut Input</b> from the bar.</li>
+      <li>Tap the circled arrow and turn <b>Regular Expression</b> on.</li>
+    </ol>
+    <p class="what">This removes the first line, leaving the message.</p>
+  </div>
+
+  <div class="card">
+    <h3>Action 5: Send Email</h3>
+    <ol>
+      <li>Search <code>Send Email</code> and add it. The card reads “Send <b>Input</b> to <b>Recipients</b>”, with a Subject line.</li>
+      <li>First field: tap it, then Select Variable and tap the <b>Replace Text</b> card, so it shows <b>Updated Text</b>.</li>
+      <li>Tap in the blank space just to the right of the Updated Text chip, in the same field, so the cursor sits after it. Press return, then Select Variable and tap the <b>Convert Image</b> card. The field now shows Updated Text, with <b>Converted Image</b> after it.</li>
+      <li>Recipients: tap and type <code>cashback@nxrewards.com</code>.</li>
+      <li>Subject: tap it, then Select Variable and tap the <b>Match Text</b> card, so it shows <b>Matches</b>.</li>
+      <li>Tap the circled arrow and make sure <b>Show Compose Sheet</b> is on.</li>
+    </ol>
+    <p class="what">Both go in the one field on purpose: when the message and the photo are passed together as a list, Mail keeps the photo and drops the text. If you ever change the claims address in the app, change it here too.</p>
+  </div>
+
+  <p>Tap <b>Done</b> to save the shortcut. Don't run it from the Shortcuts app; it only works when the app opens it.</p>
+
+  <h2>3. Switch it on in the app</h2>
+  <div class="card">
+    <ol>
+      <li>In Slip, tap the <b>gear</b> at the top right to open Settings.</li>
+      <li>Under <b>Sending with the photo</b>, turn on <b>Use my NX Send shortcut</b>.</li>
+    </ol>
+  </div>
+
+  <h2>4. First send</h2>
+  <div class="card">
+    <ol>
+      <li>Open a receipt that has a photo and tap <b>Send with photo</b>.</li>
+      <li>The first time, iOS may ask whether to open Shortcuts, and whether the shortcut may paste or use the clipboard. Allow both.</li>
+      <li>A Mail draft opens. Check the address, subject, message and the photo at the bottom, then tap Send.</li>
+      <li>Switch back to Slip and tap <b>Mark as sent</b>.</li>
+    </ol>
+  </div>
+
+  <h2 id="send-now">5. Optional: send straight away</h2>
+  <p>If you'd rather skip the Mail draft, make a second copy of the shortcut that sends by itself. Slip still shows you the address, subject and message before you tap, and you can switch back any time.</p>
+  <div class="card">
+    <ol>
+      <li>In Shortcuts, touch and hold <b>NX Send</b> and choose <b>Duplicate</b>.</li>
+      <li>Touch and hold the copy, choose <b>Rename</b>, and call it exactly <code>NX Send Now</code>.</li>
+      <li>Open NX Send Now. In the Send Email action, tap the circled arrow and turn <b>Show Compose Sheet</b> off. Tap Done.</li>
+      <li>In Slip, open Settings with the gear. Under <b>Sending with the photo</b>, turn on <b>Send straight away</b>.</li>
+      <li>The button on a claim now reads <b>Send now with photo</b>. The first time, iOS may ask whether the shortcut can send email; allow it.</li>
+      <li>Check your Mail's Sent folder after the first one, then come back to Slip and tap <b>Mark as sent</b>.</li>
+    </ol>
+    <p class="what">The email goes from the account Mail uses by default, the same one the draft would have used. Keep the original NX Send too: turning the setting off goes back to it.</p>
+  </div>
+
+  <h2>If something goes wrong</h2>
+  <ul>
+    <li><b>Nothing opens:</b> tap <b>Open NX Send</b>, which appears under the button.</li>
+    <li><b>Shortcuts says it can't find the shortcut:</b> check its name is exactly <code>NX Send</code>.</li>
+    <li><b>The draft has the photo but no message:</b> the message and photo must both sit in Send Email's first field (step 2 of action 5), not in a variable built with Add to Variable.</li>
+    <li><b>The draft has no photo, or the wrong picture:</b> go back to Slip and tap Send with photo again, so the photo is copied fresh.</li>
+    <li><b>The subject or message is empty or wrong:</b> check that actions 3 and 4 read from Shortcut Input, that their patterns are typed exactly, and that Regular Expression is on in action 4.</li>
+    <li><b>Send straight away does nothing, or the email never arrives:</b> some people find iOS holds back emails sent by a shortcut. Turn Send straight away off in Settings to go back to the draft.</li>
+    <li><b>Still stuck:</b> turn the switch off in Settings. Copy photo and Open in Mail keep working as before.</li>
+  </ul>
+
+  <a class="back" href="./">← Back to Slip</a>
+</main>
+</body>
+</html>

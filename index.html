@@ -2,6 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
+<script>window.SLIP = { edition: "full", assets: ".", keys: "" };</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Slip</title>
 <meta name="robots" content="noindex, nofollow">
@@ -20,7 +21,7 @@
     var id = m && ok.indexOf(m[1]) >= 0 ? m[1] : localStorage.getItem("slip.icon");
     if (m && ok.indexOf(m[1]) >= 0) { localStorage.setItem("slip.icon", m[1]); window.__slipIconPicked = m[1]; history.replaceState(null, "", location.pathname); }
     if (id && ok.indexOf(id) >= 0) {
-      document.getElementById("touchIcon").href = "icon-" + id + "-180.png";
+      document.getElementById("touchIcon").href = window.SLIP.assets + "/icon-" + id + "-180.png";
       document.getElementById("appManifest").href = "manifest-" + id + ".webmanifest";
     }
   } catch (e) { /* the default icon stays */ }
@@ -409,6 +410,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
 /* splitting */
 .split-body { display: grid; gap: 0.75rem; padding-top: 0.2rem; }
+.split-settings { display: grid; gap: 0.75rem; }
 .split-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
 .split-k { font-size: var(--t-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); font-weight: 500; }
 .split-items { display: grid; gap: 0.6rem; }
@@ -697,8 +699,8 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
               <option value="photo">With a photo</option>
               <option value="nophoto">Without a photo</option>
               <option value="bank">From bank statements</option>
-              <option value="split">Split with my partner</option>
-              <option value="unsettled">Split, not settled</option>
+              <option value="split" class="split-only">Split with my partner</option>
+              <option value="unsettled" class="split-only">Split, not settled</option>
             </select></div>
           </div>
         </div>
@@ -828,19 +830,25 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
           <div class="actions"><button type="button" class="btn tiny" id="catAdd">Add category</button></div>
         </div>
 
-        <div class="group">
+        <div class="group" id="splitGroup">
           <h3>Splitting with a partner</h3>
-          <div class="field">
-            <label for="sPartner">Partner's name</label>
-            <input id="sPartner" type="text" autocomplete="off" autocapitalize="words" maxlength="30" placeholder="Partner">
+          <label class="toggle"><input type="checkbox" id="sSplitOn"><span>Split expenses with a partner</span></label>
+          <div class="split-settings" id="splitSettings">
+            <div class="field">
+              <label for="sPartner">Partner's name</label>
+              <input id="sPartner" type="text" autocomplete="off" autocapitalize="words" maxlength="30" placeholder="Partner">
+            </div>
+            <p class="hint">Used on split expenses and in the balance card. Splitting is set on each expense; budgets count the full amount when you paid, and your share when your partner paid.</p>
           </div>
-          <p class="hint">Used on split expenses and in the balance card. Splitting is set on each expense; budgets count the full amount when you paid, and your share when your partner paid.</p>
+          <p class="hint" id="splitOffHint" hidden>Splitting is off: the split options, the balance card and the split columns in exports are hidden, and totals count every expense in full. Splits you made before are kept and come back when you switch it on.</p>
         </div>
 
         <div class="group">
           <h3>Sending with the photo</h3>
           <label class="toggle"><input type="checkbox" id="sShortcut"><span>Use my NX Send shortcut, so the photo is attached for me (NX Rewards claims only)</span></label>
           <p class="hint">This needs a small shortcut in the Shortcuts app. <a href="send-shortcut.html">How to set it up</a></p>
+          <label class="toggle"><input type="checkbox" id="sSendNow"><span>Send straight away, without showing the Mail draft</span></label>
+          <p class="hint" id="sendNowHint">Uses a copy of the shortcut called NX Send Now, with its draft switched off. <a href="send-shortcut.html#send-now">How to set it up</a>. You still check the details here before sending.</p>
         </div>
 
         <div class="group">
@@ -986,13 +994,16 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.5";
+  const VERSION = "2.6";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
   const pad = (n) => String(n).padStart(2, "0");
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  const SHORTCUT_NAME = "NX Send";
+  const EDITION = (window.SLIP && window.SLIP.edition) || "full", SOLO = EDITION === "solo";
+  const ASSETS = (window.SLIP && window.SLIP.assets) || ".", KEYS = (window.SLIP && window.SLIP.keys) || "";
+  const asset = (f) => ASSETS + "/" + f;
+  const SHORTCUT_NAME = "NX Send", SHORTCUT_NOW = "NX Send Now";
   const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function el(tag, props, ...kids) {
@@ -1013,8 +1024,8 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   }
 
   const LS = {
-    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+    get(k, d) { try { const v = localStorage.getItem(KEYS + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(KEYS + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   };
 
   function isoOf(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -1311,13 +1322,15 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
 
   function normSettings(d) {
     const s = {
-      version: 2, book: "personal", useShortcut: false, shops: [],
+      version: 2, book: "personal", useShortcut: false, sendNow: false, splitting: true, shops: [],
       cats: { personal: makeCats(DEFAULT_CATS.personal), business: makeCats(DEFAULT_CATS.business) },
       shopCats: {}, schemes: [nxScheme()], bankMaps: {}, lastBackupAt: 0, budgets: { personal: 0, business: 0 }, partner: { name: "Partner", lastSettledAt: 0 },
     };
     if (!d || typeof d !== "object") return s;
     if (d.book === "business") s.book = "business";
     if (typeof d.useShortcut === "boolean") s.useShortcut = d.useShortcut;
+    if (typeof d.sendNow === "boolean") s.sendNow = d.sendNow;
+    if (typeof d.splitting === "boolean") s.splitting = d.splitting;
     s.shops = normShops(d.shops);
     if (d.cats && typeof d.cats === "object") for (const b of BOOK_IDS) if (Array.isArray(d.cats[b])) s.cats[b] = normCats(d.cats[b]);
     if (d.shopCats && typeof d.shopCats === "object") {
@@ -1461,7 +1474,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       if (opening) return opening;
       opening = new Promise((res, rej) => {
         let req;
-        try { req = indexedDB.open("nxc-photos", 1); } catch (e) { rej(e); return; }
+        try { req = indexedDB.open(KEYS + "nxc-photos", 1); } catch (e) { rej(e); return; }
         req.onupgradeneeded = () => { req.result.createObjectStore("photos"); };
         req.onsuccess = () => res(req.result);
         req.onerror = () => rej(req.error);
@@ -1554,7 +1567,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
      The shortcut has the NX claims address typed into it, so it is only offered for the NX Rewards scheme. */
   function shortcutUrl(x, sc) {
     const e = emailFor(x, sc);
-    return "shortcuts://run-shortcut?name=" + encodeURIComponent(SHORTCUT_NAME) + "&input=text&text=" + encodeURIComponent(e.subject + "\n" + e.body);
+    return "shortcuts://run-shortcut?name=" + encodeURIComponent(state.settings.sendNow ? SHORTCUT_NOW : SHORTCUT_NAME) + "&input=text&text=" + encodeURIComponent(e.subject + "\n" + e.body);
   }
   function openExternal(url) { window.__nxcOpened = url; location.href = url; }
   async function sendWithPhoto(x, sc, entry, btn, fallback) {
@@ -1562,13 +1575,13 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     try {
       await navigator.clipboard.write([new ClipboardItem({ "image/png": stackedPng(entry.blobs) })]);
     } catch (e) {
-      btn.disabled = false; btn.textContent = "Send with photo";
+      btn.disabled = false; btn.textContent = state.settings.sendNow ? "Send now with photo" : "Send with photo";
       toast("The photo couldn't be copied here. Use Open in Mail and attach the photo instead.", 6000);
       return;
     }
     btn.textContent = "Opening Shortcuts…";
     openExternal(shortcutUrl(x, sc));
-    setTimeout(() => { btn.disabled = false; btn.textContent = "Send with photo"; fallback.hidden = false; }, 1500);
+    setTimeout(() => { btn.disabled = false; btn.textContent = state.settings.sendNow ? "Send now with photo" : "Send with photo"; fallback.hidden = false; }, 1500);
   }
   function photoFiles(x, entry) {
     return entry.blobs.map((b, i) => new File([b], "receipt-" + x.date + (entry.blobs.length > 1 ? "-" + (i + 1) : "") + ".jpg", { type: "image/jpeg" }));
@@ -1583,7 +1596,8 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
 
   /* ---------- rendering ---------- */
   function line(label, value, cls) { return el("div", { class: cls || null }, el("dt", null, label), el("dd", null, value)); }
-  function spendOf(x) { return x.split && x.split.by === "partner" ? x.pence - partnerShare(x) : x.pence; }
+  function splitOn() { return !SOLO && state.settings.splitting !== false; }
+  function spendOf(x) { return splitOn() && x.split && x.split.by === "partner" ? x.pence - partnerShare(x) : x.pence; }
   function partnerShare(x) { return x.split ? x.split.share : 0; }
   function monthRows(b, month) { return state.expenses.filter((x) => x.book === b && x.date.slice(0, 7) === month); }
   function claimState(x) {
@@ -1621,7 +1635,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     });
     if (rest.length) lines.push(line(rest.length + " more categories", fmt(rest.reduce((a, r) => a + r[1], 0))));
     if (rows.length) lines.push(line("Spent", fmt(spend), "sum strong"));
-    const theirs = rows.reduce((a, x) => a + (x.split && x.split.by === "me" ? x.split.share : 0), 0);
+    const theirs = splitOn() ? rows.reduce((a, x) => a + (x.split && x.split.by === "me" ? x.split.share : 0), 0) : 0;
     if (theirs) lines.push(line("Of which " + partnerName() + "'s share", fmt(theirs)));
     if (budget) lines.push(line(spend > budget ? "Over budget by" : "Left in budget", fmt(Math.abs(budget - spend)), level === "ok" ? null : level));
     const vat = rows.reduce((a, x) => a + x.vatPence, 0);
@@ -1713,15 +1727,18 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     const viaShortcut = copyable && state.settings.useShortcut && sc.id === "nx";
     const mailLink = looksLikeEmail(e.to) ? el("a", { class: "btn quiet", href: mailtoFor(e) }, "Open in Mail") : null;
     if (viaShortcut) {
-      kids.push(el("ol", { class: "steps" },
+      const now = !!state.settings.sendNow, name = now ? SHORTCUT_NOW : SHORTCUT_NAME;
+      kids.push(now ? el("ol", { class: "steps" },
+        el("li", null, "Check the details above, then tap Send now with photo. Your NX Send Now shortcut sends the email from Mail straight away."),
+        el("li", null, "Come back here and tap Mark as sent.")) : el("ol", { class: "steps" },
         el("li", null, "Send with photo. Your NX Send shortcut opens a Mail draft with the address, subject, message and photo filled in."),
         el("li", null, "Check the draft and send it."),
         el("li", null, "Come back here and tap Mark as sent.")));
-      const fallback = el("a", { class: "btn quiet", href: shortcutUrl(x, sc), hidden: true }, "Open NX Send");
+      const fallback = el("a", { class: "btn quiet", href: shortcutUrl(x, sc), hidden: true }, "Open " + name);
       kids.push(el("div", { class: "actions" },
-        el("button", { type: "button", class: "btn quiet", onclick: (ev) => sendWithPhoto(x, sc, entry, ev.currentTarget, fallback) }, "Send with photo"),
+        el("button", { type: "button", class: "btn quiet", onclick: (ev) => sendWithPhoto(x, sc, entry, ev.currentTarget, fallback) }, now ? "Send now with photo" : "Send with photo"),
         fallback, mailLink));
-      kids.push(el("p", { class: "hint" }, "If Shortcuts doesn't open, tap Open NX Send. Open in Mail still works without the photo."));
+      kids.push(el("p", { class: "hint" }, "If Shortcuts doesn't open, tap Open " + name + ". Open in Mail still works without the photo."));
     } else {
       if (copyable) {
         kids.push(el("ol", { class: "steps" },
@@ -1754,7 +1771,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       kids.push(el("div", { class: "thumbs" }, thumbButtons(entry.urls)));
       kids.push(el("div", { class: "actions" }, el("button", { type: "button", class: "btn tiny", onclick: () => savePhotos(x, entry) }, entry.blobs.length > 1 ? "Save photos" : "Save photo")));
     }
-    if (x.split) kids.push(splitPanel(x));
+    if (x.split && splitOn()) kids.push(splitPanel(x));
     for (const c of x.claims) { const sc = schemeById(c.scheme); if (sc) kids.push(claimBlock(x, c, sc, entry, hasPhoto)); }
     const tools = el("div", { class: "actions" });
     if (state.confirmDeleteId === x.id) {
@@ -1789,8 +1806,8 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       if (show === "photo" && !x.photos) return false;
       if (show === "nophoto" && x.photos) return false;
       if (show === "bank" && x.source !== "bank") return false;
-      if (show === "split" && !x.split) return false;
-      if (show === "unsettled" && !(x.split && !x.split.settled)) return false;
+      if (show === "split" && splitOn() && !x.split) return false;
+      if (show === "unsettled" && splitOn() && !(x.split && !x.split.settled)) return false;
       if (!terms.length) return true;
       const ym = x.date.slice(0, 7);
       const hay = [x.merchant, x.note, catName(x.book, x.category), bookName(x.book), monthName(ym), monthName(ym).slice(0, 3), ukDate(x.date)]
@@ -1807,7 +1824,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   }
   function expenseItem(x, terms, showBook) {
     const open = state.openId === x.id, st = claimState(x);
-    const sub = (showBook ? bookName(x.book) + " · " : "") + catName(x.book, x.category) + (x.split ? " · split with " + partnerName() + (x.split.settled ? "" : ", not settled") : "");
+    const sub = (showBook ? bookName(x.book) + " · " : "") + catName(x.book, x.category) + (x.split && splitOn() ? " · split with " + partnerName() + (x.split.settled ? "" : ", not settled") : "");
     const head = el("button", { type: "button", class: "row", "aria-expanded": String(open), onclick: () => toggleExpense(x.id) },
       el("span", { class: "r-date" }, shortDate(x.date)),
       el("span", { class: "r-shop" }, el("span", { class: "r-name" }, ...marked(x.merchant || "Unnamed shop", terms)), el("small", { class: "r-cat" }, sub)),
@@ -1963,6 +1980,11 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     setField("bookBudget", s.budgets[b] ? (s.budgets[b] / 100).toFixed(2) : "");
     $("catList").replaceChildren(...catsOf(b).map((c) => catRow(c, counts.get(c.id) || 0)));
     $("sShortcut").checked = !!s.useShortcut;
+    $("sSendNow").checked = !!s.sendNow; $("sSendNow").disabled = !s.useShortcut;
+    $("splitGroup").hidden = SOLO;
+    $("sSplitOn").checked = splitOn(); $("splitSettings").hidden = !splitOn(); $("splitOffHint").hidden = splitOn() || SOLO;
+    for (const o of document.querySelectorAll("#qShow .split-only")) { o.hidden = !splitOn(); o.disabled = !splitOn(); }
+    if (!splitOn() && (state.search.show === "split" || state.search.show === "unsettled")) { state.search.show = "all"; $("qShow").value = "all"; }
     setField("sPartner", s.partner.name === "Partner" ? "" : s.partner.name);
     renderExport(); renderImport();
     $("shopList").replaceChildren(...s.shops.map((shop) =>
@@ -2126,7 +2148,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     const schemes = state.settings.schemes, money = (p) => (p / 100).toFixed(2);
     const head = ["Date", "Book", "Shop", "Category", "Total (£)", "VAT (£)", "Note", "Source", "Photo"];
     for (const sc of schemes) head.push(sc.name + " cashback (£)", sc.name + " status");
-    head.push("Split", "Paid by", "Partner's share (£)", "Settled");
+    if (splitOn()) head.push("Split", "Paid by", "Partner's share (£)", "Settled");
     const lines = [head.map((h) => csvCell(h, true)).join(",")];
     for (const x of rows) {
       const cells = [csvCell(x.date), csvCell(bookName(x.book)), csvCell(x.merchant, true), csvCell(catName(x.book, x.category), true), money(x.pence),
@@ -2136,7 +2158,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
         cells.push(c ? money(cashback(x.pence, sc.rateBp)) : "", c ? (c.status === "sent" ? (sc.claimBy === "email" ? "Sent" : "Confirmed") : (sc.claimBy === "email" ? "To send" : "Pending")) : "");
       }
       const sp = x.split;
-      cells.push(sp ? (sp.mode === "items" ? "By item" : sp.mode === "amount" ? "Set amount" : "Half each") : "", sp ? (sp.by === "me" ? "Me" : csvCell(partnerName(), true)) : "",
+      if (splitOn()) cells.push(sp ? (sp.mode === "items" ? "By item" : sp.mode === "amount" ? "Set amount" : "Half each") : "", sp ? (sp.by === "me" ? "Me" : csvCell(partnerName(), true)) : "",
         sp ? money(sp.share) : "", sp ? (sp.settled ? "Yes" : "No") : "");
       lines.push(cells.join(","));
     }
@@ -2496,6 +2518,8 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
 
   function renderSplitDraft() {
     const d = state.draft; if (!d) return;
+    $("dSplit").hidden = !splitOn();
+    if (!splitOn()) return;
     const sp = d.split, P = partnerName(), pence = draftPence();
     $("dSplitLabel").textContent = "Split this expense with " + P;
     $("dSplitOn").checked = sp.on;
@@ -2549,7 +2573,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   }
   function renderSplitCard() {
     const b = partnerBalance(), card = $("splitCard");
-    card.hidden = !b.any;
+    card.hidden = !b.any || !splitOn();
     if (!b.any) return;
     $("splitTitle").textContent = "Split with " + partnerName();
     $("splitBig").textContent = oweSentence(b.bal);
@@ -2787,8 +2811,8 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
      Tesseract stays as a backup for phones where PaddleOCR can't start. */
   const reader = { worker: null, starting: null, onLog: null, paddleFailed: false };
   async function getPaddle(onProgress) {
-    if (!window.NXPaddle) await loadScript("paddle-reader.js");
-    const base = new URL(".", location.href).href.replace(/\/$/, "");
+    if (!window.NXPaddle) await loadScript(asset("paddle-reader.js"));
+    const base = new URL(ASSETS + "/", location.href).href.replace(/\/$/, "");
     await window.NXPaddle.load(base, onProgress);
     return window.NXPaddle;
   }
@@ -2802,8 +2826,8 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     if (reader.worker) return Promise.resolve(reader.worker);
     if (reader.starting) return reader.starting;
     const starting = (async () => {
-      if (!window.Tesseract) await loadScript("tesseract.min.js");
-      const base = new URL(".", location.href).href.replace(/\/$/, "");
+      if (!window.Tesseract) await loadScript(asset("tesseract.min.js"));
+      const base = new URL(ASSETS + "/", location.href).href.replace(/\/$/, "");
       const w = await window.Tesseract.createWorker("eng", 1, {
         workerPath: base + "/worker.min.js", corePath: base, langPath: base, workerBlobURL: false,
         logger: (m) => { if (reader.onLog) reader.onLog(m); },
@@ -3339,7 +3363,9 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   });
   $("report").addEventListener("toggle", () => { LS.set("nxe.reportOpen", $("report").open); renderReport(); });
   $("catNew").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addCat(); } });
-  $("sShortcut").addEventListener("change", (e) => { state.settings.useShortcut = e.target.checked; saveSettings(); renderList(); });
+  $("sShortcut").addEventListener("change", (e) => { state.settings.useShortcut = e.target.checked; saveSettings(); renderSettings(); renderList(); });
+  $("sSendNow").addEventListener("change", (e) => { state.settings.sendNow = e.target.checked; saveSettings(); renderList(); });
+  $("sSplitOn").addEventListener("change", (e) => { state.settings.splitting = e.target.checked; saveSettings(); renderSettings(); renderAll(); if (state.draft) renderSplitDraft(); });
   $("sShopAdd").addEventListener("click", addShop);
   $("sShopAlias").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addShop(); } });
   for (const id of ["xBook", "xPeriod", "xFrom", "xTo"]) $(id).addEventListener("change", renderExport);
@@ -3388,7 +3414,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   document.addEventListener("focusin", (e) => { if (typingField(e.target)) document.body.classList.add("typing"); });
   document.addEventListener("focusout", () => setTimeout(() => { if (!typingField(document.activeElement)) document.body.classList.remove("typing"); }, 50));
   $("installTipClose").addEventListener("click", () => { LS.set("nxc.tipHidden", true); $("installTip").hidden = true; });
-  $("version").textContent = "Version " + VERSION + ".";
+  $("version").textContent = (SOLO ? "Slip without splitting, version " : "Version ") + VERSION + ".";
   $("report").open = LS.get("nxe.reportOpen", false) === true;
   state.view = LS.get("slip.view", "list") === "cal" ? "cal" : "list";
   if (state.view === "cal") state.calDay = todayISO();

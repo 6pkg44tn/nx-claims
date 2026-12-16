@@ -1,8 +1,10 @@
 /* Offline support: keeps the app's own files on the phone. Nothing here talks to any other server. */
-const CACHE = "nxc-v7";
+const CACHE = "nxc-v8";
+/* Where the shared files live, and which stores belong to this copy of the app. The no-splitting copy in solo/ is built from this file. */
+const ASSETS = "./", OWN = (key) => !key.startsWith("solo-"), OTHER_COPY = "solo/";
 /* The reader's files are large, so they live in a store of their own that app updates leave alone. */
 const READER_CACHE = "nxc-reader-1";
-const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-512.png", "paddle-reader.js", "send-shortcut.html", "mail.html", "icons.html"];
+const SHELL = ["./", "index.html", "manifest.webmanifest", "icons.html", "send-shortcut.html"].concat(["icon-180.png", "icon-512.png", "paddle-reader.js", "mail.html"].map((f) => ASSETS + f));
 /* the main reader is stored on install so it works offline; the backup reader is stored the first time it is used */
 const READER = ["ort.wasm.min.js", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm", "ppocr-det.onnx", "ppocr-rec.onnx", "ppocr-keys.txt"];
 const BACKUP_READER = ["tesseract.min.js", "worker.min.js", "tesseract-core-simd-lstm.wasm.js", "tesseract-core-lstm.wasm.js", "eng.traineddata.gz"];
@@ -17,11 +19,12 @@ self.addEventListener("install", (event) => {
     const readers = await caches.open(READER_CACHE);
     for (const f of READER) {
       try {
-        if (await readers.match(f)) continue;
+        const url = ASSETS + f;
+        if (await readers.match(url)) continue;
         /* reuse a copy an earlier version of the app already downloaded */
-        const old = await caches.match(f, { ignoreSearch: true });
-        if (old) await readers.put(f, old);
-        else await readers.add(f);
+        const old = await caches.match(url, { ignoreSearch: true });
+        if (old) await readers.put(url, old);
+        else await readers.add(url);
       } catch (err) { /* fetched on first use instead */ }
     }
     await self.skipWaiting();
@@ -31,7 +34,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {
-      if (KEEP.has(key)) continue;
+      if (KEEP.has(key) || !OWN(key)) continue;
       /* move any backup-reader files across before an old store is removed */
       try {
         const old = await caches.open(key), readers = await caches.open(READER_CACHE);
@@ -50,7 +53,10 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  const isPage = url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
+  const scope = new URL(self.registration.scope).pathname;
+  /* the other copy of the app has its own offline worker */
+  if (OTHER_COPY && url.pathname.startsWith(scope + OTHER_COPY)) return;
+  const isPage = url.pathname === scope || url.pathname === scope + "index.html";
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     if (isPage) {
