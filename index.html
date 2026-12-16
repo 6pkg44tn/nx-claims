@@ -408,6 +408,16 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     linear-gradient(var(--si), var(--si)) 0.25rem 1.1rem / 0.8rem 2px no-repeat, var(--ss); }
 .sw-prev::after { content: ""; position: absolute; right: 0.45rem; bottom: 0.45rem; width: 0.95rem; height: 0.95rem; border-radius: 50%; background: var(--sr); }
 
+/* currencies */
+.money-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem; }
+.cur-pick { position: relative; display: grid; place-items: center; min-width: 4.1rem; padding: 0 1.3rem 0 0.6rem; border: 1px solid var(--rule); border-radius: 4px; background: var(--slip); font-family: var(--mono); font-size: var(--t-sm); font-weight: 600; }
+.cur-pick::after { content: ""; position: absolute; right: 0.55rem; top: 50%; width: 0.4rem; height: 0.4rem; border-right: 1.5px solid var(--ink-2); border-bottom: 1.5px solid var(--ink-2); transform: translateY(-70%) rotate(45deg); }
+.cur-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.cur-pick:focus-within { outline: 2px solid var(--ribbon); outline-offset: 1px; }
+.fx { display: grid; gap: 0.65rem; padding: 0.75rem 0.85rem; background: var(--ribbon-soft); border-radius: 6px; }
+.fx-line { font-family: var(--mono); font-size: var(--t-sm); font-variant-numeric: tabular-nums; white-space: pre-line; }
+.p-fx { font-size: var(--t-sm); color: var(--ink-2); }
+
 /* splitting */
 .split-body { display: grid; gap: 0.75rem; padding-top: 0.2rem; }
 .split-settings { display: grid; gap: 0.75rem; }
@@ -576,13 +586,29 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       </div>
       <div class="pair">
         <div class="field">
-          <label for="dAmount">Total (£)</label>
-          <input id="dAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" maxlength="12">
+          <label for="dAmount" id="dAmountLabel">Total (£)</label>
+          <div class="money-row">
+            <div class="cur-pick"><span class="cur-code" id="dCurCode" aria-hidden="true">GBP</span><select id="dCur" aria-label="Currency"></select></div>
+            <input id="dAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" maxlength="14">
+          </div>
+          <p class="field-note" id="dCurNote" hidden></p>
         </div>
         <div class="field">
           <label for="dDate">Purchase date</label>
           <input id="dDate" type="date" aria-describedby="dDateNote">
           <p class="field-note" id="dDateNote" hidden>Not found on the receipt, so this is today's date. Check it.</p>
+        </div>
+      </div>
+      <div class="fx" id="dFx" hidden>
+        <p class="fx-line" id="dFxLine" aria-live="polite"></p>
+        <div class="actions"><button type="button" class="btn tiny" id="dFxRetry" hidden>Try the rate again</button></div>
+        <div class="field">
+          <label for="dCharged">What was actually charged, if you know it</label>
+          <div class="money-row">
+            <div class="cur-pick"><span class="cur-code" id="dChargedCode" aria-hidden="true">GBP</span><select id="dChargedCur" aria-label="Currency charged"></select></div>
+            <input id="dCharged" type="text" inputmode="decimal" autocomplete="off" maxlength="14" placeholder="Optional">
+          </div>
+          <p class="hint">From your bank or card statement. It's used instead of the day's rate, so card fees and foreign-currency cards are covered.</p>
         </div>
       </div>
       <div class="pair">
@@ -621,7 +647,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
             <div class="actions"><button type="button" class="btn tiny" id="dItemsRead">Read the items from the photo</button></div>
             <div class="pair item-add">
               <div class="field"><label for="dItemName">Add an item</label><input id="dItemName" type="text" autocomplete="off" maxlength="60" placeholder="Name"></div>
-              <div class="field"><label for="dItemPrice">Price (£)</label><input id="dItemPrice" type="text" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="0.00"></div>
+              <div class="field"><label for="dItemPrice" id="dItemPriceLabel">Price (£)</label><input id="dItemPrice" type="text" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="0.00"></div>
             </div>
             <div class="actions"><button type="button" class="btn tiny" id="dItemAdd">Add item</button></div>
           </div>
@@ -961,7 +987,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     </section>
 
     <footer class="foot">
-      <p>Everything stays on this phone: your expenses, settings and photos. Receipts are read on the phone too, so nothing is uploaded. Nothing leaves until you send an email or save a file yourself.</p>
+      <p>Everything stays on this phone: your expenses, settings and photos. Receipts are read on the phone too, so nothing is uploaded. Nothing leaves until you send an email or save a file yourself. The one exception: for a receipt in another currency, Slip looks up that day's exchange rate from Frankfurter, sending only the currency and the dates.</p>
       <p>Cashback figures are estimates: each scheme's rate times the totals you logged. Caps are the figures you set, not ones checked with the schemes.</p>
       <p>Slip is a personal tool, not affiliated with NX Rewards or National Express. <span id="version"></span></p>
     </footer>
@@ -994,7 +1020,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.6";
+  const VERSION = "2.7";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -1003,6 +1029,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   const EDITION = (window.SLIP && window.SLIP.edition) || "full", SOLO = EDITION === "solo";
   const ASSETS = (window.SLIP && window.SLIP.assets) || ".", KEYS = (window.SLIP && window.SLIP.keys) || "";
   const asset = (f) => ASSETS + "/" + f;
+  const HOME = "GBP"; /* every total, budget and cashback is in pounds */
   const SHORTCUT_NAME = "NX Send", SHORTCUT_NOW = "NX Send Now";
   const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -1371,6 +1398,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       photos: Number.isFinite(d.photos) && d.photos > 0 ? Math.min(4, Math.round(d.photos)) : 0,
       claims,
       split: normSplit(d.split, Math.round(d.pence)),
+      fx: normFx(d.fx),
     };
   }
   function normExpenses(list, settings) {
@@ -1646,6 +1674,9 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     if (budget && level === "over") note = "Over the " + month + " budget.";
     else if (budget && level === "near") note = "Close to the " + month + " budget.";
     if (overCats.length) note = (note ? note + " " : "") + listWords(overCats) + (overCats.length === 1 ? " is" : " are") + " over budget.";
+    const byDay = rows.filter((x) => x.fx && x.fx.via === "day").length, waiting = rows.filter((x) => x.fx && x.fx.pending).length;
+    if (byDay) note = (note ? note + " " : "") + "Includes " + plural(byDay, "foreign-currency expense", "foreign-currency expenses") + " at the day's rate (≈).";
+    if (waiting) note += " " + plural(waiting, "rate", "rates") + " will update when you're online.";
     $("slipNote").textContent = note; $("slipNote").hidden = !note;
   }
 
@@ -1765,6 +1796,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     const meta = [ukDate(x.date), fmt(x.pence), catName(x.book, x.category)];
     if (x.vatPence) meta.push("VAT " + fmt(x.vatPence));
     kids.push(el("p", { class: "p-meta" }, meta.join("  ·  ")));
+    if (x.fx) kids.push(el("p", { class: "p-fx" }, fxLine(x) + (x.fx.via === "day" ? " ≈ marks amounts converted at the day's rate. Edit to enter what was actually charged." : "")));
     if (x.note) kids.push(el("p", { class: "p-note" }, x.note));
     if (x.source === "bank") kids.push(el("p", { class: "hint" }, "Added from a bank statement."));
     if (hasPhoto) {
@@ -1824,11 +1856,11 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   }
   function expenseItem(x, terms, showBook) {
     const open = state.openId === x.id, st = claimState(x);
-    const sub = (showBook ? bookName(x.book) + " · " : "") + catName(x.book, x.category) + (x.split && splitOn() ? " · split with " + partnerName() + (x.split.settled ? "" : ", not settled") : "");
+    const sub = (showBook ? bookName(x.book) + " · " : "") + catName(x.book, x.category) + (x.fx ? " · " + fmtCur(x.fx.amt, x.fx.cur) + (x.fx.pending ? ", rate to update" : "") : "") + (x.split && splitOn() ? " · split with " + partnerName() + (x.split.settled ? "" : ", not settled") : "");
     const head = el("button", { type: "button", class: "row", "aria-expanded": String(open), onclick: () => toggleExpense(x.id) },
       el("span", { class: "r-date" }, shortDate(x.date)),
       el("span", { class: "r-shop" }, el("span", { class: "r-name" }, ...marked(x.merchant || "Unnamed shop", terms)), el("small", { class: "r-cat" }, sub)),
-      el("span", { class: "r-amt" }, fmt(x.pence)),
+      el("span", { class: "r-amt" }, (x.fx && x.fx.via === "day" ? "≈" : "") + fmt(x.pence)),
       el("span", { class: "state " + (st || "none") }, st === "sent" ? "Claimed" : st === "ready" ? "To claim" : ""));
     return el("li", { class: "claim", "data-id": x.id }, head, open ? panelFor(x) : null);
   }
@@ -2148,6 +2180,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     const schemes = state.settings.schemes, money = (p) => (p / 100).toFixed(2);
     const head = ["Date", "Book", "Shop", "Category", "Total (£)", "VAT (£)", "Note", "Source", "Photo"];
     for (const sc of schemes) head.push(sc.name + " cashback (£)", sc.name + " status");
+    head.push("Currency", "Amount in currency", "Converted by", "Rate (£ per unit)", "Rate date");
     if (splitOn()) head.push("Split", "Paid by", "Partner's share (£)", "Settled");
     const lines = [head.map((h) => csvCell(h, true)).join(",")];
     for (const x of rows) {
@@ -2157,6 +2190,10 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
         const c = x.claims.find((k) => k.scheme === sc.id);
         cells.push(c ? money(cashback(x.pence, sc.rateBp)) : "", c ? (c.status === "sent" ? (sc.claimBy === "email" ? "Sent" : "Confirmed") : (sc.claimBy === "email" ? "To send" : "Pending")) : "");
       }
+      const f = x.fx;
+      cells.push(f ? f.cur : "GBP", f ? plainCur(f.amt, f.cur) : money(x.pence),
+        f ? (f.via === "bank" ? (f.charged.cur === HOME ? "Amount charged" : "Amount charged in " + f.charged.cur) : f.pending ? "Last known rate" : "Day's rate") : "",
+        f ? (f.via === "day" ? String(f.rate) : f.charged.cur !== HOME ? String(f.charged.rate) : "") : "", f ? (f.via === "day" ? f.rateDate : (f.charged.rateDate || "")) : "");
       const sp = x.split;
       if (splitOn()) cells.push(sp ? (sp.mode === "items" ? "By item" : sp.mode === "amount" ? "Set amount" : "Half each") : "", sp ? (sp.by === "me" ? "Me" : csvCell(partnerName(), true)) : "",
         sp ? money(sp.share) : "", sp ? (sp.settled ? "Yes" : "No") : "");
@@ -2431,6 +2468,223 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     for (const btn of $("modeSeg").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.mode === now.mode));
   }
 
+  /* ---------- currencies: amounts are kept in pounds; a foreign receipt keeps its own amount too ---------- */
+  const CURRENCIES = ["GBP", "EUR", "USD", "HKD", "CNY", "JPY", "TWD", "MOP", "KRW", "SGD", "MYR", "THB", "VND", "PHP", "IDR", "INR", "AUD", "NZD", "CAD",
+    "CHF", "SEK", "NOK", "DKK", "ISK", "PLN", "CZK", "HUF", "RON", "TRY", "AED", "SAR", "QAR", "ILS", "EGP", "MAD", "ZAR", "MXN", "BRL"];
+  const curNames = (() => { try { return new Intl.DisplayNames(["en-GB"], { type: "currency" }); } catch (e) { return null; } })();
+  function curName(c) { try { return (curNames && curNames.of(c)) || c; } catch (e) { return c; } }
+  const digitsCache = new Map();
+  function curDigits(c) {
+    if (!digitsCache.has(c)) { let f = 2; try { f = new Intl.NumberFormat("en-GB", { style: "currency", currency: c }).resolvedOptions().maximumFractionDigits; } catch (e) { /* 2 */ } digitsCache.set(c, f); }
+    return digitsCache.get(c);
+  }
+  function fmtCur(minor, c) {
+    if (c === HOME) return fmt(minor);
+    const f = curDigits(c), v = minor / 10 ** f;
+    try { return new Intl.NumberFormat("en-GB", { style: "currency", currency: c }).format(v); } catch (e) { return c + " " + v.toFixed(f); }
+  }
+  function plainCur(minor, c) { const f = curDigits(c); return (minor / 10 ** f).toFixed(f); }
+  /* "12.50", "12,50", "1.234,56", "1,200" -> minor units of the currency; null if it isn't money */
+  function parseMinor(str, c) {
+    if (c === HOME) return parsePounds(str);
+    const f = curDigits(c);
+    let t = String(str == null ? "" : str).replace(/[^\d.,]/g, "");
+    if (!f) t = t.replace(/[.,]/g, "");
+    else if (/,\d{1,2}$/.test(t) && (t.indexOf(".") < 0 || t.lastIndexOf(",") > t.lastIndexOf("."))) t = t.replace(/\./g, "").replace(",", ".");
+    else t = t.replace(/,/g, "");
+    const re = f ? new RegExp("^(\\d{1,9}(\\.\\d{0," + f + "})?|\\.\\d{1," + f + "})$") : /^\d{1,10}$/;
+    if (!re.test(t)) return null;
+    return Math.round(parseFloat(t) * 10 ** f);
+  }
+  function toPence(minor, c, rate) { return Math.round(minor / 10 ** curDigits(c) * rate * 100); }
+  function fmtRate(rate) { return "£" + (rate >= 1 ? rate.toFixed(4) : rate.toPrecision(4)); }
+
+  /* Reference rates from Frankfurter (central-bank data, no account needed). Only the currency and dates are sent. */
+  const RATE_V2 = "https://api.frankfurter.dev/v2/rates", RATE_V1 = "https://api.frankfurter.app/";
+  const rateStore = () => LS.get("nxe.rates", {});
+  function lastKnownRate(cur) { const r = rateStore()[cur]; return r && r.r > 0 ? { rate: r.r, date: r.d } : null; }
+  function pickRate(data, cur, date) {
+    const found = [];
+    if (Array.isArray(data)) {
+      for (const r of data) if (r && String(r.base).toUpperCase() === cur && String(r.quote).toUpperCase() === HOME && validISO(r.date) && Number.isFinite(r.rate) && r.rate > 0) found.push({ date: r.date, rate: r.rate });
+    } else if (data && data.rates && typeof data.rates === "object") {
+      for (const [k, v] of Object.entries(data.rates)) {
+        if (validISO(k) && v && Number.isFinite(v[HOME]) && v[HOME] > 0) found.push({ date: k, rate: v[HOME] });
+        else if (k === HOME && Number.isFinite(v) && v > 0 && validISO(data.date)) found.push({ date: data.date, rate: v });
+      }
+    }
+    const ok = found.filter((r) => r.date <= date).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    return ok.length ? ok[ok.length - 1] : null;
+  }
+  /* the rate on the purchase date, or the latest one before it (no rates are published at weekends and on holidays) */
+  async function lookupRate(cur, date) {
+    const key = cur + "|" + date, cached = rateStore()[key];
+    if (cached && cached.r > 0) return { rate: cached.r, date: cached.d };
+    const from = isoOf(new Date(new Date(date + "T12:00:00").getTime() - 10 * 86400000));
+    let best = null, lastErr = null;
+    for (const url of [RATE_V2 + "?base=" + cur + "&quotes=" + HOME + "&from=" + from + "&to=" + date, RATE_V1 + from + ".." + date + "?from=" + cur + "&to=" + HOME]) {
+      try {
+        const res = await fetch(url, { cache: "no-store", referrerPolicy: "no-referrer", credentials: "omit" });
+        if (!res.ok) throw new Error("rate " + res.status);
+        best = pickRate(await res.json(), cur, date);
+        if (best) break;
+      } catch (e) { lastErr = e; }
+    }
+    if (!best) throw lastErr || new Error("no rate");
+    const store = rateStore(), recent = date >= isoOf(new Date(Date.now() - 2 * 86400000));
+    if (best.date === date || !recent) store[key] = { r: best.rate, d: best.date };
+    if (!store[cur] || store[cur].d <= best.date) store[cur] = { r: best.rate, d: best.date };
+    const keys = Object.keys(store).filter((k) => k.includes("|"));
+    if (keys.length > 400) for (const k of keys.slice(0, keys.length - 400)) delete store[k];
+    LS.set("nxe.rates", store);
+    return best;
+  }
+  /* receipts usually print their currency */
+  const CUR_SIGNS = [["HKD", /\bHK\s?\$|\bHKD\b|港幣|港元/], ["TWD", /\bNT\s?\$|\bTWD\b|新台幣/], ["MOP", /\bMOP\b|澳門幣/], ["USD", /\bUS\s?\$|\bUSD\b/],
+    ["SGD", /\bS\$|\bSGD\b/], ["AUD", /\bA\$|\bAUD\b/], ["CAD", /\bC\$|\bCAD\b/], ["EUR", /€|\bEUR\b/], ["JPY", /\bJPY\b|円/], ["CNY", /\bRMB\b|\bCNY\b|人民币/],
+    ["CHF", /\bCHF\b/], ["KRW", /₩|\bKRW\b/], ["THB", /฿|\bTHB\b/], ["PLN", /\bPLN\b|zł/], ["CZK", /\bCZK\b|Kč/], ["SEK", /\bSEK\b/], ["NOK", /\bNOK\b/],
+    ["DKK", /\bDKK\b/], ["TRY", /₺|\bTRY\b/], ["INR", /₹|\bINR\b/], ["AED", /\bAED\b/]];
+  function detectCurrency(text) {
+    const t = String(text || "");
+    if (/£|\bGBP\b/.test(t)) return HOME;
+    for (const [c, re] of CUR_SIGNS) if (re.test(t)) return c;
+    return null;
+  }
+  function normFx(f) {
+    const code = (v) => typeof v === "string" && /^[A-Z]{3}$/.test(v);
+    if (!f || typeof f !== "object" || !code(f.cur) || f.cur === HOME || !Number.isFinite(f.amt) || f.amt <= 0) return null;
+    const o = { cur: f.cur, amt: Math.round(f.amt), via: f.via === "bank" ? "bank" : "day", rate: Number.isFinite(f.rate) && f.rate > 0 ? f.rate : 0,
+      rateDate: validISO(f.rateDate) ? f.rateDate : "", pending: !!f.pending };
+    const ch = f.charged;
+    if (ch && typeof ch === "object" && code(ch.cur) && Number.isFinite(ch.amt) && ch.amt > 0) {
+      o.charged = { cur: ch.cur, amt: Math.round(ch.amt), rate: Number.isFinite(ch.rate) && ch.rate > 0 ? ch.rate : 0, rateDate: validISO(ch.rateDate) ? ch.rateDate : "" };
+    }
+    if (o.via === "bank" && !o.charged) o.via = "day";
+    return o;
+  }
+  function fxLine(x) {
+    const f = x.fx; if (!f) return "";
+    if (f.via === "bank") {
+      const ch = f.charged;
+      return fmtCur(f.amt, f.cur) + " on the receipt. Charged " + (ch.cur === HOME ? fmt(ch.amt) : fmtCur(ch.amt, ch.cur) + ", about " + fmt(x.pence) + (ch.rateDate ? " at the rate on " + ukDate(ch.rateDate) : "")) + "." +
+        (f.pending ? " That conversion uses the last known rate and updates when you're online." : "");
+    }
+    return fmtCur(f.amt, f.cur) + " at the rate on " + (f.rateDate ? ukDate(f.rateDate) : "the day") + ": 1 " + f.cur + " = " + fmtRate(f.rate) + "." +
+      (f.pending ? " This is the last known rate, not the day's; it updates when you're online." : f.rateDate && f.rateDate !== x.date ? " No rate is published that day, so it's the latest one before it." : "");
+  }
+  function rememberCur(c) {
+    if (c === HOME) return;
+    LS.set("nxe.recentCur", [c].concat(LS.get("nxe.recentCur", []).filter((k) => k !== c && CURRENCIES.includes(k))).slice(0, 5));
+  }
+  function fillCurrencySelect(sel, value) {
+    const recent = LS.get("nxe.recentCur", []).filter((c) => CURRENCIES.includes(c) && c !== HOME);
+    const opt = (c) => el("option", { value: c }, c + " · " + curName(c));
+    sel.replaceChildren(opt(HOME), ...(recent.length ? [el("optgroup", { label: "Recent" }, ...recent.map(opt))] : []),
+      el("optgroup", { label: "All currencies" }, ...CURRENCIES.filter((c) => c !== HOME).map(opt)));
+    sel.value = value;
+  }
+  /* look up what the draft needs: the receipt's currency, and the currency charged if that's another one */
+  function refreshRates() {
+    const d = state.draft; if (!d) return;
+    const date = $("dDate").value, wanted = new Set();
+    if (d.cur !== HOME) wanted.add(d.cur);
+    if (d.cur !== HOME && d.chargedCur !== HOME && $("dCharged").value.trim()) wanted.add(d.chargedCur);
+    for (const cur of wanted) {
+      const have = d.rates[cur];
+      if (!validISO(date) || (have && have.forDate === date && (have.state === "ok" || have.state === "loading"))) continue;
+      const token = {}; d.rates[cur] = { state: "loading", forDate: date, token };
+      renderFx();
+      lookupRate(cur, date).then((r) => {
+        if (state.draft !== d || d.rates[cur].token !== token) return;
+        d.rates[cur] = { state: "ok", forDate: date, rate: r.rate, date: r.date }; renderFx(); renderProjection(); renderSplitDraft();
+      }, () => {
+        if (state.draft !== d || d.rates[cur].token !== token) return;
+        d.rates[cur] = { state: navigator.onLine === false ? "offline" : "error", forDate: date }; renderFx(); renderProjection(); renderSplitDraft();
+      });
+    }
+  }
+  function rateFor(d, cur) {
+    const r = d.rates[cur];
+    if (r && r.state === "ok") return { rate: r.rate, date: r.date, pending: false };
+    if (r && r.state === "loading") return null;
+    const last = lastKnownRate(cur);
+    return last ? { rate: last.rate, date: last.date, pending: true } : null;
+  }
+  /* what the draft comes to in pounds, and the foreign-currency details to keep */
+  function draftMoney(d) {
+    const cur = d.cur, amt = parseMinor($("dAmount").value, cur);
+    if (cur === HOME) return { pence: amt, amt, fx: null };
+    if (!amt) return { pence: null, amt: null, fx: null };
+    const chRaw = $("dCharged").value.trim();
+    if (chRaw) {
+      const chCur = d.chargedCur, chAmt = parseMinor(chRaw, chCur);
+      if (!chAmt) return { pence: null, amt, fx: null, err: "charged" };
+      if (chCur === HOME) return { pence: chAmt, amt, fx: { cur, amt, via: "bank", charged: { cur: HOME, amt: chAmt } } };
+      const r = rateFor(d, chCur);
+      if (!r) return { pence: null, amt, fx: null, err: d.rates[chCur] && d.rates[chCur].state === "loading" ? "loading" : "rate", rateCur: chCur };
+      return { pence: toPence(chAmt, chCur, r.rate), amt, fx: { cur, amt, via: "bank", charged: { cur: chCur, amt: chAmt, rate: r.rate, rateDate: r.date }, pending: r.pending } };
+    }
+    const r = rateFor(d, cur);
+    if (!r) return { pence: null, amt, fx: null, err: d.rates[cur] && d.rates[cur].state === "loading" ? "loading" : "rate", rateCur: cur };
+    return { pence: toPence(amt, cur, r.rate), amt, fx: { cur, amt, via: "day", rate: r.rate, rateDate: r.date, pending: r.pending } };
+  }
+  /* the split works in the receipt's own currency */
+  function draftUnits() { const d = state.draft; return d ? parseMinor($("dAmount").value, d.cur) || 0 : 0; }
+  function unitsFmt(v) { const d = state.draft; return d && d.cur !== HOME ? fmtCur(v, d.cur) : fmt(v); }
+  function renderFx() {
+    const d = state.draft; if (!d) return;
+    const foreign = d.cur !== HOME;
+    $("dAmountLabel").textContent = foreign ? "Total (" + d.cur + ")" : "Total (£)";
+    $("dCurCode").textContent = d.cur; $("dCur").value = d.cur;
+    $("dChargedCode").textContent = d.chargedCur; $("dChargedCur").value = d.chargedCur;
+    $("dFx").hidden = !foreign;
+    $("dCurNote").hidden = !(foreign && d.curFromReceipt);
+    if (foreign && d.curFromReceipt) $("dCurNote").textContent = "Currency read from the receipt: " + curName(d.cur) + ". Change it if that's wrong.";
+    if (!foreign) return;
+    const m = draftMoney(d), r = d.rates[d.cur], date = $("dDate").value, retry = $("dFxRetry");
+    let text = "", showRetry = false;
+    if (m.pence && m.fx && m.fx.via === "bank") {
+      const ch = m.fx.charged;
+      text = "Using what was charged: " + (ch.cur === HOME ? fmt(ch.amt) : fmtCur(ch.amt, ch.cur) + " ≈ " + fmt(m.pence)) + ".";
+      if (m.fx.pending) { text += " The " + ch.cur + " conversion uses the last known rate for now."; showRetry = true; }
+    } else if (m.err === "loading" || (r && r.state === "loading" && !m.pence)) {
+      text = "Looking up the " + d.cur + " rate…";
+    } else if (m.pence && m.fx) {
+      text = "≈ " + fmt(m.pence) + " at the rate on " + ukDate(m.fx.rateDate) + ": 1 " + d.cur + " = " + fmtRate(m.fx.rate) + ".";
+      if (m.fx.pending) { text += " That's the last known rate: the day's rate couldn't be looked up" + (navigator.onLine === false ? " offline" : "") + ". It updates by itself later."; showRetry = true; }
+      else if (validISO(date) && m.fx.rateDate !== date) text += " No rate is published that day, so it's the latest one before it.";
+    } else if (m.err === "charged") {
+      text = "Enter what was charged as a number, like 10.71, or leave it empty.";
+    } else if (m.err === "rate") {
+      text = "The " + m.rateCur + " rate couldn't be looked up" + (navigator.onLine === false ? " without a connection" : "") + ". Enter what was charged in pounds below, or try again.";
+      showRetry = true;
+    } else if (r && r.state === "ok") {
+      text = "1 " + d.cur + " = " + fmtRate(r.rate) + " on " + ukDate(r.date) + ". Enter the total to see it in pounds.";
+    } else {
+      text = "Enter the total in " + d.cur + ". It's converted at that day's rate.";
+    }
+    $("dFxLine").textContent = text; retry.hidden = !showRetry;
+  }
+
+  async function updatePendingRates() {
+    if (navigator.onLine === false) return;
+    const todo = state.expenses.filter((x) => x.fx && x.fx.pending);
+    let n = 0;
+    for (const x of todo) {
+      try {
+        const f = x.fx;
+        if (f.via === "bank" && f.charged && f.charged.cur !== HOME) {
+          const r = await lookupRate(f.charged.cur, x.date); f.charged.rate = r.rate; f.charged.rateDate = r.date; x.pence = toPence(f.charged.amt, f.charged.cur, r.rate);
+        } else if (f.via === "day") {
+          const r = await lookupRate(f.cur, x.date); f.rate = r.rate; f.rateDate = r.date; x.pence = toPence(f.amt, f.cur, r.rate);
+        }
+        f.pending = false; n += 1;
+        if (x.split && Number.isFinite(x.split.shareFx)) x.split.share = Math.min(x.pence, Math.round(x.split.shareFx * x.pence / f.amt));
+      } catch (e) { /* try again next time */ }
+    }
+    if (n) { saveExpenses(); renderAll(); toast("Exchange rates updated for " + plural(n, "expense", "expenses") + "."); }
+  }
+
   /* ---------- splitting with a partner ---------- */
   const partnerName = () => (state.settings.partner && state.settings.partner.name) || "Partner";
   function normSplit(d, pence) {
@@ -2442,7 +2696,9 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       owner: it && ["shared", "me", "partner"].includes(it.owner) ? it.owner : "shared",
     })).filter((it) => it.pence !== 0) : [];
     const share = Number.isFinite(d.share) ? Math.max(0, Math.min(pence, Math.round(d.share))) : Math.round(pence / 2);
-    return { by: d.by === "partner" ? "partner" : "me", mode, share, items, settled: !!d.settled, settledAt: Number.isFinite(d.settledAt) && d.settledAt > 0 ? d.settledAt : 0 };
+    const out = { by: d.by === "partner" ? "partner" : "me", mode, share, items, settled: !!d.settled, settledAt: Number.isFinite(d.settledAt) && d.settledAt > 0 ? d.settledAt : 0 };
+    if (Number.isFinite(d.shareFx) && d.shareFx >= 0) out.shareFx = Math.round(d.shareFx);
+    return out;
   }
   /* the partner's part: half; the items marked theirs plus half of what's shared (anything not itemised counts as shared); or an amount */
   function computeShare(mode, pence, items, amount) {
@@ -2498,14 +2754,14 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     let blobs = d.photos.map((p) => p.blob);
     if (!blobs.length && d.editId) { const x = state.expenses.find((e) => e.id === d.editId); if (x && x.photos) blobs = (await loadPhotos(x.id)).blobs; }
     if (!blobs.length) { hint.textContent = "There's no photo to read. Add the items by hand below."; return; }
-    if (d.raw) { setItems(d, parseItems(d.raw, draftPence())); return; }
+    if (d.raw) { setItems(d, parseItems(d.raw, draftUnits())); return; }
     hint.textContent = "Reading the receipt…";
     try {
       const P = await getPaddle((f) => { hint.textContent = f < 1 ? "Downloading the reader, first time only… " + Math.round(f * 100) + "%" : "Starting the reader…"; });
       let text = "";
       for (const b of blobs) { if (state.draft !== d) return; const img = await loadImage(b); text += (await P.read(img, () => {})).text + "\n"; }
       d.raw = text.trim().slice(0, 4000);
-      setItems(d, parseItems(text, draftPence()));
+      setItems(d, parseItems(text, draftUnits()));
     } catch (e) { hint.textContent = "The photo couldn't be read here. Add the items by hand below."; }
   }
   function setItems(d, items) {
@@ -2514,13 +2770,12 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     if (!items.length) $("dItemsHint").textContent = "No items with prices were found. Add them by hand below.";
     renderSplitDraft();
   }
-  function draftPence() { return parsePounds($("dAmount").value) || 0; }
 
   function renderSplitDraft() {
     const d = state.draft; if (!d) return;
     $("dSplit").hidden = !splitOn();
     if (!splitOn()) return;
-    const sp = d.split, P = partnerName(), pence = draftPence();
+    const sp = d.split, P = partnerName(), pence = draftUnits(), foreign = d.cur !== HOME, gbp = foreign ? draftMoney(d).pence : pence;
     $("dSplitLabel").textContent = "Split this expense with " + P;
     $("dSplitOn").checked = sp.on;
     $("dSplitBody").hidden = !sp.on;
@@ -2529,7 +2784,8 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     for (const btn of $("dSplitBy").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.by === sp.by));
     for (const btn of $("dSplitMode").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.mode === sp.mode));
     $("dSplitAmountWrap").hidden = sp.mode !== "amount";
-    $("dSplitAmountLabel").textContent = P + "'s share (£)";
+    $("dSplitAmountLabel").textContent = P + "'s share (" + (d.cur === HOME ? "£" : d.cur) + ")";
+    $("dItemPriceLabel").textContent = "Price (" + (d.cur === HOME ? "£" : d.cur) + ")";
     $("dSplitItems").hidden = sp.mode !== "items";
     if (sp.mode === "items") {
       const hint = $("dItemsHint");
@@ -2537,7 +2793,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       else if (sp.items.length) hint.textContent = "Mark each item as shared, yours or " + P + "'s. Shared items are split 50:50.";
       const short = P.length <= 7 ? P : "Theirs";
       $("dItemList").replaceChildren(...sp.items.map((it, i) => el("div", { class: "item" },
-        el("div", { class: "item-top" }, el("span", { class: "item-name" }, it.name || "Item"), el("span", { class: "item-amt" }, fmt(it.pence)),
+        el("div", { class: "item-top" }, el("span", { class: "item-name" }, it.name || "Item"), el("span", { class: "item-amt" }, unitsFmt(it.pence)),
           el("button", { type: "button", class: "item-x", "aria-label": "Remove " + (it.name || "item"), onclick: () => { sp.items.splice(i, 1); renderSplitDraft(); } }, "✕")),
         el("div", { class: "seg seg-sm item-seg", role: "group", "aria-label": "Whose is " + (it.name || "this item") },
           ...[["shared", "Shared"], ["me", "Mine"], ["partner", short]].map(([k, label]) => el("button", { type: "button", "aria-pressed": String(it.owner === k),
@@ -2546,11 +2802,12 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       $("dItemsRead").hidden = !hasPhoto;
       $("dItemsRead").textContent = sp.items.length ? "Read the items again" : "Read the items from the photo";
     }
-    const share = computeShare(sp.mode, pence, sp.items, parsePounds($("dSplitAmount").value)), mine = pence - share;
-    let text = pence ? P + "'s share " + fmt(share) + "  ·  Yours " + fmt(mine) + "\n" + (sp.by === "me" ? P + " will owe you " + fmt(share) + "." : "You'll owe " + P + " " + fmt(mine) + ".") : "Enter the total to see the split.";
+    const share = computeShare(sp.mode, pence, sp.items, parseMinor($("dSplitAmount").value, d.cur)), mine = pence - share;
+    const inPounds = (v) => (foreign && gbp && pence ? " (" + fmt(Math.round(v * gbp / pence)) + ")" : "");
+    let text = pence ? P + "'s share " + unitsFmt(share) + inPounds(share) + "  ·  Yours " + unitsFmt(mine) + inPounds(mine) + "\n" + (sp.by === "me" ? P + " will owe you " + unitsFmt(share) + inPounds(share) + "." : "You'll owe " + P + " " + unitsFmt(mine) + inPounds(mine) + ".") : "Enter the total to see the split.";
     if (pence && sp.mode === "items" && sp.items.length) {
       const bd = itemsBreakdown(sp.items, pence);
-      if (bd.rest) text += "\nThe items add up to " + fmt(bd.listed) + "; the other " + fmt(Math.abs(bd.rest)) + (bd.rest > 0 ? " is shared." : " is taken off the shared part.");
+      if (bd.rest) text += "\nThe items add up to " + unitsFmt(bd.listed) + "; the other " + unitsFmt(Math.abs(bd.rest)) + (bd.rest > 0 ? " is shared." : " is taken off the shared part.");
     }
     $("dSplitSum").textContent = text;
   }
@@ -2679,10 +2936,16 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
       raw: "", hits: [], guess: "", dateUnsure: false, ticks: {}, tickTouched: new Set(), catTouched: !!x,
       split: x && x.split ? { on: true, by: x.split.by, mode: x.split.mode, items: x.split.items.map((it) => ({ ...it })) } : { on: false, by: "me", mode: "half", items: [] },
       from,
+      cur: x && x.fx ? x.fx.cur : HOME, chargedCur: x && x.fx && x.fx.charged ? x.fx.charged.cur : HOME, rates: {}, curFromReceipt: false, curTouched: !!(x && x.fx),
     };
-    $("dSplitAmount").value = x && x.split && x.split.mode === "amount" ? (x.split.share / 100).toFixed(2) : "";
+    const dd = state.draft;
+    if (x && x.fx && !x.fx.pending && x.fx.via === "day" && x.fx.rate) dd.rates[x.fx.cur] = { state: "ok", forDate: x.date, rate: x.fx.rate, date: x.fx.rateDate };
+    if (x && x.fx && x.fx.charged && x.fx.charged.cur !== HOME && x.fx.charged.rate && !x.fx.pending) dd.rates[x.fx.charged.cur] = { state: "ok", forDate: x.date, rate: x.fx.charged.rate, date: x.fx.charged.rateDate };
+    fillCurrencySelect($("dCur"), dd.cur); fillCurrencySelect($("dChargedCur"), dd.chargedCur);
+    $("dCharged").value = x && x.fx && x.fx.charged ? plainCur(x.fx.charged.amt, x.fx.charged.cur) : "";
+    $("dSplitAmount").value = x && x.split && x.split.mode === "amount" ? (x.fx && Number.isFinite(x.split.shareFx) ? plainCur(x.split.shareFx, x.fx.cur) : (x.split.share / 100).toFixed(2)) : "";
     $("dItemsHint").textContent = "";
-    $("dMerchant").value = x ? x.merchant : ""; $("dAmount").value = x ? (x.pence / 100).toFixed(2) : ""; $("dDate").value = x ? x.date : todayISO();
+    $("dMerchant").value = x ? x.merchant : ""; $("dAmount").value = x ? (x.fx ? plainCur(x.fx.amt, x.fx.cur) : (x.pence / 100).toFixed(2)) : ""; $("dDate").value = x ? x.date : todayISO();
     $("dNote").value = x ? x.note : ""; $("dVat").value = x && x.vatPence ? (x.vatPence / 100).toFixed(2) : "";
     if (x) for (const sc of state.settings.schemes) { d.ticks[sc.id] = x.claims.some((c) => c.scheme === sc.id); d.tickTouched.add(sc.id); }
     fillCats(d, x ? x.category : "other");
@@ -2740,6 +3003,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     $("readAgain").hidden = !(d.photos.length && d.readState && !busy);
     $("rawWrap").hidden = !d.raw; $("rawText").textContent = d.raw;
     $("rawWho").textContent = d.readerName ? "Read by the " + d.readerName + "." : "";
+    renderFx(); refreshRates();
     renderSplitDraft();
     const hitSet = new Set(d.hits), chips = [];
     const pick = (name) => { $("dMerchant").value = name; d.touched.merchant = true; autoFill(d); renderDraft(); };
@@ -2763,7 +3027,7 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   }
   function renderProjection() {
     const d = state.draft, p = $("projection"); if (!d) return;
-    const pence = parsePounds($("dAmount").value), date = $("dDate").value;
+    const pence = draftMoney(d).pence, date = $("dDate").value;
     const ticked = state.settings.schemes.filter((sc) => d.ticks[sc.id]);
     if (!pence || !validISO(date) || !ticked.length) { p.textContent = ""; p.hidden = true; return; }
     const key = date.slice(0, 7), parts = [];
@@ -2920,6 +3184,8 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     else if (r.guess) { got += 1; d.guessed = true; if (!d.touched.merchant) $("dMerchant").value = r.guess; }
     if (r.pence) { got += 1; if (!d.touched.amount) $("dAmount").value = (r.pence / 100).toFixed(2); }
     if (r.date) { got += 1; if (!d.touched.date) $("dDate").value = r.date; }
+    const seen = detectCurrency(text);
+    if (seen && seen !== HOME && !d.curTouched && CURRENCIES.includes(seen)) { d.cur = seen; d.curFromReceipt = true; $("dCur").value = seen; }
     d.dateUnsure = !r.date && !d.touched.date && !d.editId;
     markDate(d.dateUnsure);
     autoFill(d);
@@ -2929,18 +3195,22 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   async function saveDraft() {
     const d = state.draft; if (!d || d.saving) return;
     const b = d.book, merchant = cleanName($("dMerchant").value, 80);
-    const pence = parsePounds($("dAmount").value), date = $("dDate").value, errs = [];
+    const money = draftMoney(d), pence = money.pence, units = money.amt, date = $("dDate").value, errs = [];
     const vatRaw = b === "business" ? $("dVat").value.trim() : "", vat = vatRaw ? parsePounds(vatRaw) : 0;
     if (!merchant) errs.push("Enter the shop name.");
-    if (!pence) errs.push("Enter the total in pounds, like 12.50.");
+    if (d.cur === HOME) { if (!pence) errs.push("Enter the total in pounds, like 12.50."); }
+    else if (!units) errs.push("Enter the total in " + d.cur + ", like " + (curDigits(d.cur) ? "12.50" : "1200") + ".");
+    else if (money.err === "charged") errs.push("Enter what was charged as a number, like 10.71, or leave it empty.");
+    else if (money.err === "loading") errs.push("Still looking up the " + money.rateCur + " rate. Try again in a moment.");
+    else if (!pence) errs.push("The " + (money.rateCur || d.cur) + " rate couldn't be looked up. Enter what was charged in pounds, or try again when you're online.");
     if (!validISO(date)) errs.push("Choose the purchase date.");
     else if (date > todayISO()) errs.push("The purchase date is in the future.");
     if (vatRaw && vat == null) errs.push("Enter the VAT in pounds, like 2.08, or leave it empty.");
     else if (vat && pence && vat >= pence) errs.push("The VAT should be less than the total.");
-    if (d.split.on && d.split.mode === "amount") {
-      const a = parsePounds($("dSplitAmount").value);
-      if (a == null || !$("dSplitAmount").value.trim()) errs.push("Enter " + partnerName() + "'s share in pounds, like 6.50.");
-      else if (pence && a > pence) errs.push(partnerName() + "'s share can't be more than the total.");
+    if (d.split.on && splitOn() && d.split.mode === "amount") {
+      const a = parseMinor($("dSplitAmount").value, d.cur);
+      if (a == null || !$("dSplitAmount").value.trim()) errs.push("Enter " + partnerName() + "'s share" + (d.cur === HOME ? " in pounds, like 6.50." : " in " + d.cur + "."));
+      else if (units && a > units) errs.push(partnerName() + "'s share can't be more than the total.");
     }
     if (errs.length) { draftError(errs.join(" ")); return; }
     draftError(""); d.saving = true; $("draftSave").disabled = true;
@@ -2961,19 +3231,21 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     let split = null;
     if (d.split.on) {
       const sp = d.split, items = sp.mode === "items" ? sp.items.map((it) => ({ ...it })) : [];
-      const share = computeShare(sp.mode, pence, items, parsePounds($("dSplitAmount").value));
+      const shareUnits = computeShare(sp.mode, units, items, parseMinor($("dSplitAmount").value, d.cur));
+      const share = d.cur === HOME ? shareUnits : Math.min(pence, Math.round(shareUnits * pence / units));
       const was = prev && prev.split;
       split = { by: sp.by, mode: sp.mode, share, items, settled: !!(was && was.settled && was.share === share && was.by === sp.by), settledAt: was && was.settled && was.share === share && was.by === sp.by ? was.settledAt : 0 };
+      if (d.cur !== HOME) split.shareFx = shareUnits;
     }
     const rec = {
       id, book: b, date, merchant, pence, category, note: cleanName($("dNote").value, 300), vatPence: vat || 0,
       source: prev ? prev.source : d.photos.length ? "receipt" : "manual", bankKey: prev ? prev.bankKey : "",
-      createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(), photos, claims, split,
+      createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(), photos, claims, split, fx: money.fx ? normFx(money.fx) : null,
     };
     state.expenses = state.expenses.filter((x) => x.id !== id).concat(rec);
     d.saving = false; $("draftSave").disabled = false;
     if (!saveExpenses()) return;
-    rememberCat(b, merchant, category);
+    rememberCat(b, merchant, category); rememberCur(d.cur);
     if (!state.settings.shops.some((s) => s.name.toLowerCase() === merchant.toLowerCase())) {
       state.settings.shops = normShops(state.settings.shops.concat({ name: merchant, aliases: [] }));
     }
@@ -3319,8 +3591,21 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
     fillCats(d); autoFill(d); renderDraft();
   });
   $("dMerchant").addEventListener("input", () => { const d = state.draft; if (!d) return; d.touched.merchant = true; autoFill(d); renderDraft(); });
-  $("dAmount").addEventListener("input", () => { if (state.draft) state.draft.touched.amount = true; renderProjection(); renderSplitDraft(); });
-  $("dDate").addEventListener("input", () => { if (state.draft) { state.draft.touched.date = true; state.draft.dateUnsure = false; } markDate(false); renderProjection(); });
+  $("dAmount").addEventListener("input", () => { if (state.draft) state.draft.touched.amount = true; renderFx(); renderProjection(); renderSplitDraft(); });
+  $("dDate").addEventListener("input", () => { if (state.draft) { state.draft.touched.date = true; state.draft.dateUnsure = false; } markDate(false); refreshRates(); renderFx(); renderProjection(); });
+  $("dCur").addEventListener("change", (e) => {
+    const d = state.draft; if (!d) return;
+    d.cur = e.target.value; d.curTouched = true; d.curFromReceipt = false;
+    if (d.cur === HOME) { d.chargedCur = HOME; $("dCharged").value = ""; }
+    refreshRates(); renderFx(); renderProjection(); renderSplitDraft();
+  });
+  $("dChargedCur").addEventListener("change", (e) => { const d = state.draft; if (!d) return; d.chargedCur = e.target.value; refreshRates(); renderFx(); renderProjection(); renderSplitDraft(); });
+  $("dCharged").addEventListener("input", () => { refreshRates(); renderFx(); renderProjection(); renderSplitDraft(); });
+  $("dFxRetry").addEventListener("click", () => {
+    const d = state.draft; if (!d) return;
+    for (const k of Object.keys(d.rates)) if (d.rates[k].state !== "ok") delete d.rates[k];
+    refreshRates(); renderFx();
+  });
   $("dCat").addEventListener("change", () => { if (state.draft) state.draft.catTouched = true; });
 
   $("schemeAdd").addEventListener("click", () => openSchemeEditor("new"));
@@ -3340,15 +3625,15 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   $("dSplitMode").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-mode]"), d = state.draft; if (!btn || !d) return;
     d.split.mode = btn.dataset.mode;
-    if (d.split.mode === "items" && !d.split.items.length && d.raw) d.split.items = parseItems(d.raw, draftPence());
-    if (d.split.mode === "amount" && !$("dSplitAmount").value) $("dSplitAmount").value = (Math.round(draftPence() / 2) / 100).toFixed(2);
+    if (d.split.mode === "items" && !d.split.items.length && d.raw) d.split.items = parseItems(d.raw, draftUnits());
+    if (d.split.mode === "amount" && !$("dSplitAmount").value) $("dSplitAmount").value = plainCur(Math.round(draftUnits() / 2), d.cur);
     renderSplitDraft();
   });
   $("dSplitAmount").addEventListener("input", renderSplitDraft);
   $("dItemsRead").addEventListener("click", () => { const d = state.draft; if (d) { d.raw = d.photos.length ? d.raw : ""; readItemsFromPhotos(d); } });
   const addItem = () => {
     const d = state.draft; if (!d) return;
-    const name = cleanName($("dItemName").value, 60), p = parsePounds(String($("dItemPrice").value).replace(/^-/, ""));
+    const name = cleanName($("dItemName").value, 60), p = parseMinor(String($("dItemPrice").value).replace(/^-/, ""), d.cur);
     if (!name || !p) { toast("Enter the item's name and price, like 2.50."); return; }
     const neg = /^\s*-/.test($("dItemPrice").value);
     d.split.items.push({ name, pence: neg ? -p : p, owner: "shared" });
@@ -3420,6 +3705,8 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
   if (state.view === "cal") state.calDay = todayISO();
   setArt($("addArt"), "add");
   renderAll(); renderLook(); renderViews();
+  setTimeout(updatePendingRates, 1500);
+  window.addEventListener("online", () => updatePendingRates());
   if (store.migrated) toast("Your receipts are now expenses in the Personal book, with their NX Rewards claims kept as they were.", 8000);
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
