@@ -46,7 +46,7 @@ code { font-family: var(--mono); font-size: 0.9em; background: var(--paper); pad
   <p class="eyebrow">NX Receipt Claims</p>
   <h1>Set up the NX Send shortcut</h1>
   <p>With this shortcut, <b>Send with photo</b> opens a Mail draft with the address, subject, message and receipt photo already filled in. You check it and tap Send. Nothing is sent until you do.</p>
-  <p class="hint">It's 7 actions and takes about 5 minutes. The app copies the photo, then opens the shortcut and hands it the subject and message. These steps were written without an iPhone to test on, so a label on your screen may differ slightly.</p>
+  <p class="hint">It's 5 actions and takes about 5 minutes. The app copies the photo, then opens the shortcut and hands it the subject and message. These steps were written without an iPhone to test on, so a label on your screen may differ slightly.</p>
 
   <h2>1. Create the shortcut</h2>
   <div class="card">
@@ -56,7 +56,7 @@ code { font-family: var(--mono); font-size: 0.9em; background: var(--paper); pad
     </ol>
   </div>
 
-  <h2>2. Add the 7 actions</h2>
+  <h2>2. Add the 5 actions</h2>
   <p class="hint">Same habits as before: search for an action at the bottom and tap it to add it; tap a blue field to change it; the circled arrow on a card shows its extra settings; <b>Select Variable</b> in the bar above the keyboard lets you tap the card a value should come from.</p>
 
   <div class="card">
@@ -95,25 +95,16 @@ code { font-family: var(--mono); font-size: 0.9em; background: var(--paper); pad
   </div>
 
   <div class="card">
-    <h3>Action 5: Add to Variable (the message)</h3>
-    <p>Search <code>Add to Variable</code> and add it. Type <code>EmailContent</code> as the variable name. Its input should be the blue <b>Updated Text</b> chip from Replace Text. If it shows something else, tap it, then Select Variable and tap the Replace Text card.</p>
-  </div>
-
-  <div class="card">
-    <h3>Action 6: Add to Variable (the photo)</h3>
-    <p>Add another <b>Add to Variable</b>, also named <code>EmailContent</code>. Tap its input, then Select Variable and tap the <b>Convert Image</b> card, so it shows <b>Converted Image</b>.</p>
-  </div>
-
-  <div class="card">
-    <h3>Action 7: Send Email</h3>
+    <h3>Action 5: Send Email</h3>
     <ol>
       <li>Search <code>Send Email</code> and add it. The card reads “Send <b>Input</b> to <b>Recipients</b>”, with a Subject line.</li>
-      <li>First field: tap it and choose <b>EmailContent</b> from the bar.</li>
+      <li>First field: tap it, then Select Variable and tap the <b>Replace Text</b> card, so it shows <b>Updated Text</b>.</li>
+      <li>Tap in the blank space just to the right of the Updated Text chip, in the same field, so the cursor sits after it. Press return, then Select Variable and tap the <b>Convert Image</b> card. The field now shows Updated Text, with <b>Converted Image</b> after it.</li>
       <li>Recipients: tap and type <code>cashback@nxrewards.com</code>.</li>
       <li>Subject: tap it, then Select Variable and tap the <b>Match Text</b> card, so it shows <b>Matches</b>.</li>
       <li>Tap the circled arrow and make sure <b>Show Compose Sheet</b> is on.</li>
     </ol>
-    <p class="what">The message becomes the email's text and the photo becomes the attachment. If you ever change the claims address in the app, change it here too.</p>
+    <p class="what">Both go in the one field on purpose: when the message and the photo are passed together as a list, Mail keeps the photo and drops the text. If you ever change the claims address in the app, change it here too.</p>
   </div>
 
   <p>Tap <b>Done</b> to save the shortcut. Don't run it from the Shortcuts app; it only works when the app opens it.</p>
@@ -140,6 +131,7 @@ code { font-family: var(--mono); font-size: 0.9em; background: var(--paper); pad
   <ul>
     <li><b>Nothing opens:</b> tap <b>Open NX Send</b>, which appears under the button.</li>
     <li><b>Shortcuts says it can't find the shortcut:</b> check its name is exactly <code>NX Send</code>.</li>
+    <li><b>The draft has the photo but no message:</b> the message and photo must both sit in Send Email's first field (step 2 of action 5), not in a variable built with Add to Variable.</li>
     <li><b>The draft has no photo, or the wrong picture:</b> go back to NX Claims and tap Send with photo again, so the photo is copied fresh.</li>
     <li><b>The subject or message is empty or wrong:</b> check that actions 3 and 4 read from Shortcut Input, that their patterns are typed exactly, and that Regular Expression is on in action 4.</li>
     <li><b>Still stuck:</b> turn the switch off in Settings. Copy photo and Open in Mail keep working as before.</li>
