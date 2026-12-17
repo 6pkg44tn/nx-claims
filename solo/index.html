@@ -593,6 +593,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
 :where(html[data-style="serif"][data-secret="0"]) .cb-big { font-size: 1.5rem; }
 :where(html[data-style="serif"][data-secret="0"]) .btn { font-family: "DM Serif Display", Georgia, serif; font-weight: 400; font-size: 1.14rem; }
 :where(html[data-style="serif"][data-secret="0"]) .seg button, :where(html[data-style="serif"][data-secret="0"]) .seg button[aria-pressed="true"] { font-family: "DM Serif Display", Georgia, serif; font-size: 1.09rem; font-weight: 400; }
+:where(html[data-style="serif"][data-secret="0"]) .seg.seg-sm button, :where(html[data-style="serif"][data-secret="0"]) .seg.seg-sm button[aria-pressed="true"] { font-size: 0.95rem; }
 :where(html[data-style="serif"][data-secret="0"]) .cb, :where(html[data-style="serif"][data-secret="0"]) .mini, :where(html[data-style="serif"][data-secret="0"]) .tile, :where(html[data-style="serif"][data-secret="0"]) .slip { border-top: 2px solid var(--ink); }
 </style>
 </head>
@@ -1096,7 +1097,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.10";
+  const VERSION = "2.10.1";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
