@@ -1,0 +1,75 @@
+# Slip: version history
+
+The version number is shown at the bottom of Settings in the app.
+
+## 2.11 (17 Dec 2026)
+- Cards and ways to pay: add each card in Settings with what it earns (cashback %, or points with an optional value), a different rate at some shops or categories, and limits per purchase, per month and per card year.
+- Every expense records what it was paid with, starting on your usual card. Card rewards are worked out on the full amount charged to the card, and not at all when a partner paid.
+- Cashback is shown in two groups: from your cards and from schemes. The report, the spreadsheet, statement import and search know about cards too.
+- One tap on the name at the top goes back to the Add tab. Three quick taps still switch the hidden look.
+
+## 2.10.1 (17 Dec 2026)
+- Even word sizes in the small switches under Serif lettering.
+
+## 2.10 (17 Dec 2026)
+- Lettering choice in Settings: Classic or Serif.
+
+## 2.9.1 (17 Dec 2026)
+- A gentler shake.
+
+## 2.9 (17 Dec 2026)
+- A shake when the hidden look switches on, its diamond mark, and an unlisted icon link.
+
+## 2.8 (17 Dec 2026)
+- A hidden look, switched by three quick taps on the name.
+
+## 2.7.2 (16 Dec 2026)
+- The barcode under the month's total opens the month's report.
+
+## 2.7.1 (16 Dec 2026)
+- Receipts in another currency start with the NX claim unticked.
+
+## 2.7 (16 Dec 2026)
+- Other currencies: the day's exchange rate with an ≈ marker, or the amount your bank actually charged.
+
+## 2.6 (16 Dec 2026)
+- A switch for splitting, a separate copy of the app without splitting, and Send straight away.
+
+## 2.5 (16 Dec 2026)
+- Add and Track tabs, Settings behind the gear, colour themes, light and dark, the receipt look.
+
+## 2.4 (16 Dec 2026)
+- Renamed Slip, with a choice of icons. Month calendar. Splitting an expense with a partner. Updates show on the next open.
+
+## 2.3 (16 Dec 2026)
+- Backups that include the photos. Search across all months.
+
+## 2.2 (15 Dec 2026)
+- Spreadsheet export and bank statement import. The shortcut guide puts the message and photo in the same field.
+
+## 2.1 (15 Dec 2026)
+- Budgets and a monthly report.
+
+## 2.0 (15 Dec 2026)
+- A full expense tracker: Personal and Business books, categories, several reward schemes.
+
+## 1.5 (15 Dec 2026)
+- Receipt photos open full screen.
+
+## 1.4 (15 Dec 2026)
+- The purchase date is highlighted when it wasn't read from the receipt.
+
+## 1.3.1 (15 Dec 2026)
+- Opens the stored copy of the app when the site returns an error.
+
+## 1.3 (15 Dec 2026)
+- Send with photo, through the NX Send shortcut.
+
+## 1.2 (15 Dec 2026)
+- Reads dates and totals printed without a space. Shows which reader ran.
+
+## 1.1 (15 Dec 2026)
+- A new main reader (PaddleOCR), common UK shops recognised, a better guess at the shop name.
+
+## 1.0 (15 Dec 2026)
+- NX Receipt Claims: photograph a receipt, have it read on the phone, review it, and prepare the claim email, with a monthly cap tracker.

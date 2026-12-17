@@ -120,7 +120,7 @@ button, input { font: inherit; color: inherit; }
 .app > * { min-width: 0; }
 
 .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.brand { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; -webkit-user-select: none; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.brand { cursor: pointer; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; -webkit-user-select: none; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .brand-std { display: flex; align-items: center; gap: 0.45rem; }
 .brand-mark { width: 30px; height: 30px; flex: none; }
 .bm-paper { fill: var(--ribbon); }
@@ -595,6 +595,15 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
 :where(html[data-style="serif"][data-secret="0"]) .seg button, :where(html[data-style="serif"][data-secret="0"]) .seg button[aria-pressed="true"] { font-family: "DM Serif Display", Georgia, serif; font-size: 1.09rem; font-weight: 400; }
 :where(html[data-style="serif"][data-secret="0"]) .seg.seg-sm button, :where(html[data-style="serif"][data-secret="0"]) .seg.seg-sm button[aria-pressed="true"] { font-size: 0.95rem; }
 :where(html[data-style="serif"][data-secret="0"]) .cb, :where(html[data-style="serif"][data-secret="0"]) .mini, :where(html[data-style="serif"][data-secret="0"]) .tile, :where(html[data-style="serif"][data-secret="0"]) .slip { border-top: 2px solid var(--ink); }
+/* cards: how an expense was paid, and what the card earns */
+.cash-group { margin: 0.3rem 0 0; font-family: var(--mono); font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+.cash-group:first-child { margin-top: 0; }
+.limit-row { display: grid; grid-template-columns: 5.4rem minmax(0, 1fr) minmax(0, 1.3fr); gap: 0.5rem; align-items: center; }
+.limit-row label { font-size: var(--t-sm); }
+.rate-rows { display: grid; gap: 0.7rem; }
+.rate-rows:empty { display: none; }
+.rate-row { display: grid; grid-template-columns: minmax(0, 1fr) 4.8rem auto; gap: 0.5rem; align-items: end; }
+.p-card { font-size: var(--t-sm); color: var(--ink-2); }
 </style>
 </head>
 <body>
@@ -698,6 +707,10 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
         <label for="dNote">Note</label>
         <input id="dNote" type="text" autocomplete="off" maxlength="300" placeholder="Optional">
       </div>
+      <div class="field" id="dCardWrap" hidden>
+        <label for="dCard">Paid with</label>
+        <div class="select"><select id="dCard"></select></div>
+      </div>
       <fieldset class="ticks" id="dClaims">
         <legend>Cashback to claim</legend>
         <div class="ticks" id="dClaimList"></div>
@@ -799,6 +812,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
               <option value="photo">With a photo</option>
               <option value="nophoto">Without a photo</option>
               <option value="bank">From bank statements</option>
+              <option value="nocard" class="cards-only">With no card recorded</option>
               <option value="split" class="split-only">Split with my partner</option>
               <option value="unsettled" class="split-only">Split, not settled</option>
             </select></div>
@@ -838,6 +852,65 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
             <button type="button" data-mode="auto">Automatic</button><button type="button" data-mode="light">Light</button><button type="button" data-mode="dark">Dark</button>
           </div>
           <p class="hint">Automatic follows your iPhone's light or dark setting. The colours start as the icon you chose; the Home Screen icon itself is changed from the icon page below.</p>
+        </div>
+
+        <div class="group" id="cardsGroup">
+          <h3>Cards and ways to pay</h3>
+          <p class="hint">Add each card you pay with and what it earns. Every expense then records how it was paid, and the card's reward is worked out for you, on top of any scheme below. A discounted gift card fits here too, with the discount as its rate.</p>
+          <div id="cardList"></div>
+          <div class="actions"><button type="button" class="btn tiny" id="cardAdd">Add a card</button></div>
+          <form class="editor" id="cardEditor" hidden novalidate>
+            <h4 id="ceTitle">New card</h4>
+            <div class="field">
+              <label for="ceName">Name</label>
+              <input id="ceName" type="text" autocomplete="off" autocapitalize="words" maxlength="30">
+            </div>
+            <div class="split-row"><span class="split-k" id="ceKindLabel">It earns</span>
+              <div class="seg seg-sm" id="ceKind" role="group" aria-labelledby="ceKindLabel"><button type="button" data-kind="percent">Cashback %</button><button type="button" data-kind="points">Points</button></div></div>
+            <div class="field-stack" id="cePercent">
+              <div class="pair">
+                <div class="field"><label for="ceRate">Rate (%)</label><input id="ceRate" type="text" inputmode="decimal" autocomplete="off" maxlength="6"></div>
+                <div class="field"><label for="cePaidAs">Paid as</label><input id="cePaidAs" type="text" autocomplete="off" maxlength="20" placeholder="Cash"></div>
+              </div>
+              <p class="hint">Leave Paid as empty for cash. For a token or voucher, name it here and enter roughly what it's worth as the rate.</p>
+            </div>
+            <div class="field-stack" id="cePoints" hidden>
+              <div class="pair">
+                <div class="field"><label for="cePts">Points per £1</label><input id="cePts" type="text" inputmode="decimal" autocomplete="off" maxlength="7"></div>
+                <div class="field"><label for="ceUnit">Called</label><input id="ceUnit" type="text" autocomplete="off" maxlength="16" placeholder="points"></div>
+              </div>
+              <div class="field"><label for="cePtValue">One point is worth about (pence)</label><input id="cePtValue" type="text" inputmode="decimal" autocomplete="off" maxlength="7" placeholder="Optional"></div>
+              <p class="hint">With a value, points are shown in pounds too. Points are counted down to the whole point on each purchase.</p>
+            </div>
+            <fieldset class="ticks">
+              <legend>A different rate at some shops</legend>
+              <div class="rate-rows" id="ceRates"></div>
+              <div class="actions"><button type="button" class="btn tiny" id="ceRateAdd">Add a rate</button></div>
+              <p class="hint">Type shop names or categories with commas between, like Tesco, Groceries. The first row that matches an expense is used; everything else earns the usual rate.</p>
+            </fieldset>
+            <fieldset class="ticks">
+              <legend>Limits</legend>
+              <div class="limit-row"><label for="ceLimTxn">A purchase</label><input id="ceLimTxn" type="text" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="None"><div class="select"><select id="ceLimTxnKind" aria-label="What the limit on a purchase counts"></select></div></div>
+              <div class="limit-row"><label for="ceLimMonth">A month</label><input id="ceLimMonth" type="text" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="None"><div class="select"><select id="ceLimMonthKind" aria-label="What the monthly limit counts"></select></div></div>
+              <div class="limit-row"><label for="ceLimYear">A year</label><input id="ceLimYear" type="text" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="None"><div class="select"><select id="ceLimYearKind" aria-label="What the yearly limit counts"></select></div></div>
+              <div class="field"><label for="ceYearStart">The card's year starts in</label><div class="select"><select id="ceYearStart"></select></div></div>
+              <p class="hint">Amounts are in pounds, or in points where a limit counts points. Leave a limit empty if the card has none. Each purchase is held to the purchase limit first; what it earns then counts towards the month and the year.</p>
+            </fieldset>
+            <label class="toggle"><input type="checkbox" id="ceUsual"><span>My usual card for new expenses</span></label>
+            <p class="error" id="ceError" role="alert" hidden></p>
+            <div class="actions">
+              <button type="submit" class="btn primary" id="ceSave">Save card</button>
+              <button type="button" class="btn quiet" id="ceCancel">Cancel</button>
+              <button type="button" class="btn tiny danger" id="ceDelete">Delete card</button>
+            </div>
+            <div class="banner" id="ceDeleteConfirm" hidden>
+              <p id="ceDeleteText"></p>
+              <div class="actions">
+                <button type="button" class="btn danger" id="ceDeleteYes">Delete it</button>
+                <button type="button" class="btn quiet" id="ceDeleteNo">Keep it</button>
+              </div>
+            </div>
+          </form>
         </div>
 
         <div class="group" id="schemesGroup">
@@ -1022,6 +1095,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
               <div class="field"><label for="iIn">Money in column</label><div class="select"><select id="iIn"></select></div></div>
             </div>
             <div class="field"><label for="iBookTo">Import into</label><div class="select"><select id="iBookTo"><option value="personal">Personal book</option><option value="business">Business book</option></select></div></div>
+            <div class="field" id="iCardWrap" hidden><label for="iCard">These were paid with</label><div class="select"><select id="iCard"></select></div></div>
             <p class="hint" id="iSummary"></p>
             <p class="hint">Payments that match an expense you've already logged, or were imported before, start unticked.</p>
             <div class="actions">
@@ -1065,7 +1139,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
 
     <footer class="foot">
       <p>Everything stays on this phone: your expenses, settings and photos. Receipts are read on the phone too, so nothing is uploaded. Nothing leaves until you send an email or save a file yourself. The one exception: for a receipt in another currency, Slip looks up that day's exchange rate from Frankfurter, sending only the currency and the dates.</p>
-      <p>Cashback figures are estimates: each scheme's rate times the totals you logged. Caps are the figures you set, not ones checked with the schemes.</p>
+      <p>Cashback figures are estimates: each scheme's rate times the totals you logged. Caps are the figures you set, not ones checked with the schemes. Card rewards are estimates too: each card's rate and limits as you entered them, applied to what you logged, oldest purchase first.</p>
       <p>Slip is a personal tool, not affiliated with NX Rewards or National Express. <span id="version"></span></p>
     </footer>
   </main>
@@ -1097,7 +1171,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.10.1";
+  const VERSION = "2.11";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -1164,6 +1238,79 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   }
   function cashback(spendPence, rateBp) { return Math.round(spendPence * rateBp / 10000); }
   function rateLabel(bp) { return String(bp / 100) + "%"; }
+
+  /* ---------- cards: what each way of paying earns ----------
+     A card earns either cashback (pence; rates in hundredths of a percent) or points (whole points; rates in thousandths of a point per £1).
+     Limits come in three sizes (a purchase, a month, the card's year) and each counts either the reward or the spending that earns. */
+  const LIMIT_KEYS = ["txn", "month", "year"];
+  const num = (n) => Number(n).toLocaleString("en-GB");
+  /* the rate a card pays on one expense: the first of its shop-or-category rows that matches, else its usual rate */
+  function cardRate(card, x) {
+    if (card.special.length) {
+      const shop = looseKey(x.merchant || ""), cat = looseKey(catName(x.book, x.category));
+      for (const row of card.special) if (row.names.some((n) => { const k = looseKey(n); return !!k && (k === shop || k === cat); })) return row.rate;
+    }
+    return card.kind === "points" ? card.pts : card.rateBp;
+  }
+  function cardEarn(card, pence, rate) { return card.kind === "points" ? Math.floor(pence * rate / 100000) : Math.round(pence * rate / 10000); }
+  function cardYearOf(card, iso) { const y = Number(iso.slice(0, 4)); return Number(iso.slice(5, 7)) >= card.limits.yearStart ? y : y - 1; }
+  /* Every expense paid with one card, oldest first, with its limits applied in turn: the purchase, then the month, then the card's year. */
+  function cardLedger(card, expenses) {
+    const L = card.limits, months = new Map(), years = new Map(), rows = new Map();
+    const mine = expenses.filter((x) => x.card === card.id).sort((p, q) => (p.date < q.date ? -1 : p.date > q.date ? 1 : p.createdAt - q.createdAt));
+    const cut = (v, lim, used) => (lim.amt ? Math.min(v, Math.max(0, lim.amt - used)) : v);
+    const blank = () => ({ n: 0, spend: 0, elig: 0, got: 0, raw: 0 });
+    for (const x of mine) {
+      const mk = x.date.slice(0, 7), yk = cardYearOf(card, x.date), m = months.get(mk) || blank(), y = years.get(yk) || blank();
+      const rate = cardRate(card, x), raw = cardEarn(card, x.pence, rate);
+      let elig = x.pence;
+      if (L.txn.kind === "spend") elig = cut(elig, L.txn, 0);
+      if (L.month.kind === "spend") elig = cut(elig, L.month, m.elig);
+      if (L.year.kind === "spend") elig = cut(elig, L.year, y.elig);
+      let got = cardEarn(card, elig, rate);
+      if (L.txn.kind === "reward") got = cut(got, L.txn, 0);
+      if (L.month.kind === "reward") got = cut(got, L.month, m.got);
+      if (L.year.kind === "reward") got = cut(got, L.year, y.got);
+      for (const t of [m, y]) { t.n += 1; t.spend += x.pence; t.elig += elig; t.got += got; t.raw += raw; }
+      months.set(mk, m); years.set(yk, y); rows.set(x.id, { rate, raw, got });
+    }
+    return { rows, months, years, blank };
+  }
+  /* a reward in pence: cashback as it is, points at the value you gave them (nothing if you gave none) */
+  function cardValue(card, got) { return card.kind === "points" ? Math.round(got * card.ptValue / 1000) : got; }
+  function unitWord(card, n) { return n === 1 && /^points$/i.test(card.unit) ? "point" : card.unit; }
+  function cardRateLabel(card, rate) {
+    const r = rate == null ? (card.kind === "points" ? card.pts : card.rateBp) : rate;
+    return card.kind === "points" ? String(r / 1000) + " " + unitWord(card, r / 1000) + " per £1" : rateLabel(r);
+  }
+  function cardRewardText(card, got) {
+    if (card.kind === "points") return num(got) + " " + unitWord(card, got) + (card.ptValue ? " ≈ " + fmt(cardValue(card, got)) : "");
+    return (card.paidAs ? "≈" : "") + fmt(got) + (card.paidAs ? " in " + card.paidAs : "");
+  }
+  function limitText(card, k) {
+    const l = card.limits[k]; if (!l.amt) return "";
+    const what = l.kind === "spend" ? fmt(l.amt) + " of spending" : card.kind === "points" ? num(l.amt) + " " + unitWord(card, l.amt) : fmt(l.amt);
+    return what + (k === "txn" ? " a purchase" : k === "month" ? " a month" : " a year");
+  }
+  /* the ledgers are worked out once and kept until the expenses or settings next change */
+  let ledgerRev = 0, ledgerMemo = { rev: -1, map: null };
+  function ledgers() {
+    if (ledgerMemo.rev !== ledgerRev) ledgerMemo = { rev: ledgerRev, map: new Map(state.settings.cards.map((c) => [c.id, cardLedger(c, state.expenses)])) };
+    return ledgerMemo.map;
+  }
+  const cardById = (id) => (id ? state.settings.cards.find((c) => c.id === id) : undefined);
+  /* what one saved expense earned on its card, or null when no card is recorded for it */
+  function cardEarned(x) {
+    const card = cardById(x.card); if (!card) return null;
+    const r = ledgers().get(card.id).rows.get(x.id);
+    return r ? { card, rate: r.rate, raw: r.raw, got: r.got } : null;
+  }
+  /* estimated card rewards for one month, in pounds, across every card */
+  function monthCardValue(key) {
+    let t = 0;
+    for (const card of state.settings.cards) { const m = ledgers().get(card.id).months.get(key); if (m) t += cardValue(card, m.got); }
+    return t;
+  }
 
   /* one scheme's month: what has been sent or confirmed, and what is still to claim */
   function schemeTally(expenses, sc, month, skipId) {
@@ -1336,7 +1483,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     const known = matchBuiltIn(lines).filter((s) => !seen.has(s.toLowerCase()));
     return { shops: own.concat(known), pence: parseTotal(lines), date: parseDate(lines.join("\n"), today || todayISO()), guess: headerGuess(lines) };
   }
-  window.NXC = { parseReceiptText, version: VERSION };   // lets a misread receipt be checked from the console
+  window.NXC = { parseReceiptText, version: VERSION, cardLedger, normCard: (d) => normCard(d, new Set()) };   // lets a misread receipt be checked from the console
 
   /* ---------- stored data ---------- */
   function normShops(list) {
@@ -1418,6 +1565,40 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
       body: typeof d.body === "string" ? d.body.slice(0, 2000) : "",
     };
   }
+  function normCard(d, taken) {
+    if (!d || typeof d !== "object") return null;
+    const name = cleanName(d.name, 30); if (!name) return null;
+    const id = typeof d.id === "string" && /^[a-z0-9-]{1,30}$/.test(d.id) && !taken.has(d.id) ? d.id : uniqueId(slug(name), taken);
+    taken.add(id);
+    const kind = d.kind === "points" ? "points" : "percent", rateMax = kind === "points" ? 100000 : 10000;
+    const int = (v, max) => (Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v) : 0);
+    const src = d.limits && typeof d.limits === "object" ? d.limits : {};
+    const limits = { yearStart: Number.isInteger(src.yearStart) && src.yearStart >= 1 && src.yearStart <= 12 ? src.yearStart : 1 };
+    for (const k of LIMIT_KEYS) {
+      const l = src[k] && typeof src[k] === "object" ? src[k] : {};
+      limits[k] = { amt: int(l.amt, 1e9), kind: l.kind === "spend" ? "spend" : "reward" };
+    }
+    const special = [];
+    for (const r of Array.isArray(d.special) ? d.special : []) {
+      if (!r || typeof r !== "object") continue;
+      const names = (Array.isArray(r.names) ? r.names : []).map((n) => cleanName(n, 60)).filter(Boolean).slice(0, 30);
+      if (names.length) special.push({ names, rate: int(r.rate, rateMax) });
+    }
+    return {
+      id, name, kind,
+      rateBp: kind === "percent" ? int(d.rateBp, 10000) : 0,
+      pts: kind === "points" ? int(d.pts, 100000) : 0,
+      ptValue: kind === "points" ? int(d.ptValue, 100000) : 0,
+      unit: kind === "points" ? cleanName(d.unit, 16) || "points" : "points",
+      paidAs: kind === "percent" ? cleanName(d.paidAs, 20) : "",
+      special: special.slice(0, 8), limits,
+    };
+  }
+  function normCards(list) {
+    const taken = new Set(), out = [];
+    for (const d of Array.isArray(list) ? list : []) { const c = normCard(d, taken); if (c) out.push(c); }
+    return out.slice(0, 12);
+  }
   function normSchemes(list) {
     const taken = new Set(), out = [];
     for (const d of Array.isArray(list) ? list : []) { const sc = normScheme(d, taken); if (sc) out.push(sc); }
@@ -1429,8 +1610,11 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
       version: 2, book: "personal", useShortcut: false, sendNow: false, splitting: true, shops: [],
       cats: { personal: makeCats(DEFAULT_CATS.personal), business: makeCats(DEFAULT_CATS.business) },
       shopCats: {}, schemes: [nxScheme()], bankMaps: {}, lastBackupAt: 0, budgets: { personal: 0, business: 0 }, partner: { name: "Partner", lastSettledAt: 0 },
+      cards: [], usualCard: "",
     };
     if (!d || typeof d !== "object") return s;
+    s.cards = normCards(d.cards);
+    if (typeof d.usualCard === "string" && s.cards.some((c) => c.id === d.usualCard)) s.usualCard = d.usualCard;
     if (d.book === "business") s.book = "business";
     if (typeof d.useShortcut === "boolean") s.useShortcut = d.useShortcut;
     if (typeof d.sendNow === "boolean") s.sendNow = d.sendNow;
@@ -1453,7 +1637,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     return s;
   }
 
-  function normExpense(d, schemeIds) {
+  function normExpense(d, schemeIds, cardIds) {
     if (!d || typeof d !== "object" || !validISO(d.date) || typeof d.id !== "string" || !d.id) return null;
     if (!Number.isFinite(d.pence) || d.pence <= 0) return null;
     const book = d.book === "business" ? "business" : "personal";
@@ -1476,12 +1660,13 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
       claims,
       split: normSplit(d.split, Math.round(d.pence)),
       fx: normFx(d.fx),
+      card: typeof d.card === "string" && cardIds && cardIds.has(d.card) ? d.card : "",
     };
   }
   function normExpenses(list, settings) {
-    const ids = new Set(settings.schemes.map((sc) => sc.id)), seen = new Set(), out = [];
+    const ids = new Set(settings.schemes.map((sc) => sc.id)), cardIds = new Set(settings.cards.map((c) => c.id)), seen = new Set(), out = [];
     for (const item of Array.isArray(list) ? list : []) {
-      const x = normExpense(item, ids); if (!x || seen.has(x.id)) continue;
+      const x = normExpense(item, ids, cardIds); if (!x || seen.has(x.id)) continue;
       if (!settings.cats[x.book].some((c) => c.id === x.category)) x.category = "other";
       seen.add(x.id); out.push(x);
     }
@@ -1548,7 +1733,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     openId: null, confirmDeleteId: null,
     draft: null,
     pendingRestore: null,
-    editScheme: null, confirmSchemeDelete: false,
+    editScheme: null, confirmSchemeDelete: false, editCard: null, confirmCardDelete: false, cardForm: null,
     editCat: null, confirmCatDelete: null, reportPick: null, imp: null, tab: "add", settingsOpen: false,
     search: { q: "", scope: "book", show: "all" }, searchOpen: false, view: "list", calDay: null, confirmSettle: false,
   };
@@ -1565,8 +1750,9 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   function rememberCat(b, shop, cat) { const k = looseKey(shop || ""); if (k) state.settings.shopCats[b + "|" + k] = cat; }
 
   let askedPersist = false;
-  function saveSettings() { if (!LS.set("nxe.settings", state.settings)) toast("This browser isn't keeping data, so the change wasn't saved."); }
+  function saveSettings() { ledgerRev += 1; if (!LS.set("nxe.settings", state.settings)) toast("This browser isn't keeping data, so the change wasn't saved."); }
   function saveExpenses() {
+    ledgerRev += 1;
     if (!LS.set("nxe.expenses", state.expenses)) { toast("This browser isn't keeping data, so the change wasn't saved."); return false; }
     if (!askedPersist && navigator.storage && navigator.storage.persist) { askedPersist = true; navigator.storage.persist().catch(() => {}); }
     return true;
@@ -1760,11 +1946,44 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   function budgetLevel(spend, budget) { return !(budget > 0) ? "ok" : spend > budget ? "over" : spend >= budget * 0.8 ? "near" : "ok"; }
   function listWords(names) { return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]; }
 
+  /* one card's month: what it earned, how far through its limits it is */
+  function cardBlock(card, ym, month) {
+    const led = ledgers().get(card.id), L = card.limits, m = led.months.get(ym) || led.blank(), y = led.years.get(cardYearOf(card, ym + "-01")) || led.blank();
+    const usedOf = (t, lim) => (lim.kind === "spend" ? t.elig : t.got);
+    const show = (lim, v) => (lim.kind === "spend" ? fmt(v) : card.kind === "points" ? num(v) + " " + unitWord(card, v) : fmt(v));
+    const mUsed = usedOf(m, L.month), yUsed = usedOf(y, L.year), notes = [];
+    let level = "ok";
+    const worse = (lv) => { if (lv === "over" || (lv === "near" && level === "ok")) level = lv; };
+    let meter = null;
+    if (L.month.amt) {
+      worse(levelFor(mUsed, L.month.amt));
+      meter = el("div", { class: "meter", role: "img", "aria-label": show(L.month, mUsed) + " of the monthly limit of " + show(L.month, L.month.amt) },
+        el("i", { class: "m-sent", style: "width:" + Math.min(100, mUsed / L.month.amt * 100).toFixed(2) + "%" }));
+      notes.push(mUsed >= L.month.amt ? "This month's limit is reached: more on this card earns nothing until next month."
+        : L.month.kind === "spend" ? fmt(L.month.amt - mUsed) + " more spending earns this month." : show(L.month, L.month.amt - mUsed) + " left to earn this month.");
+    }
+    if (L.year.amt) {
+      worse(levelFor(yUsed, L.year.amt));
+      notes.push(yUsed >= L.year.amt ? "The yearly limit is reached." : "Card year so far: " + show(L.year, yUsed) + " of " + show(L.year, L.year.amt) + (L.year.kind === "spend" ? " of spending." : "."));
+    }
+    if (m.raw > m.got) notes.push("Limits held back " + cardRewardText(card, m.raw - m.got) + " this month.");
+    const points = card.kind === "points";
+    const big = points ? num(m.got) + " " + unitWord(card, m.got) : (card.paidAs ? "≈" : "") + fmt(m.got);
+    const of = points ? (card.ptValue ? "≈ " + fmt(cardValue(card, m.got)) : "this month") : card.paidAs ? "in " + card.paidAs : "cashback";
+    return el("div", { class: "cb card-cb", "data-level": level, "data-card": card.id },
+      el("div", { class: "cb-head" }, el("b", null, card.name), el("span", null, cardRateLabel(card) + (card.special.length ? ", more at some shops" : ""))),
+      el("p", { class: "cb-num" }, el("span", { class: "cb-big" }, big), el("span", { class: "hero-of" }, of)),
+      meter,
+      el("p", { class: "cb-lines" }, "×" + m.n + "   ·   " + fmt(m.spend) + " paid with it in " + month),
+      notes.length ? el("p", { class: "cb-note" }, notes.join(" ")) : null);
+  }
   function renderCash() {
-    const schemes = state.settings.schemes, ym = todayISO().slice(0, 7), month = monthName(ym);
-    $("cash").hidden = !schemes.length;
+    const schemes = state.settings.schemes, cards = state.settings.cards, ym = todayISO().slice(0, 7), month = monthName(ym);
+    $("cash").hidden = !schemes.length && !cards.length;
     $("cashTitle").textContent = "Cashback in " + month;
-    $("cashList").replaceChildren(...schemes.map((sc) => {
+    const both = cards.length > 0 && schemes.length > 0;
+    const top = [both ? el("h3", { class: "cash-group" }, "From your cards") : null].concat(cards.map((c) => cardBlock(c, ym, month)), both ? el("h3", { class: "cash-group" }, "From schemes") : null);
+    $("cashList").replaceChildren(...top.filter(Boolean), ...schemes.map((sc) => {
       const t = schemeTally(state.expenses, sc, ym), hasCap = sc.capPence > 0, level = levelFor(t.cb, sc.capPence);
       const waiting = state.expenses.filter((x) => x.claims.some((c) => c.scheme === sc.id && c.status !== "sent")).length;
       const sentWord = sc.claimBy === "email" ? "Sent" : "Confirmed", readyWord = sc.claimBy === "email" ? "To send" : "Pending";
@@ -1873,6 +2092,9 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     const meta = [ukDate(x.date), fmt(x.pence), catName(x.book, x.category)];
     if (x.vatPence) meta.push("VAT " + fmt(x.vatPence));
     kids.push(el("p", { class: "p-meta" }, meta.join("  ·  ")));
+    const earned = cardEarned(x);
+    if (earned) kids.push(el("p", { class: "p-card" }, "Paid with " + earned.card.name + ": earns " + cardRewardText(earned.card, earned.got) +
+      (earned.got < earned.raw ? ". The card's limit held it back; without it, " + cardRewardText(earned.card, earned.raw) : "") + "."));
     if (x.fx) kids.push(el("p", { class: "p-fx" }, fxLine(x) + (x.fx.via === "day" ? " ≈ marks amounts converted at the day's rate. Edit to enter what was actually charged." : "")));
     if (x.note) kids.push(el("p", { class: "p-note" }, x.note));
     if (x.source === "bank") kids.push(el("p", { class: "hint" }, "Added from a bank statement."));
@@ -1915,12 +2137,13 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
       if (show === "photo" && !x.photos) return false;
       if (show === "nophoto" && x.photos) return false;
       if (show === "bank" && x.source !== "bank") return false;
+      if (show === "nocard" && (cardById(x.card) || (splitOn() && x.split && x.split.by === "partner"))) return false;
       if (show === "split" && splitOn() && !x.split) return false;
       if (show === "unsettled" && splitOn() && !(x.split && !x.split.settled)) return false;
       if (!terms.length) return true;
       const ym = x.date.slice(0, 7);
       const hay = [x.merchant, x.note, catName(x.book, x.category), bookName(x.book), monthName(ym), monthName(ym).slice(0, 3), ukDate(x.date)]
-        .concat(x.claims.map((c) => (schemeById(c.scheme) || {}).name || "")).join(" \n ").toLowerCase();
+        .concat(x.claims.map((c) => (schemeById(c.scheme) || {}).name || ""), (cardById(x.card) || {}).name || "").join(" \n ").toLowerCase();
       return terms.every((t) => termMatches(x, t, hay));
     }).sort((p, q2) => (p.date < q2.date ? 1 : p.date > q2.date ? -1 : q2.createdAt - p.createdAt));
   }
@@ -2074,6 +2297,22 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
           (sc.claimBy === "email" ? ", claimed by email" : ", tracked only") + (sc.autoBooks.length ? "" : ", ticked by hand")),
         el("button", { type: "button", class: "btn tiny", "aria-label": "Edit " + sc.name, onclick: () => openSchemeEditor(sc.id) }, "Edit")))
       : [el("p", { class: "hint" }, "No schemes yet.")]));
+    $("cardList").replaceChildren(...(s.cards.length ? s.cards.map((c) =>
+      el("div", { class: "shop-row" },
+        el("b", null, c.name + (s.usualCard === c.id ? " · usual card" : "")),
+        el("small", null, [cardRateLabel(c) + (c.paidAs ? " in " + c.paidAs : "")].concat(c.special.length ? [plural(c.special.length, "other rate", "other rates")] : [],
+          LIMIT_KEYS.map((k) => limitText(c, k)).filter(Boolean).map((t) => "limit " + t)).join(", ")),
+        el("button", { type: "button", class: "btn tiny", "aria-label": "Edit " + c.name, onclick: () => openCardEditor(c.id) }, "Edit")))
+      : [el("p", { class: "hint" }, "No cards yet.")]));
+    $("cardEditor").hidden = !state.editCard;
+    $("cardAdd").hidden = !!state.editCard || s.cards.length >= 12;
+    $("ceDeleteConfirm").hidden = !state.confirmCardDelete;
+    if (state.confirmCardDelete) {
+      const c = cardById(state.editCard), n = c ? state.expenses.filter((x) => x.card === c.id).length : 0;
+      $("ceDeleteText").textContent = c ? "Delete " + c.name + "? " + (n ? plural(n, "expense", "expenses") + " paid with it " + (n === 1 ? "stays" : "stay") + ", with no card recorded." : "No expenses were paid with it.") : "";
+    }
+    for (const o of document.querySelectorAll("#qShow .cards-only")) { o.hidden = !s.cards.length; o.disabled = !s.cards.length; }
+    if (!s.cards.length && state.search.show === "nocard") { state.search.show = "all"; $("qShow").value = "all"; }
     $("schemeEditor").hidden = !state.editScheme;
     $("schemeAdd").hidden = !!state.editScheme;
     seToggles();
@@ -2122,7 +2361,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     if (show) $("backupNudgeText").textContent = (s.lastBackupAt ? "Your last backup was " + days + " days ago." : "You haven't made a backup yet.") +
       " Your expenses are kept only on this phone, so a backup file keeps them safe if its storage is ever cleared.";
   }
-  function renderAll() { renderBooks(); renderMini(); renderSlip(); renderCash(); renderSplitCard(); renderList(); renderReport(); renderSettings(); renderNudge(); if (state.draft) renderDraft(); }
+  function renderAll() { ledgerRev += 1; renderBooks(); renderMini(); renderSlip(); renderCash(); renderSplitCard(); renderList(); renderReport(); renderSettings(); renderNudge(); if (state.draft) renderDraft(); }
 
   /* ---------- the report ---------- */
   function monthTotal(b, key) { let t = 0; for (const x of state.expenses) if (x.book === b && x.date.slice(0, 7) === key) t += spendOf(x); return t; }
@@ -2188,12 +2427,24 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     for (let m = 1; m <= Number(state.month.slice(5, 7)); m++) keys.push(y + "-" + pad(m));
     const inYear = state.expenses.filter((x) => x.book === b && x.date.slice(0, 4) === y && x.date.slice(0, 7) <= state.month);
     const spent = inYear.reduce((a, x) => a + spendOf(x), 0), vat = inYear.reduce((a, x) => a + x.vatPence, 0);
-    const cb = keys.reduce((a, k) => a + monthCashback(k), 0);
+    const cb = keys.reduce((a, k) => a + monthCashback(k), 0), cards = state.settings.cards.length;
     const tile = (label, value) => el("div", { class: "tile" }, el("span", null, label), el("b", null, value));
     return el("div", { class: "tiles" },
       tile("Spent, " + bookName(b), fmt(spent)),
       b === "business" ? tile("VAT included", fmt(vat)) : null,
-      state.settings.schemes.length ? tile("Cashback, all books", fmt(cb)) : null);
+      cards ? tile("Card rewards, all books", fmt(keys.reduce((a, k) => a + monthCardValue(k), 0))) : null,
+      state.settings.schemes.length ? tile(cards ? "Scheme cashback, all books" : "Cashback, all books", fmt(cb)) : null);
+  }
+  /* the cards used in one book's month: how much went on each and what it earned */
+  function cardsUsed(rows) {
+    const by = new Map();
+    for (const x of rows) {
+      const e = cardEarned(x); if (!e) continue;
+      const t = by.get(e.card.id) || { card: e.card, n: 0, p: 0, got: 0 };
+      t.n += 1; t.p += x.pence; t.got += e.got; by.set(e.card.id, t);
+    }
+    const list = [...by.values()].sort((p, q) => q.p - p.p);
+    return list.length ? el("div", { class: "shops-top cards-top" }, list.map((t) => el("div", null, el("span", null, t.card.name), el("small", null, "×" + t.n + " · " + fmt(t.p)), el("b", null, cardRewardText(t.card, t.got))))) : null;
   }
   function renderReport() {
     const det = $("report"), b = book(), month = monthName(state.month), key = state.month;
@@ -2204,9 +2455,11 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
       sec("Where it went in " + month,
         ...(rows.length || catsOf(b).some((c) => c.budgetPence) ? categoryBars(b, rows) : [el("p", { class: "hint" }, "Nothing in the " + bookName(b) + " book for " + month + " yet.")])),
       rows.length ? sec("Top shops in " + month, topShops(rows)) : null,
+      cardsUsed(rows) ? sec("Paid with, in " + month, cardsUsed(rows)) : null,
       sec("The last six months", ...trendChart(b)),
       sec(key.slice(0, 4) + " so far, to the end of " + month, yearTiles(b),
-        state.settings.schemes.length ? el("p", { class: "hint" }, "Cashback is an estimate: each scheme's rate times the totals logged, held to its monthly cap.") : null));
+        state.settings.schemes.length ? el("p", { class: "hint" }, "Cashback is an estimate: each scheme's rate times the totals logged, held to its monthly cap.") : null,
+        state.settings.cards.length ? el("p", { class: "hint" }, "Card rewards are estimates from each card's rate and limits. Points count in pounds only where you gave them a value.") : null));
   }
 
   /* ---------- spreadsheet export ---------- */
@@ -2257,6 +2510,9 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     const schemes = state.settings.schemes, money = (p) => (p / 100).toFixed(2);
     const head = ["Date", "Book", "Shop", "Category", "Total (£)", "VAT (£)", "Note", "Source", "Photo"];
     for (const sc of schemes) head.push(sc.name + " cashback (£)", sc.name + " status");
+    const cards = state.settings.cards, anyPoints = cards.some((c) => c.kind === "points");
+    if (cards.length) head.push("Paid with", "Card reward (£)");
+    if (anyPoints) head.push("Card points");
     head.push("Currency", "Amount in currency", "Converted by", "Rate (£ per unit)", "Rate date");
     if (splitOn()) head.push("Split", "Paid by", "Partner's share (£)", "Settled");
     const lines = [head.map((h) => csvCell(h, true)).join(",")];
@@ -2266,6 +2522,11 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
       for (const sc of schemes) {
         const c = x.claims.find((k) => k.scheme === sc.id);
         cells.push(c ? money(cashback(x.pence, sc.rateBp)) : "", c ? (c.status === "sent" ? (sc.claimBy === "email" ? "Sent" : "Confirmed") : (sc.claimBy === "email" ? "To send" : "Pending")) : "");
+      }
+      if (cards.length) {
+        const e = cardEarned(x), pts = e && e.card.kind === "points";
+        cells.push(e ? csvCell(e.card.name, true) : "", e && (!pts || e.card.ptValue) ? money(cardValue(e.card, e.got)) : "");
+        if (anyPoints) cells.push(pts ? String(e.got) : "");
       }
       const f = x.fx;
       cells.push(f ? f.cur : "GBP", f ? plainCur(f.amt, f.cur) : money(x.pence),
@@ -2379,6 +2640,8 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     if (!split) { toast("That file doesn't look like a bank statement CSV, so nothing was imported.", 6000); return; }
     const imp = { ...split, name: file.name, book: book(), ticked: null };
     const saved = state.settings.bankMaps[headerSig(imp)];
+    /* a statement comes from one account: start on the card chosen for this bank's layout last time, else the usual card */
+    imp.card = saved && typeof saved === "object" && typeof saved.card === "string" && (saved.card === "" || cardById(saved.card)) ? saved.card : state.settings.usualCard;
     imp.map = saved && typeof saved === "object" ? { ...guessMap(imp.headers, imp.body), ...saved } : guessMap(imp.headers, imp.body);
     state.imp = imp; buildImport(true); renderImport();
     $("importPanel").scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
@@ -2418,6 +2681,11 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     const fill = (id, v, extra) => { const s = $(id); s.replaceChildren(...(extra ? [el("option", { value: "-1" }, extra)] : []), ...opts.map((o) => o.cloneNode(true))); s.value = String(v); };
     fill("iDate", imp.map.date, "Choose"); fill("iDesc", imp.map.desc, "Choose"); fill("iAmount", imp.map.amount, "Choose"); fill("iOut", imp.map.out, "Choose"); fill("iIn", imp.map.inn, "None");
     $("iMode").value = imp.map.mode; $("iOrder").value = imp.map.order; $("iBookTo").value = imp.book;
+    const cards = state.settings.cards;
+    $("iCardWrap").hidden = !cards.length;
+    if (!cardById(imp.card)) imp.card = "";
+    $("iCard").replaceChildren(...cards.map((c) => el("option", { value: c.id }, c.name)), el("option", { value: "" }, "Not recorded"));
+    $("iCard").value = imp.card;
     $("iAmtSingle").hidden = imp.map.mode === "split"; $("iAmtSplit").hidden = imp.map.mode !== "split";
     const items = imp.items, n = imp.ticked.size, total = items.filter((it) => imp.ticked.has(it.key)).reduce((a, it) => a + it.pence, 0);
     $("iTitle").textContent = imp.name;
@@ -2457,10 +2725,10 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     const added = sel.map((it, i) => ({
       id: "b" + now.toString(36) + i.toString(36) + Math.random().toString(36).slice(2, 5), book: b, date: it.date, pence: it.pence,
       merchant: it.merchant.slice(0, 80), category: hintCat(state.settings, b, it.merchant), note: ("Bank: " + it.desc).slice(0, 300), vatPence: 0,
-      source: "bank", bankKey: it.key, createdAt: now + i, photos: 0, claims: [],
+      source: "bank", bankKey: it.key, createdAt: now + i, photos: 0, claims: [], card: cardById(imp.card) ? imp.card : "",
     }));
     state.expenses = state.expenses.concat(added);
-    const maps = { ...state.settings.bankMaps, [headerSig(imp)]: imp.map }, keys = Object.keys(maps);
+    const maps = { ...state.settings.bankMaps, [headerSig(imp)]: { ...imp.map, card: cardById(imp.card) ? imp.card : "" } }, keys = Object.keys(maps);
     while (keys.length > 10) delete maps[keys.shift()];
     state.settings.bankMaps = maps;
     if (!saveExpenses()) { state.expenses = state.expenses.slice(0, state.expenses.length - added.length); return; }
@@ -2866,7 +3134,24 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     renderSplitDraft();
   }
 
+  /* the card this draft would be saved with: none when there are no cards, or when your partner paid */
+  function draftCard(d) {
+    if (splitOn() && d.split.on && d.split.by === "partner") return null;
+    return cardById(d.card) || null;
+  }
+  function renderDraftCard() {
+    const d = state.draft; if (!d) return;
+    const cards = state.settings.cards, sel = $("dCard"), sig = cards.map((c) => c.id + "=" + c.name + "=" + cardRateLabel(c)).join("|");
+    $("dCardWrap").hidden = !cards.length || (splitOn() && d.split.on && d.split.by === "partner");
+    if (sel.dataset.sig !== sig) {
+      sel.replaceChildren(...cards.map((c) => el("option", { value: c.id }, c.name + " · " + cardRateLabel(c))), el("option", { value: "" }, "Cash or something else"));
+      sel.dataset.sig = sig;
+    }
+    if (!cardById(d.card)) d.card = "";
+    sel.value = d.card;
+  }
   function renderSplitDraft() {
+    renderDraftCard();
     const d = state.draft; if (!d) return;
     $("dSplit").hidden = !splitOn();
     if (!splitOn()) return;
@@ -3032,6 +3317,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
       raw: "", hits: [], guess: "", dateUnsure: false, ticks: {}, tickTouched: new Set(), catTouched: !!x,
       split: x && x.split ? { on: true, by: x.split.by, mode: x.split.mode, items: x.split.items.map((it) => ({ ...it })) } : { on: false, by: "me", mode: "half", items: [] },
       from,
+      card: x ? x.card : state.settings.usualCard,
       cur: x && x.fx ? x.fx.cur : HOME, chargedCur: x && x.fx && x.fx.charged ? x.fx.charged.cur : HOME, rates: {}, curFromReceipt: false, curTouched: !!(x && x.fx),
     };
     const dd = state.draft;
@@ -3126,10 +3412,19 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   function renderProjection() {
     const d = state.draft, p = $("projection"); if (!d) return;
     const pence = draftMoney(d).pence, date = $("dDate").value;
-    const ticked = state.settings.schemes.filter((sc) => d.ticks[sc.id]);
-    if (!pence || !validISO(date) || !ticked.length) { p.textContent = ""; p.hidden = true; return; }
+    const ticked = state.settings.schemes.filter((sc) => d.ticks[sc.id]), card = draftCard(d);
+    if (!pence || !validISO(date) || (!ticked.length && !card)) { p.textContent = ""; p.hidden = true; return; }
     const key = date.slice(0, 7), parts = [];
     let level = "ok";
+    if (card) {
+      /* what this purchase would earn, placed among the card's other purchases so its limits are counted */
+      const prev = d.editId ? state.expenses.find((x) => x.id === d.editId) : null;
+      const px = { id: "~draft", card: card.id, date, pence, merchant: $("dMerchant").value, book: d.book, category: $("dCat").value, createdAt: prev ? prev.createdAt : Date.now() };
+      const r = cardLedger(card, state.expenses.filter((x) => x.id !== d.editId).concat(px)).rows.get(px.id);
+      let text = card.name + ": earns " + cardRewardText(card, r.got) + " at " + cardRateLabel(card, r.rate) + ".";
+      if (r.got < r.raw) { text += " The card's limit holds it back; without it, " + cardRewardText(card, r.raw) + "."; level = r.got ? "near" : "over"; }
+      parts.push(text);
+    }
     for (const sc of ticked) {
       const t = schemeTally(state.expenses, sc, key, d.editId), after = cashback(t.spend + pence, sc.rateBp);
       let text = sc.name + ": adds " + fmt(cashback(pence, sc.rateBp)) + " cashback.";
@@ -3335,7 +3630,9 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
       split = { by: sp.by, mode: sp.mode, share, items, settled: !!(was && was.settled && was.share === share && was.by === sp.by), settledAt: was && was.settled && was.share === share && was.by === sp.by ? was.settledAt : 0 };
       if (d.cur !== HOME) split.shareFx = shareUnits;
     }
+    const paidWith = draftCard(d);
     const rec = {
+      card: paidWith ? paidWith.id : "",
       id, book: b, date, merchant, pence, category, note: cleanName($("dNote").value, 300), vatPence: vat || 0,
       source: prev ? prev.source : d.photos.length ? "receipt" : "manual", bankKey: prev ? prev.bankKey : "",
       createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(), photos, claims, split, fx: money.fx ? normFx(money.fx) : null,
@@ -3366,6 +3663,114 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     state.settings.shops = normShops(rest.concat({ name, aliases }));
     $("sShopNew").value = ""; $("sShopAlias").value = "";
     saveSettings(); renderSettings(); if (state.draft) renderDraft();
+  }
+
+  /* cards */
+  const LIM_IDS = { txn: "ceLimTxn", month: "ceLimMonth", year: "ceLimYear" };
+  function ceError(msg) { const e = $("ceError"); e.textContent = msg; e.hidden = !msg; }
+  function drawCardKind() {
+    const f = state.cardForm; if (!f) return;
+    const points = f.kind === "points";
+    for (const btn of $("ceKind").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.kind === f.kind));
+    $("cePercent").hidden = points; $("cePoints").hidden = !points;
+    for (const k of LIMIT_KEYS) {
+      const sel = $(LIM_IDS[k] + "Kind"), keep = sel.value || "reward";
+      sel.replaceChildren(el("option", { value: "reward" }, points ? "points" : "cashback"), el("option", { value: "spend" }, "spending"));
+      sel.value = keep;
+    }
+    for (const lab of $("ceRates").querySelectorAll("label[data-rate]")) lab.textContent = points ? "Points per £1" : "Rate (%)";
+  }
+  function drawCardRates() {
+    const f = state.cardForm; if (!f) return;
+    $("ceRates").replaceChildren(...f.special.map((row, i) => el("div", { class: "rate-row" },
+      el("div", { class: "field" }, el("label", { for: "ceRateNames" + i }, "Shops or categories"),
+        el("input", { type: "text", id: "ceRateNames" + i, value: row.names, maxlength: "600", autocomplete: "off", autocapitalize: "words", oninput: (e) => { row.names = e.target.value; } })),
+      el("div", { class: "field" }, el("label", { for: "ceRateVal" + i, "data-rate": "" }, f.kind === "points" ? "Points per £1" : "Rate (%)"),
+        el("input", { type: "text", id: "ceRateVal" + i, value: row.rate, maxlength: "7", inputmode: "decimal", autocomplete: "off", oninput: (e) => { row.rate = e.target.value; } })),
+      el("button", { type: "button", class: "btn tiny", "aria-label": "Remove this rate", onclick: () => { f.special.splice(i, 1); drawCardRates(); } }, "Remove"))));
+    $("ceRateAdd").hidden = f.special.length >= 8;
+  }
+  function openCardEditor(id) {
+    const c = id === "new" ? null : cardById(id), s = state.settings;
+    state.editCard = c ? c.id : "new"; state.confirmCardDelete = false;
+    const v = c || normCard({ name: "New", kind: "percent", rateBp: 100 }, new Set());
+    const plain = (n) => String(n).replace(/\.0+$/, "");
+    state.cardForm = { kind: v.kind, special: v.special.map((r) => ({ names: r.names.join(", "), rate: plain(v.kind === "points" ? r.rate / 1000 : r.rate / 100) })) };
+    $("ceTitle").textContent = c ? "Edit " + c.name : "New card";
+    $("ceName").value = c ? c.name : "";
+    $("ceRate").value = v.kind === "percent" ? plain(v.rateBp / 100) : "1"; $("cePaidAs").value = v.paidAs;
+    $("cePts").value = v.kind === "points" ? plain(v.pts / 1000) : "1"; $("ceUnit").value = v.unit === "points" ? "" : v.unit;
+    $("cePtValue").value = v.ptValue ? plain(v.ptValue / 1000) : "";
+    $("ceYearStart").replaceChildren(...MONTHS.map((m, i) => el("option", { value: String(i + 1) }, m)));
+    $("ceYearStart").value = String(v.limits.yearStart);
+    drawCardKind(); drawCardRates();
+    for (const k of LIMIT_KEYS) {
+      const l = v.limits[k];
+      $(LIM_IDS[k]).value = !l.amt ? "" : l.kind === "reward" && v.kind === "points" ? String(l.amt) : (l.amt / 100).toFixed(2);
+      $(LIM_IDS[k] + "Kind").value = l.kind;
+    }
+    $("ceUsual").checked = c ? s.usualCard === c.id : !s.cards.length;
+    $("ceDelete").hidden = !c;
+    ceError("");
+    go("settings", { scroll: false });
+    renderSettings();
+    $("cardEditor").scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+    $("ceName").focus({ preventScroll: true });
+  }
+  function closeCardEditor() { state.editCard = null; state.confirmCardDelete = false; state.cardForm = null; ceError(""); renderSettings(); }
+  /* "1.5", "1,5", "2%" -> a number from 0 to max, or null */
+  function parseRate(str, max) {
+    const t = String(str).replace("%", "").replace(",", ".").trim(), v = Number(t);
+    return t !== "" && Number.isFinite(v) && v >= 0 && v <= max ? v : null;
+  }
+  function saveCard(ev) {
+    if (ev) ev.preventDefault();
+    const f = state.cardForm; if (!state.editCard || !f) return;
+    const s = state.settings, prev = state.editCard === "new" ? null : cardById(state.editCard), points = f.kind === "points";
+    const name = cleanName($("ceName").value, 30), errs = [];
+    if (!name) errs.push("Give the card a name.");
+    else if (s.cards.some((c) => c !== prev && c.name.toLowerCase() === name.toLowerCase())) errs.push("There's already a card with that name.");
+    const rate = parseRate(points ? $("cePts").value : $("ceRate").value, 100);
+    if (rate == null) errs.push(points ? "Enter the points earned per £1, like 1 or 1.5." : "Enter the rate as a percentage between 0 and 100, like 1.");
+    const worth = points && $("cePtValue").value.trim() ? parseRate($("cePtValue").value, 100) : 0;
+    if (worth == null) errs.push("Enter what one point is worth in pence, like 0.5, or leave it empty.");
+    const special = [];
+    for (const row of f.special) {
+      const names = row.names.split(",").map((n) => cleanName(n, 60)).filter(Boolean), r = parseRate(row.rate, 100);
+      if (!names.length && !String(row.rate).trim()) continue;
+      if (!names.length || r == null) { errs.push("Each extra rate needs its shops or categories, and a rate."); break; }
+      special.push({ names, rate: Math.round(r * (points ? 1000 : 100)) });
+    }
+    const limits = { yearStart: Number($("ceYearStart").value) || 1 };
+    for (const k of LIMIT_KEYS) {
+      const raw = $(LIM_IDS[k]).value.trim(), kind = $(LIM_IDS[k] + "Kind").value === "spend" ? "spend" : "reward";
+      let amt = 0;
+      if (raw) {
+        amt = kind === "reward" && points ? (/^[\d,]+$/.test(raw) ? Number(raw.replace(/,/g, "")) : null) : parsePounds(raw);
+        if (amt == null) { errs.push("Enter the limit for " + (k === "txn" ? "a purchase" : k === "month" ? "a month" : "a year") + (kind === "reward" && points ? " as a whole number of points" : " in pounds, like 15.00") + ", or leave it empty."); amt = 0; }
+      }
+      limits[k] = { amt, kind };
+    }
+    if (errs.length) { ceError(errs.join(" ")); return; }
+    const taken = new Set(s.cards.filter((c) => c !== prev).map((c) => c.id));
+    const card = normCard({
+      id: prev ? prev.id : uniqueId(slug(name), new Set(taken)), name, kind: f.kind,
+      rateBp: Math.round(rate * 100), pts: Math.round(rate * 1000), ptValue: Math.round(worth * 1000),
+      unit: $("ceUnit").value, paidAs: $("cePaidAs").value, special, limits,
+    }, taken);
+    s.cards = prev ? s.cards.map((c) => (c.id === prev.id ? card : c)) : s.cards.concat(card);
+    if ($("ceUsual").checked) s.usualCard = card.id; else if (s.usualCard === card.id) s.usualCard = "";
+    state.editCard = null; state.confirmCardDelete = false; state.cardForm = null;
+    saveSettings(); renderAll();
+    toast(prev ? card.name + " saved." : card.name + " added.");
+  }
+  function deleteCard() {
+    const c = cardById(state.editCard); if (!c) return;
+    state.settings.cards = state.settings.cards.filter((k) => k.id !== c.id);
+    if (state.settings.usualCard === c.id) state.settings.usualCard = "";
+    state.expenses = state.expenses.map((x) => (x.card === c.id ? { ...x, card: "" } : x));
+    state.editCard = null; state.confirmCardDelete = false; state.cardForm = null;
+    saveSettings(); saveExpenses(); renderAll(); toast(c.name + " deleted.");
   }
 
   /* schemes */
@@ -3615,7 +4020,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     }
     r.settings.lastBackupAt = Math.max(r.settings.lastBackupAt || 0, state.settings.lastBackupAt || 0);
     state.settings = r.settings; state.expenses = r.expenses; state.pendingRestore = null; state.openId = null;
-    state.editScheme = null; state.editCat = null; state.confirmCatDelete = null;
+    state.editScheme = null; state.editCard = null; state.confirmCardDelete = false; state.editCat = null; state.confirmCatDelete = null;
     $("restoreYes").disabled = false; $("restoreYes").textContent = "Replace what's here";
     saveSettings(); saveExpenses(); renderAll();
     toast("Restored from the backup" + (restored ? ", with " + plural(restored, "photo", "photos") : "") + "." + (failed ? " " + plural(failed, "photo", "photos") + " couldn't be read." : ""), 6000);
@@ -3704,8 +4109,16 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     for (const k of Object.keys(d.rates)) if (d.rates[k].state !== "ok") delete d.rates[k];
     refreshRates(); renderFx();
   });
-  $("dCat").addEventListener("change", () => { if (state.draft) state.draft.catTouched = true; });
+  $("dCat").addEventListener("change", () => { if (state.draft) state.draft.catTouched = true; renderProjection(); });
 
+  $("cardAdd").addEventListener("click", () => openCardEditor("new"));
+  $("cardEditor").addEventListener("submit", saveCard);
+  $("ceCancel").addEventListener("click", closeCardEditor);
+  $("ceKind").addEventListener("click", (e) => { const btn = e.target.closest("button[data-kind]"), f = state.cardForm; if (!btn || !f) return; f.kind = btn.dataset.kind; drawCardKind(); });
+  $("ceRateAdd").addEventListener("click", () => { const f = state.cardForm; if (!f || f.special.length >= 8) return; f.special.push({ names: "", rate: "" }); drawCardRates(); const i = $("ceRateNames" + (f.special.length - 1)); if (i) i.focus(); });
+  $("ceDelete").addEventListener("click", () => { state.confirmCardDelete = true; renderSettings(); });
+  $("ceDeleteNo").addEventListener("click", () => { state.confirmCardDelete = false; renderSettings(); });
+  $("ceDeleteYes").addEventListener("click", deleteCard);
   $("schemeAdd").addEventListener("click", () => openSchemeEditor("new"));
   $("schemeEditor").addEventListener("submit", saveScheme);
   $("seCancel").addEventListener("click", closeSchemeEditor);
@@ -3718,8 +4131,9 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   $("settleBtn").addEventListener("click", () => { state.confirmSettle = true; renderSplitCard(); });
   $("settleNo").addEventListener("click", () => { state.confirmSettle = false; renderSplitCard(); });
   $("settleYes").addEventListener("click", settleUp);
-  $("dSplitOn").addEventListener("change", (e) => { const d = state.draft; if (!d) return; d.split.on = e.target.checked; renderSplitDraft(); });
-  $("dSplitBy").addEventListener("click", (e) => { const btn = e.target.closest("button[data-by]"), d = state.draft; if (!btn || !d) return; d.split.by = btn.dataset.by; renderSplitDraft(); });
+  $("dSplitOn").addEventListener("change", (e) => { const d = state.draft; if (!d) return; d.split.on = e.target.checked; renderSplitDraft(); renderProjection(); });
+  $("dSplitBy").addEventListener("click", (e) => { const btn = e.target.closest("button[data-by]"), d = state.draft; if (!btn || !d) return; d.split.by = btn.dataset.by; renderSplitDraft(); renderProjection(); });
+  $("dCard").addEventListener("change", (e) => { const d = state.draft; if (!d) return; d.card = e.target.value; renderProjection(); });
   $("dSplitMode").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-mode]"), d = state.draft; if (!btn || !d) return;
     d.split.mode = btn.dataset.mode;
@@ -3763,6 +4177,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   $("iAll").addEventListener("click", () => { const imp = state.imp; if (!imp) return; imp.ticked = new Set(imp.items.map((it) => it.key)); renderImport(); });
   $("iNone").addEventListener("click", () => { const imp = state.imp; if (!imp) return; imp.ticked = new Set(); renderImport(); });
   $("iGo").addEventListener("click", doImport);
+  $("iCard").addEventListener("change", (e) => { if (state.imp) state.imp.card = e.target.value; });
   $("iCancel").addEventListener("click", () => { state.imp = null; renderImport(); });
   $("bkPhotos").checked = LS.get("nxe.bkPhotos", true) !== false;
   $("bkPhotos").addEventListener("change", (e) => LS.set("nxe.bkPhotos", e.target.checked));
@@ -3793,10 +4208,11 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => {
     if (currentView() === t.dataset.tab) window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" }); else go(t.dataset.tab);
   });
-  /* hidden look: three quick taps on the name at the top switch it on and off */
+  /* One tap on the name at the top goes home: the Add tab, at its top. Three quick taps switch the hidden look on and off. */
   let brandTaps = 0, brandTimer = 0;
   $("brand").addEventListener("click", () => {
     brandTaps += 1; clearTimeout(brandTimer);
+    if (brandTaps === 1) { if (currentView() === "add") window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" }); else go("add", { top: true }); }
     if (brandTaps < 3) { brandTimer = setTimeout(() => { brandTaps = 0; }, 500); return; }
     brandTaps = 0;
     if (!window.SlipTheme) return;
