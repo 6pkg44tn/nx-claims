@@ -432,7 +432,7 @@ input[type="text"], input[type="email"], input[type="date"], input[type="search"
 .read { font-size: var(--t-sm); color: var(--ink-2); display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
 .read[data-state="reading"]::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--ribbon); animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.25; } }
-.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.9rem; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.9rem; align-items: end; }   /* boxes line up even when one label takes two lines */
 .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .chip-btn { min-height: 36px; padding: 0.2rem 0.7rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; font-size: var(--t-sm); cursor: pointer; text-align: left; }
 .chip-btn.hit { border-color: var(--ribbon); color: var(--ribbon); font-weight: 600; }
@@ -933,6 +933,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
           <div class="field"><label for="dGiftRate">Discount (%)</label><input id="dGiftRate" type="text" inputmode="decimal" autocomplete="off" maxlength="6"></div>
           <div class="field" id="dGiftAmtWrap"><label for="dGiftAmt">Gift card paid (£)</label><input id="dGiftAmt" type="text" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="All of it"></div>
         </div>
+        <p class="hint" id="dGiftNote" hidden></p>
         <div class="field" id="dCard2Wrap" hidden>
           <label for="dCard2">The rest was paid with</label>
           <div class="select"><select id="dCard2"></select></div>
@@ -1128,8 +1129,12 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
               <p class="hint">Leave Paid as empty for cash. For a token or voucher, name it here and enter roughly what it's worth as the rate.</p>
             </div>
             <div class="field-stack" id="ceGift" hidden>
-              <div class="field"><label for="ceGiftRate">Usual discount (%)</label><input id="ceGiftRate" type="text" inputmode="decimal" autocomplete="off" maxlength="6"></div>
-              <p class="hint">What you usually save when you buy this gift card. Each expense starts on the discount you last used at that shop, and keeps the one you enter, so changing it later leaves earlier expenses alone. One entry can cover every shop, or add one per shop.</p>
+              <div class="pair">
+                <div class="field"><label for="ceGiftRate">Usual discount (%)</label><input id="ceGiftRate" type="text" inputmode="decimal" autocomplete="off" maxlength="6"></div>
+                <div class="field"><label for="ceGiftVia">Bought with</label><div class="select"><select id="ceGiftVia"></select></div></div>
+              </div>
+              <p class="hint" id="ceGiftSum" hidden></p>
+              <p class="hint">What you usually save when you buy this gift card. If you pay for it with a card that earns cashback, choose that card under Bought with and its cashback is added on top. Each expense starts on the discount you last used at that shop, and keeps what it was saved with, so later changes leave earlier expenses alone. One entry can cover every shop, or add one per shop.</p>
             </div>
             <div class="field-stack" id="cePoints" hidden>
               <div class="pair">
@@ -1159,6 +1164,21 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
               <button type="submit" class="btn primary" id="ceSave">Save card</button>
               <button type="button" class="btn quiet" id="ceCancel">Cancel</button>
               <button type="button" class="btn tiny danger" id="ceDelete">Delete card</button>
+            </div>
+            <div class="banner" id="ceApply" hidden>
+              <p id="ceApplyText"></p>
+              <div class="actions">
+                <button type="button" class="btn primary" id="ceApplyNew">New expenses only</button>
+                <button type="button" class="btn quiet" id="ceApplyAll">Earlier ones too</button>
+                <button type="button" class="btn quiet" id="ceApplyBack">Go back</button>
+              </div>
+            </div>
+            <div class="banner" id="ceApplySure" hidden>
+              <p id="ceApplySureText"></p>
+              <div class="actions">
+                <button type="button" class="btn danger" id="ceApplyYes">Yes, recalculate</button>
+                <button type="button" class="btn quiet" id="ceApplyNo">No, go back</button>
+              </div>
             </div>
             <div class="banner" id="ceDeleteConfirm" hidden>
               <p id="ceDeleteText"></p>
@@ -1398,6 +1418,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       <p>Everything stays on this phone: your expenses, settings and photos. Receipts are read on the phone too, so nothing is uploaded. Nothing leaves until you send an email or save a file yourself. The one exception: for a receipt in another currency, Slip looks up that day's exchange rate from Frankfurter, sending only the currency and the dates.</p>
       <p>Cashback figures are estimates: each scheme's rate times the totals you logged. Caps are the figures you set, not ones checked with the schemes. Card rewards are estimates too: each card's rate and limits as you entered them, applied to what you logged, oldest purchase first.</p>
       <p>Slip is a personal tool, not affiliated with NX Rewards or National Express. <span id="version"></span></p>
+      <div class="actions"><button type="button" class="btn tiny" id="updateCheck">Check for an update</button></div>
+      <p class="hint" id="updateSay" role="status" hidden></p>
     </footer>
   </main>
 </div>
@@ -1428,7 +1450,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.15";
+  const VERSION = "2.16";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -1512,7 +1534,20 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     return card.kind === "points" ? card.pts : card.rateBp;
   }
   /* a gift card's discount is whatever was entered on the expense, so later changes to the card leave old expenses alone */
-  function cardRateOn(card, x) { return card.kind === "gift" ? (Number.isFinite(x.cardRate) ? x.cardRate : card.rateBp) : cardRate(card, x); }
+  /* The rate one expense earns on a card. A gift card's discount is kept with each expense. A cashback or points card's rate is read
+     from the card, unless the expense holds a rate of its own. When a card's rate or limits are changed for new expenses only, each
+     earlier expense is given the rate it had and what it earned (cardGot, for the amount in cardGotFor), and keeps them. */
+  function cardRateOn(card, x) {
+    if (card.kind === "gift") return Number.isFinite(x.cardRate) ? x.cardRate : card.rateBp;
+    const kept = x.card === card.id ? x.cardRate : x.card2 === card.id ? x.card2Rate : null;
+    return Number.isFinite(kept) ? kept : cardRate(card, x);
+  }
+  /* what a card's reward is worth as a share of the spend, in hundredths of a percent: cashback as it is, points at the value given to them */
+  function cardCashBp(card) { return !card ? 0 : card.kind === "percent" ? card.rateBp : card.kind === "points" ? Math.round(card.pts * card.ptValue / 10000) : 0; }
+  /* a gift card's discount with the buying card's cashback on top: 4% off, then 1% back on the 96% paid, comes to 4.96% */
+  function stackBp(base, via) { return Math.round(base + via * (10000 - base) / 10000); }
+  /* the terms that decide what an expense earns on a card: its rates and its limits (not the value given to a point) */
+  function earnKey(card) { return JSON.stringify([card.kind, card.kind === "points" ? card.pts : card.rateBp, card.special, card.limits]); }
   /* How much of an expense went on one card. A gift card can cover part of a total, with the rest on a second card. */
   function cardShare(card, x) {
     const part = x.giftPence > 0 && x.giftPence < x.pence;
@@ -1531,14 +1566,20 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     for (const x of mine) {
       const mk = x.date.slice(0, 7), yk = cardYearOf(card, x.date), m = months.get(mk) || blank(), y = years.get(yk) || blank();
       const amount = cardShare(card, x), rate = cardRateOn(card, x), raw = cardEarn(card, amount, rate);
-      let elig = amount;
-      if (L.txn.kind === "spend") elig = cut(elig, L.txn, 0);
-      if (L.month.kind === "spend") elig = cut(elig, L.month, m.elig);
-      if (L.year.kind === "spend") elig = cut(elig, L.year, y.elig);
-      let got = cardEarn(card, elig, rate);
-      if (L.txn.kind === "reward") got = cut(got, L.txn, 0);
-      if (L.month.kind === "reward") got = cut(got, L.month, m.got);
-      if (L.year.kind === "reward") got = cut(got, L.year, y.got);
+      const main = x.card === card.id, keptGot = main ? x.cardGot : x.card2Got, keptFor = main ? x.cardGotFor : x.card2GotFor;
+      let elig = amount, got;
+      if (card.kind !== "gift" && Number.isFinite(keptGot) && keptFor === amount) {
+        /* an earlier expense that keeps what it earned; it still counts towards the month and the year */
+        got = keptGot; elig = raw > 0 ? Math.min(amount, Math.round(amount * got / raw)) : 0;
+      } else {
+        if (L.txn.kind === "spend") elig = cut(elig, L.txn, 0);
+        if (L.month.kind === "spend") elig = cut(elig, L.month, m.elig);
+        if (L.year.kind === "spend") elig = cut(elig, L.year, y.elig);
+        got = cardEarn(card, elig, rate);
+        if (L.txn.kind === "reward") got = cut(got, L.txn, 0);
+        if (L.month.kind === "reward") got = cut(got, L.month, m.got);
+        if (L.year.kind === "reward") got = cut(got, L.year, y.got);
+      }
       for (const t of [m, y]) { t.n += 1; t.spend += amount; t.elig += elig; t.got += got; t.raw += raw; }
       months.set(mk, m); years.set(yk, y); rows.set(x.id, { rate, raw, got, amount });
     }
@@ -1579,14 +1620,17 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const out = [];
     for (const id of [x.card, x.card2]) {
       const card = cardById(id), r = card && ledgers().get(card.id).rows.get(x.id);
-      if (r) out.push({ card, rate: r.rate, raw: r.raw, got: r.got, amount: r.amount });
+      if (!r) continue;
+      const stacked = card.kind === "gift" && id === x.card && Number.isFinite(x.giftBase) && x.giftViaBp > 0;
+      out.push({ card, rate: r.rate, raw: r.raw, got: r.got, amount: r.amount, base: stacked ? x.giftBase : 0, via: stacked ? x.giftViaBp : 0, viaName: stacked && cardById(x.giftVia) ? cardById(x.giftVia).name : "" });
     }
     return out;
   }
   function partsText(parts, total) {
     return parts.map((e, i) => (i ? "The other " + fmt(e.amount) + " with " : "Paid with ") + e.card.name + (i === 0 && parts.length > 1 ? " (" + fmt(e.amount) + ")" : "") + ": " + cardVerb(e.card) + " " + cardRewardText(e.card, e.got) +
       (e.card.kind === "gift" ? " at " + cardRateLabel(e.card, e.rate) : "") +
-      (e.got < e.raw ? ". The card's limit held it back; without it, " + cardRewardText(e.card, e.raw) : "") + ".").join(" ");
+      (e.got < e.raw ? ". The card's limit held it back; without it, " + cardRewardText(e.card, e.raw) : "") + "." +
+      (e.card.kind === "gift" && e.via ? " That is " + rateLabel(e.base) + " off the gift card and " + rateLabel(e.via) + " back from " + (e.viaName || "the card that bought it") + "." : "")).join(" ");
   }
   /* estimated card rewards for one month, in pounds, across every card */
   function monthCardValue(key) {
@@ -1785,7 +1829,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const known = matchBuiltIn(lines).filter((s) => !seen.has(s.toLowerCase()));
     return { shops: own.concat(known), pence: parseTotal(lines), date: parseDate(lines.join("\n"), today || todayISO()), guess: headerGuess(lines) };
   }
-  window.NXC = { parseReceiptText, version: VERSION, cardLedger, normCard: (d) => normCard(d, new Set()), looseKey };
+  window.NXC = { parseReceiptText, version: VERSION, cardLedger, normCard: (d) => normCard(d, new Set()), normCards, stackBp, cardCashBp, looseKey };
   /* what a receipt says was paid by gift card, when it says so: used to fill in a part-payment */
   function parseGift(text) {
     let best = 0;
@@ -1905,6 +1949,9 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     return {
       id, name, kind,
       rateBp: kind !== "points" ? int(d.rateBp, 10000) : 0,
+      /* a gift card: its own usual discount, and the rewards card it is usually bought with; rateBp is then the two stacked (see normCards) */
+      baseBp: kind === "gift" ? int(Number.isFinite(d.baseBp) ? d.baseBp : d.rateBp, 10000) : 0,
+      via: kind === "gift" && typeof d.via === "string" ? d.via.slice(0, 30) : "",
       pts: kind === "points" ? int(d.pts, 100000) : 0,
       ptValue: kind === "points" ? int(d.ptValue, 100000) : 0,
       unit: kind === "points" ? cleanName(d.unit, 16) || "points" : "points",
@@ -1915,7 +1962,14 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   function normCards(list) {
     const taken = new Set(), out = [];
     for (const d of Array.isArray(list) ? list : []) { const c = normCard(d, taken); if (c) out.push(c); }
-    return out.slice(0, 12);
+    const cards = out.slice(0, 12);
+    for (const c of cards) {
+      if (c.kind !== "gift") continue;
+      const v = cards.find((k) => k.id === c.via && k.kind !== "gift"), back = cardCashBp(v);
+      if (!back) c.via = "";
+      c.rateBp = stackBp(c.baseBp, back);
+    }
+    return cards;
   }
   function normSchemes(list) {
     const taken = new Set(), out = [];
@@ -1956,6 +2010,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     return s;
   }
 
+  const whole = (v) => (Number.isFinite(v) && v >= 0 && v <= 1e9 ? Math.round(v) : null);
   function normExpense(d, schemeIds, cardIds) {
     if (!d || typeof d !== "object" || !validISO(d.date) || typeof d.id !== "string" || !d.id) return null;
     if (!Number.isFinite(d.pence) || d.pence <= 0) return null;
@@ -1981,7 +2036,15 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       fx: normFx(d.fx),
       card: typeof d.card === "string" && cardIds && cardIds.has(d.card) ? d.card : "",
       /* for a gift card: the discount on this purchase, how much of the total it covered (0 = all of it), and what paid the rest */
-      cardRate: Number.isFinite(d.cardRate) && d.cardRate >= 0 && d.cardRate <= 10000 ? Math.round(d.cardRate) : null,
+      cardRate: Number.isFinite(d.cardRate) && d.cardRate >= 0 && d.cardRate <= 100000 ? Math.round(d.cardRate) : null,
+      /* a gift card bought with a rewards card: the gift card's own discount, the card that bought it, and that card's cashback at the time */
+      giftBase: Number.isFinite(d.giftBase) && d.giftBase >= 0 && d.giftBase <= 10000 ? Math.round(d.giftBase) : null,
+      giftVia: typeof d.giftVia === "string" && cardIds && cardIds.has(d.giftVia) ? d.giftVia : "",
+      giftViaBp: Number.isFinite(d.giftViaBp) && d.giftViaBp > 0 && d.giftViaBp <= 10000 ? Math.round(d.giftViaBp) : 0,
+      /* a rate kept for the card that paid the rest of a part-payment (cardRate does the same for the main card) */
+      card2Rate: Number.isFinite(d.card2Rate) && d.card2Rate >= 0 && d.card2Rate <= 100000 ? Math.round(d.card2Rate) : null,
+      /* what an earlier expense earned on each card, kept when the card was changed for new expenses only, and the amount that was for */
+      cardGot: whole(d.cardGot), cardGotFor: whole(d.cardGotFor), card2Got: whole(d.card2Got), card2GotFor: whole(d.card2GotFor),
       giftPence: Number.isFinite(d.giftPence) && d.giftPence > 0 && d.giftPence < d.pence ? Math.round(d.giftPence) : 0,
       card2: typeof d.card2 === "string" && d.card2 !== d.card && cardIds && cardIds.has(d.card2) ? d.card2 : "",
     };
@@ -1992,8 +2055,14 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       const x = normExpense(item, ids, cardIds); if (!x || seen.has(x.id)) continue;
       if (!settings.cats[x.book].some((c) => c.id === x.category)) x.category = "other";
       const paid = settings.cards.find((c) => c.id === x.card);
-      if (!paid || paid.kind !== "gift") { x.cardRate = null; x.giftPence = 0; x.card2 = ""; }
+      if (!paid) x.cardRate = null;
+      if (!paid || paid.kind === "gift" || x.cardGot == null || x.cardGotFor == null) { x.cardGot = null; x.cardGotFor = null; }
+      if (!paid || paid.kind !== "gift") { x.giftPence = 0; x.card2 = ""; x.giftBase = null; x.giftVia = ""; x.giftViaBp = 0; }
+      else if (x.cardRate > 10000) x.cardRate = null;
+      if (x.giftBase == null) { x.giftVia = ""; x.giftViaBp = 0; }
       if (!x.giftPence) x.card2 = "";
+      if (!x.card2) x.card2Rate = null;
+      if (!x.card2 || x.card2Got == null || x.card2GotFor == null) { x.card2Got = null; x.card2GotFor = null; }
       seen.add(x.id); out.push(x);
     }
     return out;
@@ -2059,7 +2128,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     openId: null, confirmDeleteId: null,
     draft: null,
     pendingRestore: null,
-    editScheme: null, confirmSchemeDelete: false, editCard: null, confirmCardDelete: false, cardForm: null,
+    editScheme: null, confirmSchemeDelete: false, editCard: null, confirmCardDelete: false, cardForm: null, cardApply: null,
     editCat: null, confirmCatDelete: null, reportPick: null, imp: null, tab: "add", settingsOpen: false,
     search: { q: "", scope: "book", show: "all" }, searchOpen: false, view: "list", calDay: null, confirmSettle: false,
     cash: { mode: "month", month: todayISO().slice(0, 7), year: todayISO().slice(0, 4) },
@@ -2744,7 +2813,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     $("cardList").replaceChildren(...(s.cards.length ? s.cards.map((c) =>
       el("div", { class: "shop-row" },
         el("b", null, c.name + (s.usualCard === c.id ? " · usual card" : "")),
-        el("small", null, [(c.kind === "gift" ? "Gift card, usually " : "") + cardRateLabel(c) + (c.paidAs ? " in " + c.paidAs : "")].concat(c.special.length ? [plural(c.special.length, "other rate", "other rates")] : [],
+        el("small", null, [(c.kind === "gift" ? "Gift card, usually " : "") + cardRateLabel(c) + (c.paidAs ? " in " + c.paidAs : "")].concat(c.kind === "gift" && cardById(c.via) ? ["bought with " + cardById(c.via).name] : [], c.special.length ? [plural(c.special.length, "other rate", "other rates")] : [],
           LIMIT_KEYS.map((k) => limitText(c, k)).filter(Boolean).map((t) => "limit " + t)).join(", ")),
         el("button", { type: "button", class: "btn tiny", "aria-label": "Edit " + c.name, onclick: () => openCardEditor(c.id) }, "Edit")))
       : [el("p", { class: "hint" }, "No cards yet.")]));
@@ -3598,12 +3667,31 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     sel.value = d.card;
     renderDraftGift();
   }
-  /* the discount a gift card starts on: the one last entered at this shop with this card, else the card's usual discount */
+  /* the discount a gift card starts on: the one last entered at this shop with this card, else the card's usual discount.
+     This is the gift card's own discount; cashback from the card that bought it is added on top (see giftStack). */
   function giftRateFor(card, shop) {
     const k = looseKey(shop || "");
     const last = k && state.expenses.filter((x) => x.card === card.id && Number.isFinite(x.cardRate) && looseKey(x.merchant) === k)
       .sort((p, q) => (p.date < q.date ? 1 : p.date > q.date ? -1 : q.createdAt - p.createdAt))[0];
-    return last ? last.cardRate : card.rateBp;
+    return last ? (Number.isFinite(last.giftBase) ? last.giftBase : last.cardRate) : card.baseBp;
+  }
+  /* The card a gift card was bought with, and its cashback. An expense being edited keeps what it was saved with, so a later change
+     to either card leaves it alone; a new expense takes the gift card's setting and the buying card's cashback as they stand. */
+  function giftVia(d, card) {
+    const x = d.editId ? state.expenses.find((e) => e.id === d.editId) : null;
+    if (x && x.card === card.id && Number.isFinite(x.cardRate)) return { id: x.giftVia, bp: Number.isFinite(x.giftBase) ? x.giftViaBp : 0 };
+    const v = cardById(card.via); return { id: v ? v.id : "", bp: cardCashBp(v) };
+  }
+  /* the discount typed on the form with the buying card's cashback on top; null when the discount isn't a number */
+  function giftStack(d, card) {
+    const typed = parseRate($("dGiftRate").value.trim() || String(card.baseBp / 100), 100), via = giftVia(d, card);
+    return typed == null ? null : { base: Math.round(typed * 100), via, rate: stackBp(Math.round(typed * 100), via.bp) };
+  }
+  function renderGiftNote() {
+    const d = state.draft, card = d && draftCard(d), p = $("dGiftNote"); if (!card || card.kind !== "gift") { p.hidden = true; return; }
+    const g = giftStack(d, card), v = g && cardById(g.via.id);
+    p.hidden = !g || !g.via.bp;
+    if (!p.hidden) p.textContent = (v ? "Bought with " + v.name + ": " + rateLabel(g.via.bp) + " back on what you paid for it" : "Bought with a card that gave " + rateLabel(g.via.bp) + " back") + ", so " + rateLabel(g.rate) + " off in all.";
   }
   function draftGiftPart(d) {
     /* pence paid by gift card when it covered only part of a total in pounds, else 0 */
@@ -3617,6 +3705,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     $("dGiftWrap").hidden = !gift;
     if (!gift) return;
     if (!d.giftTouched) $("dGiftRate").value = String(giftRateFor(card, $("dMerchant").value) / 100);
+    renderGiftNote();
     $("dGiftAmtWrap").hidden = d.cur !== HOME;
     const part = draftGiftPart(d), others = state.settings.cards.filter((c) => c.kind !== "gift"), sel = $("dCard2"), sig = others.map((c) => c.id + "=" + c.name).join("|");
     $("dCard2Wrap").hidden = !part;
@@ -3792,7 +3881,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       raw: "", hits: [], guess: "", dateUnsure: false, ticks: {}, tickTouched: new Set(), catTouched: !!x,
       split: x && x.split ? { on: true, by: x.split.by, mode: x.split.mode, items: x.split.items.map((it) => ({ ...it })) } : { on: false, by: "me", mode: "half", items: [] },
       from,
-      card: x ? x.card : state.settings.usualCard, card2: x ? x.card2 : "", cardTouched: !!x, giftTouched: !!(x && Number.isFinite(x.cardRate)),
+      card: x ? x.card : state.settings.usualCard, card2: x ? x.card2 : "", cardTouched: !!x, giftTouched: !!(x && Number.isFinite(x.cardRate) && (cardById(x.card) || {}).kind === "gift"),
       cur: x && x.fx ? x.fx.cur : HOME, chargedCur: x && x.fx && x.fx.charged ? x.fx.charged.cur : HOME, rates: {}, curFromReceipt: false, curTouched: !!(x && x.fx),
     };
     const dd = state.draft;
@@ -3804,7 +3893,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     itemsHint.textContent = "";
     $("dMerchant").value = x ? x.merchant : ""; $("dAmount").value = x ? (x.fx ? plainCur(x.fx.amt, x.fx.cur) : (x.pence / 100).toFixed(2)) : ""; $("dDate").value = x ? x.date : todayISO();
     $("dNote").value = x ? x.note : ""; $("dVat").value = x && x.vatPence ? (x.vatPence / 100).toFixed(2) : "";
-    $("dGiftRate").value = x && Number.isFinite(x.cardRate) ? String(x.cardRate / 100) : ""; $("dGiftAmt").value = x && x.giftPence ? (x.giftPence / 100).toFixed(2) : "";
+    $("dGiftRate").value = x && Number.isFinite(x.cardRate) ? String((Number.isFinite(x.giftBase) ? x.giftBase : x.cardRate) / 100) : ""; $("dGiftAmt").value = x && x.giftPence ? (x.giftPence / 100).toFixed(2) : "";
     if (x) for (const sc of state.settings.schemes) { d.ticks[sc.id] = x.claims.some((c) => c.scheme === sc.id); d.tickTouched.add(sc.id); }
     fillCats(d, x ? x.category : "other");
     autoFill(d);
@@ -3895,9 +3984,12 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     if (card) {
       /* what this purchase would earn, placed among the card's other purchases so its limits are counted */
       const prev = d.editId ? state.expenses.find((x) => x.id === d.editId) : null;
-      const gift = card.kind === "gift", gRate = gift ? parseRate($("dGiftRate").value.trim() || String(card.rateBp / 100), 100) : null, part = gift ? draftGiftPart(d) : 0;
+      const gift = card.kind === "gift", g = gift ? giftStack(d, card) : null, part = gift ? draftGiftPart(d) : 0;
+      /* an expense being edited keeps any rate of its own, as long as it stays on the same card */
       const px = { id: "~draft", card: card.id, date, pence, merchant: $("dMerchant").value, book: d.book, category: $("dCat").value, createdAt: prev ? prev.createdAt : Date.now(),
-        cardRate: gift && gRate != null ? Math.round(gRate * 100) : null, giftPence: part, card2: part ? d.card2 : "" };
+        cardRate: gift ? (g ? g.rate : null) : prev && prev.card === card.id ? prev.cardRate : null, giftPence: part, card2: part ? d.card2 : "",
+        cardGot: !gift && prev && prev.card === card.id ? prev.cardGot : null, cardGotFor: !gift && prev && prev.card === card.id ? prev.cardGotFor : null,
+        card2Rate: part && prev && prev.card2 === d.card2 ? prev.card2Rate : null, card2Got: part && prev && prev.card2 === d.card2 ? prev.card2Got : null, card2GotFor: part && prev && prev.card2 === d.card2 ? prev.card2GotFor : null };
       const others = state.expenses.filter((x) => x.id !== d.editId).concat(px);
       for (const c of [card, part ? cardById(d.card2) : null]) {
         if (!c) continue;
@@ -4094,11 +4186,11 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       else if (units && a > units) errs.push(partnerName() + "'s share can't be more than the total.");
     }
     const payCard = draftCard(d), payGift = !!payCard && payCard.kind === "gift";
-    let giftRate = null, giftPart = 0;
+    let gift = null, giftPart = 0;
     if (payGift) {
-      const rawRate = $("dGiftRate").value.trim(), rawAmt = d.cur === HOME ? $("dGiftAmt").value.trim() : "";
-      giftRate = rawRate ? parseRate(rawRate, 100) : payCard.rateBp / 100;
-      if (giftRate == null) errs.push("Enter the gift card's discount as a percentage, like 4, or leave it empty.");
+      const rawAmt = d.cur === HOME ? $("dGiftAmt").value.trim() : "";
+      gift = giftStack(d, payCard);
+      if (gift == null) errs.push("Enter the gift card's discount as a percentage, like 4, or leave it empty.");
       if (rawAmt) {
         const a = parsePounds(rawAmt);
         if (a == null || a <= 0) errs.push("Enter the amount paid by gift card in pounds, like 5.00, or leave it empty if it paid for everything.");
@@ -4131,10 +4223,15 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       split = { by: sp.by, mode: sp.mode, share, items, settled: !!(was && was.settled && was.share === share && was.by === sp.by), settledAt: was && was.settled && was.share === share && was.by === sp.by ? was.settledAt : 0 };
       if (d.cur !== HOME) split.shareFx = shareUnits;
     }
-    const paidWith = payCard, second = giftPart ? cardById(d.card2) : null;
+    const paidWith = payCard, second = giftPart ? cardById(d.card2) : null, card2 = second && second.kind !== "gift" ? second.id : "";
     const rec = {
       card: paidWith ? paidWith.id : "",
-      cardRate: payGift ? Math.round(giftRate * 100) : null, giftPence: giftPart, card2: second && second.kind !== "gift" ? second.id : "",
+      /* a gift card: the stacked discount on this purchase, with what it was made of. Any other card: a rate of its own, if the expense had one */
+      cardRate: payGift ? gift.rate : prev && paidWith && prev.card === paidWith.id ? prev.cardRate : null,
+      giftBase: payGift ? gift.base : null, giftVia: payGift && gift.via.bp ? gift.via.id : "", giftViaBp: payGift ? gift.via.bp : 0,
+      cardGot: !payGift && prev && paidWith && prev.card === paidWith.id ? prev.cardGot : null, cardGotFor: !payGift && prev && paidWith && prev.card === paidWith.id ? prev.cardGotFor : null,
+      giftPence: giftPart, card2, card2Rate: card2 && prev && prev.card2 === card2 ? prev.card2Rate : null,
+      card2Got: card2 && prev && prev.card2 === card2 ? prev.card2Got : null, card2GotFor: card2 && prev && prev.card2 === card2 ? prev.card2GotFor : null,
       id, book: b, date, merchant, pence, category, note: cleanName($("dNote").value, 300), vatPence: vat || 0,
       source: prev ? prev.source : d.photos.length ? "receipt" : "manual", bankKey: prev ? prev.bankKey : "",
       createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(), photos, claims, split, fx: money.fx ? normFx(money.fx) : null,
@@ -4292,6 +4389,22 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     }
     for (const lab of $("ceRates").querySelectorAll("label[data-rate]")) lab.textContent = points ? "Points per £1" : "Rate (%)";
   }
+  /* a gift card's discount with the buying card's cashback on top, spelt out under the two fields */
+  function drawGiftSum() {
+    const v = cardById($("ceGiftVia").value), base = parseRate($("ceGiftRate").value.trim() || "0", 100), back = cardCashBp(v), p = $("ceGiftSum");
+    p.hidden = !v || !back || base == null;
+    if (!p.hidden) p.textContent = rateLabel(Math.round(base * 100)) + " off, then " + rateLabel(back) + " back from " + v.name + " on what you pay: " + rateLabel(stackBp(Math.round(base * 100), back)) + " in all.";
+  }
+  /* after Save on a card whose rate has changed: which expenses the new rate applies to, and a second question before earlier ones are recalculated */
+  function drawCardApply() {
+    const a = state.cardApply, name = cleanName($("ceName").value, 30) || "This card";
+    $("ceApply").hidden = !a || a.step !== "ask"; $("ceApplySure").hidden = !a || a.step !== "sure";
+    if (!a) return;
+    $("ceApplyText").textContent = name + "'s rate or limits have changed. Which expenses should the change apply to? " + plural(a.n, "expense is", "expenses are") + " already logged on this card.";
+    $("ceApplySureText").textContent = a.kind ? "Changing what this card earns recalculates every expense already logged on it. " + plural(a.n, "expense is", "expenses are") + " affected."
+      : "Recalculate " + plural(a.n, "earlier expense", "earlier expenses") + " on " + name + " with the new rate and limits? What they earned will change.";
+    (a.step === "ask" ? $("ceApply") : $("ceApplySure")).scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+  }
   function drawCardRates() {
     const f = state.cardForm; if (!f) return;
     $("ceRates").replaceChildren(...f.special.map((row, i) => el("div", { class: "rate-row" },
@@ -4304,14 +4417,19 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   }
   function openCardEditor(id) {
     const c = id === "new" ? null : cardById(id), s = state.settings;
-    state.editCard = c ? c.id : "new"; state.confirmCardDelete = false;
+    state.editCard = c ? c.id : "new"; state.confirmCardDelete = false; state.cardApply = null;
     const v = c || normCard({ name: "New", kind: "percent", rateBp: 100 }, new Set());
     const plain = (n) => String(n).replace(/\.0+$/, "");
     state.cardForm = { kind: v.kind, special: v.special.map((r) => ({ names: r.names.join(", "), rate: plain(v.kind === "points" ? r.rate / 1000 : r.rate / 100) })) };
     $("ceTitle").textContent = c ? "Edit " + c.name : "New card";
     $("ceName").value = c ? c.name : "";
     $("ceRate").value = v.kind === "percent" ? plain(v.rateBp / 100) : "1"; $("cePaidAs").value = v.paidAs;
-    $("ceGiftRate").value = v.kind === "gift" ? plain(v.rateBp / 100) : "";
+    $("ceGiftRate").value = v.kind === "gift" ? plain(v.baseBp / 100) : "";
+    /* the cards a gift card can be bought with: those whose reward has a cash value */
+    $("ceGiftVia").replaceChildren(el("option", { value: "" }, "A card that earns nothing"),
+      ...s.cards.filter((k) => k !== c && cardCashBp(k) > 0).map((k) => el("option", { value: k.id, "data-keep": "" }, k.name + " · " + cardRateLabel(k))));
+    $("ceGiftVia").value = v.kind === "gift" && cardById(v.via) ? v.via : "";
+    drawGiftSum(); drawCardApply();
     $("cePts").value = v.kind === "points" ? plain(v.pts / 1000) : "1"; $("ceUnit").value = v.unit === "points" ? "" : v.unit;
     $("cePtValue").value = v.ptValue ? plain(v.ptValue / 1000) : "";
     $("ceYearStart").replaceChildren(...MONTHS.map((m, i) => el("option", { value: String(i + 1) }, m)));
@@ -4330,14 +4448,15 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     $("cardEditor").scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
     $("ceName").focus({ preventScroll: true });
   }
-  function closeCardEditor() { state.editCard = null; state.confirmCardDelete = false; state.cardForm = null; ceError(""); renderSettings(); }
+  function closeCardEditor() { state.editCard = null; state.confirmCardDelete = false; state.cardForm = null; state.cardApply = null; ceError(""); drawCardApply(); renderSettings(); }
   /* "1.5", "1,5", "2%" -> a number from 0 to max, or null */
   function parseRate(str, max) {
     const t = String(str).replace("%", "").replace(",", ".").trim(), v = Number(t);
     return t !== "" && Number.isFinite(v) && v >= 0 && v <= max ? v : null;
   }
-  function saveCard(ev) {
-    if (ev) ev.preventDefault();
+  /* apply: undefined on Save itself; "new" or "all" once the question about earlier expenses has been answered */
+  function saveCard(ev, apply) {
+    if (ev && ev.preventDefault) ev.preventDefault();
     const f = state.cardForm; if (!state.editCard || !f) return;
     const s = state.settings, prev = state.editCard === "new" ? null : cardById(state.editCard), points = f.kind === "points", gift = f.kind === "gift";
     const name = cleanName($("ceName").value, 30), errs = [];
@@ -4364,24 +4483,48 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       }
       limits[k] = { amt, kind };
     }
-    if (errs.length) { ceError(errs.join(" ")); return; }
+    if (errs.length) { state.cardApply = null; drawCardApply(); ceError(errs.join(" ")); return; }
+    ceError("");
     const taken = new Set(s.cards.filter((c) => c !== prev).map((c) => c.id));
     const card = normCard({
       id: prev ? prev.id : uniqueId(slug(name), new Set(taken)), name, kind: f.kind,
-      rateBp: Math.round(rate * 100), pts: Math.round(rate * 1000), ptValue: Math.round(worth * 1000),
+      rateBp: Math.round(rate * 100), baseBp: Math.round(rate * 100), via: gift ? $("ceGiftVia").value : "", pts: Math.round(rate * 1000), ptValue: Math.round(worth * 1000),
       unit: $("ceUnit").value, paidAs: $("cePaidAs").value, special, limits,
     }, taken);
-    s.cards = prev ? s.cards.map((c) => (c.id === prev.id ? card : c)) : s.cards.concat(card);
+    /* Expenses already logged on the card. A gift card's expenses each keep their own discount, so only a change of what the card is
+       touches them; for a cashback or points card a changed rate is asked about first. */
+    const mine = (x) => !!prev && (x.card === prev.id || (x.card2 === prev.id && x.giftPence > 0));
+    const used = prev ? state.expenses.filter(mine).length : 0, kindChanged = !!prev && prev.kind !== card.kind;
+    const rateChanged = !!prev && !kindChanged && card.kind !== "gift" && earnKey(prev) !== earnKey(card);
+    if (used && (kindChanged || rateChanged) && !apply) { state.cardApply = { step: kindChanged ? "sure" : "ask", n: used, kind: kindChanged }; drawCardApply(); return; }
+    let note = "";
+    if (used && (kindChanged || apply === "all")) {
+      /* every expense on the card goes by the card as it now stands */
+      state.expenses = state.expenses.map((x) => (x.card === prev.id ? { ...x, cardRate: null, cardGot: null, cardGotFor: null, giftBase: null, giftVia: "", giftViaBp: 0 }
+        : x.card2 === prev.id ? { ...x, card2Rate: null, card2Got: null, card2GotFor: null } : x));
+      note = " Earlier expenses were recalculated.";
+    } else if (used && rateChanged && apply === "new") {
+      /* each earlier expense is given the rate it had and what it earned under the card as it was, and keeps them */
+      const was = cardLedger(prev, state.expenses).rows;
+      state.expenses = state.expenses.map((x) => {
+        const r = was.get(x.id); if (!r) return x;
+        return x.card === prev.id ? { ...x, cardRate: r.rate, cardGot: r.got, cardGotFor: r.amount } : { ...x, card2Rate: r.rate, card2Got: r.got, card2GotFor: r.amount };
+      });
+      note = " Earlier expenses keep what they earned.";
+    }
+    s.cards = normCards(prev ? s.cards.map((c) => (c.id === prev.id ? card : c)) : s.cards.concat(card));
+    if (used && kindChanged) state.expenses = normExpenses(state.expenses, s);   /* e.g. a gift card's part-payments, once it is no longer a gift card */
     if ($("ceUsual").checked) s.usualCard = card.id; else if (s.usualCard === card.id) s.usualCard = "";
-    state.editCard = null; state.confirmCardDelete = false; state.cardForm = null;
-    saveSettings(); renderAll();
-    toast(prev ? card.name + " saved." : card.name + " added.");
+    state.editCard = null; state.confirmCardDelete = false; state.cardForm = null; state.cardApply = null; drawCardApply();
+    saveSettings(); if (note) saveExpenses(); renderAll();
+    toast((prev ? card.name + " saved." : card.name + " added.") + note);
   }
   function deleteCard() {
     const c = cardById(state.editCard); if (!c) return;
-    state.settings.cards = state.settings.cards.filter((k) => k.id !== c.id);
+    state.settings.cards = normCards(state.settings.cards.filter((k) => k.id !== c.id));   /* a gift card that was bought with it goes back to its own discount */
     if (state.settings.usualCard === c.id) state.settings.usualCard = "";
-    state.expenses = state.expenses.map((x) => (x.card === c.id ? { ...x, card: "", cardRate: null, giftPence: 0, card2: "" } : x.card2 === c.id ? { ...x, card2: "" } : x));
+    state.expenses = state.expenses.map((x) => (x.card === c.id ? { ...x, card: "", cardRate: null, cardGot: null, cardGotFor: null, giftPence: 0, card2: "", card2Rate: null, card2Got: null, card2GotFor: null, giftBase: null, giftVia: "", giftViaBp: 0 }
+      : x.card2 === c.id ? { ...x, card2: "", card2Rate: null, card2Got: null, card2GotFor: null } : x.giftVia === c.id ? { ...x, giftVia: "" } : x));
     state.editCard = null; state.confirmCardDelete = false; state.cardForm = null;
     saveSettings(); saveExpenses(); renderAll(); toast(c.name + " deleted.");
   }
@@ -4734,6 +4877,12 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   $("ceRateAdd").addEventListener("click", () => { const f = state.cardForm; if (!f || f.special.length >= 8) return; f.special.push({ names: "", rate: "" }); drawCardRates(); const i = $("ceRateNames" + (f.special.length - 1)); if (i) i.focus(); });
   $("ceDelete").addEventListener("click", () => { state.confirmCardDelete = true; renderSettings(); });
   $("ceDeleteNo").addEventListener("click", () => { state.confirmCardDelete = false; renderSettings(); });
+  $("ceGiftRate").addEventListener("input", drawGiftSum);
+  $("ceGiftVia").addEventListener("change", drawGiftSum);
+  $("ceApplyNew").addEventListener("click", () => saveCard(null, "new"));
+  $("ceApplyAll").addEventListener("click", () => { if (state.cardApply) { state.cardApply.step = "sure"; drawCardApply(); } });
+  $("ceApplyYes").addEventListener("click", () => saveCard(null, "all"));
+  for (const id of ["ceApplyBack", "ceApplyNo"]) $(id).addEventListener("click", () => { state.cardApply = null; drawCardApply(); });
   $("ceDeleteYes").addEventListener("click", deleteCard);
   $("schemeAdd").addEventListener("click", () => openSchemeEditor("new"));
   $("schemeEditor").addEventListener("submit", saveScheme);
@@ -4750,7 +4899,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   $("dSplitOn").addEventListener("change", (e) => { const d = state.draft; if (!d) return; d.split.on = e.target.checked; renderSplitDraft(); renderProjection(); });
   $("dSplitBy").addEventListener("click", (e) => { const btn = e.target.closest("button[data-by]"), d = state.draft; if (!btn || !d) return; d.split.by = btn.dataset.by; renderSplitDraft(); renderProjection(); });
   $("dCard").addEventListener("change", (e) => { const d = state.draft; if (!d) return; d.card = e.target.value; d.cardTouched = true; d.giftTouched = false; renderDraftGift(); renderProjection(); });
-  $("dGiftRate").addEventListener("input", () => { const d = state.draft; if (!d) return; d.giftTouched = true; renderProjection(); });
+  $("dGiftRate").addEventListener("input", () => { const d = state.draft; if (!d) return; d.giftTouched = true; renderGiftNote(); renderProjection(); });
   $("dGiftAmt").addEventListener("input", () => { if (!state.draft) return; renderDraftGift(); renderProjection(); });
   $("dCard2").addEventListener("change", (e) => { const d = state.draft; if (!d) return; d.card2 = e.target.value; d.card2Touched = true; renderProjection(); });
   $("dSplitMode").addEventListener("click", (e) => {
@@ -4896,6 +5045,30 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const was = sessionStorage.getItem("slip.updatedFrom");
     if (was) { sessionStorage.removeItem("slip.updatedFrom"); if (was !== VERSION) toast("Slip updated to version " + VERSION + ".", 5000); }
   } catch (e) { /* no session storage: no message */ }
+  /* the version of the page as the site now serves it, or null when the site can't be reached */
+  const siteVersion = async () => {
+    try {
+      const res = await fetch("index.html", { cache: "no-store" }); if (!res.ok) return null;
+      const m = /const VERSION = "([^"]+)"/.exec(await res.text());
+      return m ? m[1] : null;
+    } catch (e) { return null; }
+  };
+  const busyNow = () => !!(state.draft || state.editScheme || state.editCard || state.editCat || state.imp || state.pendingRestore || (state.setup && state.setup.open) || document.body.classList.contains("typing"));
+  const reloadForUpdate = () => { try { sessionStorage.setItem("slip.updatedFrom", VERSION); } catch (e) { /* fine */ } location.reload(); };
+  /* Check for an update, at the foot of Settings: asks the site now, without waiting for the app to come back to the front */
+  $("updateCheck").addEventListener("click", async () => {
+    const btn = $("updateCheck"), say = (t) => { $("updateSay").textContent = t; $("updateSay").hidden = false; };
+    if (navigator.onLine === false) { say("You're offline. Connect and try again."); return; }
+    btn.disabled = true; say("Checking…");
+    const v = await siteVersion();
+    btn.disabled = false;
+    if (!v) { say("The site couldn't be reached. Try again in a moment."); return; }
+    if (v === VERSION) { say("This is the latest version."); return; }
+    say("Version " + v + " is ready.");
+    if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then((reg) => reg && reg.update()).catch(() => {});
+    if (busyNow()) $("updateBar").hidden = false; else reloadForUpdate();
+  });
+  $("updateNow").addEventListener("click", reloadForUpdate);
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     const sw = navigator.serviceWorker;
     sw.register("sw.js").catch(() => {});
@@ -4903,17 +5076,9 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
        returns to the front it asks the site for a newer version. A new one takes over at once behind the scenes, and the page
        reloads to show it, but never over something half-entered: then a bar offers the update instead. */
     let hadController = !!sw.controller, updateReady = false, lastCheck = 0;
-    const busy = () => !!(state.draft || state.editScheme || state.editCard || state.editCat || state.imp || state.pendingRestore || (state.setup && state.setup.open) || document.body.classList.contains("typing"));
-    const loadUpdate = () => { try { sessionStorage.setItem("slip.updatedFrom", VERSION); } catch (e) { /* fine */ } location.reload(); };
-    const applyUpdate = () => { if (!updateReady) return; if (busy()) $("updateBar").hidden = false; else loadUpdate(); };
+    const applyUpdate = () => { if (!updateReady) return; if (busyNow()) $("updateBar").hidden = false; else reloadForUpdate(); };
     /* a new worker also takes over just after an ordinary open, when the page is already the new one: only reload if the site's page is newer than this one */
-    const newer = async () => {
-      try {
-        const res = await fetch("index.html", { cache: "no-store" }); if (!res.ok) return false;
-        const m = /const VERSION = "([^"]+)"/.exec(await res.text());
-        return !!m && m[1] !== VERSION;
-      } catch (e) { return false; }
-    };
+    const newer = async () => { const v = await siteVersion(); return !!v && v !== VERSION; };
     sw.addEventListener("controllerchange", () => {
       if (!hadController) { hadController = true; return; }
       newer().then((yes) => { if (yes) { updateReady = true; applyUpdate(); } });
@@ -4925,7 +5090,6 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     };
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { checkUpdate(false); applyUpdate(); } });
     window.addEventListener("online", () => checkUpdate(false));
-    $("updateNow").addEventListener("click", loadUpdate);
     window.NXC.checkUpdate = () => checkUpdate(true);
   }
 })();

@@ -2,6 +2,11 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.16 (17 Dec 2026)
+- A gift card can be marked as bought with one of your rewards cards. Its discount and that card's cashback are added up for you: 4% off, then 1% back on what you paid, is 4.96%. Each expense still takes its own discount, keeps the stacked figure it was saved with, and says what it is made of.
+- Changing a cashback or points card's rate or limits now asks which expenses the change applies to. "New expenses only" leaves earlier expenses with the rate they had and what they earned; "Earlier ones too" asks once more, then recalculates them.
+- Settings has a Check for an update button beside the version number.
+
 ## 2.15 (17 Dec 2026)
 - The app can be shown in French and in Traditional Chinese (Hong Kong). It follows the phone's language; Settings has a Language choice to pick one by hand.
 - Dates, months, categories and currency names follow the language. Names you typed (shops, cards, schemes) are shown as typed.
