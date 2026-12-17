@@ -1240,7 +1240,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.14";
+  const VERSION = "2.14.1";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -2687,7 +2687,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     $("reportTitle").textContent = "Report for " + month + " " + key.slice(0, 4);
     if (!det.open) { $("reportBody").replaceChildren(); return; }
     const rows = monthRows(b, key), sec = (title, ...kids) => el("section", { class: "r-sec" }, el("h3", null, title), ...kids);
-    $("reportBody").replaceChildren(
+    /* replaceChildren would print a missing section as the word "null", so the list is filtered first */
+    $("reportBody").replaceChildren(...[
       sec("Where it went in " + month,
         ...(rows.length || catsOf(b).some((c) => c.budgetPence) ? categoryBars(b, rows) : [el("p", { class: "hint" }, "Nothing in the " + bookName(b) + " book for " + month + " yet.")])),
       rows.length ? sec("Top shops in " + month, topShops(rows)) : null,
@@ -2695,7 +2696,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       sec("The last six months", ...trendChart(b)),
       sec(key.slice(0, 4) + " so far, to the end of " + month, yearTiles(b),
         state.settings.schemes.length ? el("p", { class: "hint" }, "Cashback is an estimate: each scheme's rate times the totals logged, held to its monthly cap.") : null,
-        state.settings.cards.length ? el("p", { class: "hint" }, "Card rewards are estimates from each card's rate and limits. Points count in pounds only where you gave them a value.") : null));
+        state.settings.cards.length ? el("p", { class: "hint" }, "Card rewards are estimates from each card's rate and limits. Points count in pounds only where you gave them a value.") : null),
+    ].filter(Boolean));
   }
 
   /* ---------- spreadsheet export ---------- */

@@ -2,6 +2,9 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.14.1 (17 Dec 2026)
+- Fixed: the monthly report showed a stray word, "null", when a month had no expenses or no card had been used.
+
 ## 2.14 (17 Dec 2026)
 - Gift cards as a way to pay: the discount is entered on each expense, starts on the one last used at that shop, and stays with the expense, so later changes leave earlier expenses alone.
 - A gift card can cover part of a total, with the rest on another card; each part earns at its own rate. Where the receipt prints the gift card amount, it is filled in.
