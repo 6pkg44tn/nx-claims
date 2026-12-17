@@ -2,6 +2,9 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.17.1 (17 Dec 2026)
+- The cashback panel lists schemes first, then cards.
+
 ## 2.17 (17 Dec 2026)
 - Settings lists gift cards in a section of their own, below the cards you pay with.
 - Arrows beside each card move it up or down its list; that order is used wherever cards are listed, such as Paid with on an expense.

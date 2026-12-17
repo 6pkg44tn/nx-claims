@@ -1460,7 +1460,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.17";
+  const VERSION = "2.17.1";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -2542,10 +2542,11 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     $("cashLast").setAttribute("aria-label", yearMode ? "This year" : "This month");
     $("cashHint").hidden = !yearMode;
     const both = cards.length > 0 && schemes.length > 0;
-    const blocks = [both ? el("h3", { class: "cash-group" }, "From your cards") : null].concat(
-      cards.map((card) => (yearMode ? cardYearBlock(card, c.year) : cardBlock(card, c.month, month, atNow))),
-      both ? el("h3", { class: "cash-group" }, "From schemes") : null,
-      schemes.map((sc) => (yearMode ? schemeYearBlock(sc, c.year) : schemeBlock(sc, c.month, month, atNow))));
+    /* schemes first, then cards */
+    const blocks = [both ? el("h3", { class: "cash-group" }, "From schemes") : null].concat(
+      schemes.map((sc) => (yearMode ? schemeYearBlock(sc, c.year) : schemeBlock(sc, c.month, month, atNow))),
+      both ? el("h3", { class: "cash-group" }, "From your cards") : null,
+      cards.map((card) => (yearMode ? cardYearBlock(card, c.year) : cardBlock(card, c.month, month, atNow))));
     $("cashList").replaceChildren(...blocks.filter(Boolean));
   }
   function showWaiting() {
