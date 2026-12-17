@@ -23,6 +23,7 @@ def build():
     page = swap(page, 'window.SLIP = { edition: "full", assets: ".", keys: "" };', 'window.SLIP = { edition: "solo", assets: "..", keys: "solo." };')
     page = swap(page, '<link rel="apple-touch-icon" href="icon-180.png" id="touchIcon">', '<link rel="apple-touch-icon" href="../icon-180.png" id="touchIcon">')
     page = swap(page, '<link rel="icon" type="image/png" href="icon-180.png">', '<link rel="icon" type="image/png" href="../icon-180.png">')
+    page = swap(page, 'url("fonts/', 'url("../fonts/', 2)
     (OUT / "index.html").write_text(page, encoding="utf-8")
 
     worker = (ROOT / "sw.js").read_text(encoding="utf-8")
