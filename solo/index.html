@@ -40,6 +40,8 @@
   /* the hidden look (triple-tap the name at the top): its own colours, not listed with the themes */
   var SECRET = {"light":{"paper":"#f4ebe6","slip":"#fffaf7","ink":"#1b1314","ink2":"#66534f","rule":"#e0cfc7","ribbon":"#241a1b","ribbonInk":"#f6cdbf","ribbonSoft":"#f1ddd4","ok":"#17663c","warn":"#8a4a00","stop":"#a61d3a","stripe":"#c98b7c"},"dark":{"paper":"#0b0909","slip":"#181314","ink":"#f7ece8","ink2":"#b3a19c","rule":"#33292a","ribbon":"#f0b9a8","ribbonInk":"#1d0f0c","ribbonSoft":"#3b2622","ok":"#62cf99","warn":"#f0c65a","stop":"#ff7f8f","stripe":"#9c6a5c"}};
   function secretOn() { return get("slip.secret") === "1"; }
+  /* lettering: "classic" is the phone's own type with till-roll numbers; "serif" sets the name, headings, totals and buttons in a serif */
+  function styleNow() { return get("slip.style") === "serif" ? "serif" : "classic"; }
   var VARS = { paper: "--paper", slip: "--slip", ink: "--ink", ink2: "--ink-2", rule: "--rule", ribbon: "--ribbon", ribbonInk: "--ribbon-ink", ribbonSoft: "--ribbon-soft", ok: "--ok", warn: "--warn", stop: "--stop", stripe: "--stripe" };
   var root = document.documentElement, mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   function get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
@@ -49,16 +51,16 @@
     var dark = mode === "dark" || (mode === "auto" && !!mq && mq.matches), secret = secretOn(), pal = (secret ? SECRET : T[theme])[dark ? "dark" : "light"];
     for (var k in VARS) root.style.setProperty(VARS[k], pal[k]);
     root.style.colorScheme = dark ? "dark" : "light";
-    root.setAttribute("data-theme", theme); root.setAttribute("data-dark", dark ? "1" : "0"); root.setAttribute("data-secret", secret ? "1" : "0");
+    root.setAttribute("data-theme", theme); root.setAttribute("data-dark", dark ? "1" : "0"); root.setAttribute("data-secret", secret ? "1" : "0"); root.setAttribute("data-style", styleNow());
     var m = document.getElementById("themeColor"); if (m) m.setAttribute("content", pal.paper);
-    return { theme: theme, mode: mode, dark: dark, secret: secret };
+    return { theme: theme, mode: mode, dark: dark, secret: secret, style: styleNow() };
   }
   function setSecret(on) {
     try { if (on) localStorage.setItem("slip.secret", "1"); else localStorage.removeItem("slip.secret"); } catch (e) { /* this visit only */ }
     return apply();
   }
-  function set(theme, mode) {
-    try { if (theme) localStorage.setItem("slip.theme", theme); if (mode) localStorage.setItem("slip.mode", mode); } catch (e) { /* this visit only */ }
+  function set(theme, mode, style) {
+    try { if (theme) localStorage.setItem("slip.theme", theme); if (mode) localStorage.setItem("slip.mode", mode); if (style) localStorage.setItem("slip.style", style); } catch (e) { /* this visit only */ }
     return apply();
   }
   window.SlipTheme = { themes: T, apply: apply, set: set, secret: setSecret, isSecret: secretOn };
@@ -580,6 +582,18 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
 .a-cur-on { font-family: "Playfair Display", Georgia, serif; font-weight: 700; font-size: 14px; fill: var(--ribbon-ink); }
 .a-stamp { fill: var(--slip); fill-opacity: 0.9; stroke: var(--ok); stroke-width: 2.5; }
 .a-stamp-t { font-family: var(--sans); font-weight: 800; font-size: 11.5px; letter-spacing: 1.5px; fill: var(--ok); }
+
+/* ---- lettering: Serif (Settings, Look). The hidden look has its own lettering, so this stands down while it is on. ---- */
+@font-face { font-family: "DM Serif Display"; src: url("../fonts/dm-serif-display-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+:where(html[data-style="serif"][data-secret="0"]) .brand-std > span { font-family: "DM Serif Display", Georgia, serif; font-weight: 400; font-size: 1.85rem; letter-spacing: -0.01em; }
+:where(html[data-style="serif"][data-secret="0"]) .cash h2, :where(html[data-style="serif"][data-secret="0"]) .log-head h2, :where(html[data-style="serif"][data-secret="0"]) .view-head h2 { font-family: "DM Serif Display", Georgia, serif; font-weight: 400; font-size: 1.3rem; letter-spacing: -0.005em; }
+:where(html[data-style="serif"][data-secret="0"]) .hero-num, :where(html[data-style="serif"][data-secret="0"]) .mini-num b, :where(html[data-style="serif"][data-secret="0"]) .cb-big, :where(html[data-style="serif"][data-secret="0"]) .split-cb .cb-big { font-family: "DM Serif Display", Georgia, serif; font-weight: 400; font-variant-numeric: lining-nums proportional-nums; letter-spacing: 0; }
+:where(html[data-style="serif"][data-secret="0"]) .hero-num { font-size: 2.85rem; }
+:where(html[data-style="serif"][data-secret="0"]) .mini-num b { font-size: 2.4rem; }
+:where(html[data-style="serif"][data-secret="0"]) .cb-big { font-size: 1.5rem; }
+:where(html[data-style="serif"][data-secret="0"]) .btn { font-family: "DM Serif Display", Georgia, serif; font-weight: 400; font-size: 1.14rem; }
+:where(html[data-style="serif"][data-secret="0"]) .seg button, :where(html[data-style="serif"][data-secret="0"]) .seg button[aria-pressed="true"] { font-family: "DM Serif Display", Georgia, serif; font-size: 1.09rem; font-weight: 400; }
+:where(html[data-style="serif"][data-secret="0"]) .cb, :where(html[data-style="serif"][data-secret="0"]) .mini, :where(html[data-style="serif"][data-secret="0"]) .tile, :where(html[data-style="serif"][data-secret="0"]) .slip { border-top: 2px solid var(--ink); }
 </style>
 </head>
 <body>
@@ -816,7 +830,9 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
         <div class="group" id="lookGroup">
           <h3>Look</h3>
           <div class="swatches" id="themeSwatches" role="radiogroup" aria-label="Colour theme"></div>
-          <p class="hint" id="secretHint" hidden>The hidden look is on, so the colour themes are paused. Triple-tap the name at the top to go back to Slip.</p>
+          <p class="hint" id="secretHint" hidden>The hidden look is on, so the colour themes and lettering are paused. Triple-tap the name at the top to go back to Slip.</p>
+          <div class="split-row" id="styleRow"><span class="split-k">Lettering</span>
+            <div class="seg seg-sm" id="styleSeg" role="group" aria-label="Lettering"><button type="button" data-style="classic">Classic</button><button type="button" data-style="serif">Serif</button></div></div>
           <div class="seg seg-sm" id="modeSeg" role="group" aria-label="Light or dark">
             <button type="button" data-mode="auto">Automatic</button><button type="button" data-mode="light">Light</button><button type="button" data-mode="dark">Dark</button>
           </div>
@@ -1080,7 +1096,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.9.1";
+  const VERSION = "2.10";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -2536,7 +2552,8 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   function renderLook() {
     if (!window.SlipTheme) { $("lookGroup").hidden = true; return; }
     const now = lookNow(), T = window.SlipTheme.themes;
-    $("themeSwatches").hidden = !!now.secret; $("secretHint").hidden = !now.secret;
+    $("themeSwatches").hidden = !!now.secret; $("secretHint").hidden = !now.secret; $("styleRow").hidden = !!now.secret;
+    for (const btn of $("styleSeg").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.style === now.style));
     $("themeSwatches").replaceChildren(...Object.keys(T).map((id) => {
       const pal = T[id][now.dark ? "dark" : "light"];
       return el("button", { type: "button", class: "sw", role: "radio", "aria-checked": String(id === now.theme), onclick: () => { window.SlipTheme.set(id, null); renderLook(); renderReport(); } },
@@ -3789,6 +3806,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   $("gearBtn").addEventListener("click", () => (state.settingsOpen ? go(state.tab) : go("settings", { top: true })));
   $("settingsDone").addEventListener("click", () => go(state.tab));
   $("miniMore").addEventListener("click", () => { state.month = todayISO().slice(0, 7); renderAll(); go("track", { top: true }); });
+  $("styleSeg").addEventListener("click", (e) => { const btn = e.target.closest("button[data-style]"); if (!btn || !window.SlipTheme) return; window.SlipTheme.set(null, null, btn.dataset.style); renderLook(); });
   $("modeSeg").addEventListener("click", (e) => { const btn = e.target.closest("button[data-mode]"); if (!btn || !window.SlipTheme) return; window.SlipTheme.set(null, btn.dataset.mode); renderLook(); renderReport(); });
   const typingField = (n) => n && n.matches && n.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select');
   document.addEventListener("focusin", (e) => { if (typingField(e.target)) document.body.classList.add("typing"); });

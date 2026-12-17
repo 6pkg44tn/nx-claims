@@ -7,5 +7,5 @@ or the manifests, run `python3 tools/build-solo.py` and commit `solo/` with the 
 
 ## Fonts
 
-`fonts/` holds two weights of Playfair Display, used by the alternative look. It is licensed under the
-SIL Open Font License; the licence text is in `fonts/OFL-PlayfairDisplay.txt`.
+`fonts/` holds Playfair Display (two weights, for the alternative look) and DM Serif Display (for the Serif
+lettering in Settings). Both are under the SIL Open Font License; the licence texts are the `OFL-*.txt` files there.
