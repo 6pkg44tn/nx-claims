@@ -2,6 +2,13 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.13 (17 Dec 2026)
+- Cashback panel: double arrows jump to the first month (or year) with expenses and back to now, in place of the Back link, so the cards no longer shift.
+- Settings, Look: a cap or limit that is reached can show as a warning (amber, then red) or as a goal met (green).
+- The reader finds the amount on receipts that print no total, such as a Morrisons receipt paid by gift card: it uses the payment lines, then the balance before deductions.
+- A quick setup on first use: NX Rewards membership, how email is sent, the usual card and splitting. It can be run again from the top of Settings.
+- Updates arrive whenever the app comes back to the front, not only when it is closed and reopened. Nothing reloads over a half-entered expense: a bar offers the update instead.
+
 ## 2.12 (17 Dec 2026)
 - The cashback panel on the Add tab can look back: arrows step through earlier months, and a Month or Year switch shows a whole year, with a column for each month against the cap or limit. Tapping a column opens that month.
 - For mail apps the NX Send shortcut can't reach (Proton Mail, for one): a single button copies the receipt photo and opens the filled-in draft, ready for the photo to be pasted in.

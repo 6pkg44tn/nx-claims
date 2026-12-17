@@ -595,11 +595,18 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
 :where(html[data-style="serif"][data-secret="0"]) .seg button, :where(html[data-style="serif"][data-secret="0"]) .seg button[aria-pressed="true"] { font-family: "DM Serif Display", Georgia, serif; font-size: 1.09rem; font-weight: 400; }
 :where(html[data-style="serif"][data-secret="0"]) .seg.seg-sm button, :where(html[data-style="serif"][data-secret="0"]) .seg.seg-sm button[aria-pressed="true"] { font-size: 0.95rem; }
 :where(html[data-style="serif"][data-secret="0"]) .cb, :where(html[data-style="serif"][data-secret="0"]) .mini, :where(html[data-style="serif"][data-secret="0"]) .tile, :where(html[data-style="serif"][data-secret="0"]) .slip { border-top: 2px solid var(--ink); }
+/* the quick setup card, and the bar that says an update is ready */
+.setup { background: var(--slip); border-top: 3px solid var(--ribbon); border-radius: 4px; padding: 1rem; display: grid; gap: 0.85rem; }
+.setup-top { display: flex; justify-content: space-between; gap: 0.75rem; font-family: var(--mono); font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+.setup h2 { font-size: var(--t-md); font-weight: 600; }
+.setup .seg { justify-self: start; }
+.setup-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.setup-foot .link { margin-left: auto; min-height: 36px; padding: 0; font-size: var(--t-sm); }
+.setup .link.inline { min-height: 36px; padding: 0; font-size: var(--t-sm); justify-self: start; text-align: left; }
 /* the cashback panel: earlier months, and a year at a glance */
 .cash-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
-.cash-nav { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
+.cash-nav { display: grid; grid-template-columns: 40px 40px minmax(0, 1fr) 40px 40px; align-items: center; }
 .cash-nav p { margin: 0; font-size: var(--t-sm); font-weight: 600; letter-spacing: 0.12em; text-align: center; text-transform: uppercase; }
-.cash-now { justify-self: center; min-height: 36px; padding: 0; font-size: var(--t-sm); }
 .cols-sm { height: 76px; gap: 3px; margin-top: 1rem; }
 .cols-sm .col i { width: 72%; max-width: 20px; background: var(--ink); opacity: 1; border-radius: 3px 3px 0 0; }
 .cols-sm .col:hover i, .cols-sm .col:focus-visible i { opacity: 0.75; }
@@ -607,6 +614,15 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
 .cols-sm .col[data-level="over"] i { background: var(--stop); }
 .cols-sm .col:disabled { cursor: default; }
 .cb .col-ref span { background: var(--slip); }
+/* a cap or limit that is reached can read as a goal met instead of a warning: green when reached, no amber on the way */
+html[data-cap="good"] .cb[data-level="over"] .m-sent { background: var(--ok); }
+html[data-cap="good"] .cb[data-level="over"] .m-ready { background: repeating-linear-gradient(135deg, var(--ok) 0 2px, transparent 2px 5px); }
+html[data-cap="good"] .cb[data-level="over"] .cb-note { color: var(--ok); }
+html[data-cap="good"] .cb[data-level="near"] .m-sent { background: var(--ink); }
+html[data-cap="good"] .cb[data-level="near"] .m-ready { background: repeating-linear-gradient(135deg, var(--ink) 0 2px, transparent 2px 5px); }
+html[data-cap="good"] .cb[data-level="near"] .cb-note { color: var(--ink-2); }
+html[data-cap="good"] .cols-sm .col[data-level="over"] i { background: var(--ok); }
+html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink); }
 .cb .col-labels { font-size: 0.62rem; gap: 3px; }
 .cb .tview { font-family: var(--sans); }
 /* cards: how an expense was paid, and what the card earns */
@@ -633,6 +649,10 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     <p id="installTipText">To use Slip as an app: tap Share, then Add to Home Screen. <a href="icons.html">Choose an icon first</a> if you like. Set it up after opening it from the new icon, because the icon keeps its own separate log.</p>
     <button type="button" class="btn tiny" id="installTipClose">Hide this</button>
   </div>
+  <div class="banner" id="updateBar" role="status" hidden>
+    <p>A new version of Slip is ready. It loads by itself once nothing is half-entered, or now if you tap.</p>
+    <div class="actions"><button type="button" class="btn tiny" id="updateNow">Update now</button></div>
+  </div>
   <div class="banner" id="backupNudge" hidden>
     <p id="backupNudgeText"></p>
     <div class="actions">
@@ -647,6 +667,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   </div>
 
   <main class="view" id="viewAdd" aria-label="Add">
+    <section class="setup" id="setup" aria-label="Quick setup" hidden></section>
     <section class="mini" id="mini" aria-labelledby="miniTitle" data-level="ok">
       <div class="mini-top"><h2 id="miniTitle">This month so far</h2><button type="button" class="link" id="miniMore">Details</button></div>
       <p class="mini-num"><b id="miniNum">£0.00</b> <span id="miniOf">spent</span></p>
@@ -775,11 +796,12 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
         <div class="seg seg-sm" id="cashMode" role="group" aria-label="Show a month or a whole year"><button type="button" data-mode="month">Month</button><button type="button" data-mode="year">Year</button></div>
       </div>
       <div class="cash-nav">
+        <button type="button" class="nav" id="cashFirst" aria-label="First month with expenses">&laquo;</button>
         <button type="button" class="nav" id="cashPrev" aria-label="Previous month">&lsaquo;</button>
         <p id="cashPeriod" aria-live="polite"></p>
         <button type="button" class="nav" id="cashNext" aria-label="Next month">&rsaquo;</button>
+        <button type="button" class="nav" id="cashLast" aria-label="This month">&raquo;</button>
       </div>
-      <button type="button" class="link cash-now" id="cashNow" hidden>Back to this month</button>
       <p class="hint" id="cashHint" hidden>Each column is a month. Tap one to open it.</p>
       <div class="cash-list" id="cashList"></div>
     </section>
@@ -866,16 +888,25 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     <section class="settings-page" id="settings" aria-labelledby="settingsTitle">
       <div class="view-head"><h2 id="settingsTitle">Settings</h2><button type="button" class="btn tiny" id="settingsDone">Done</button></div>
       <div class="settings-body">
+        <div class="group" id="setupGroup">
+          <h3>Quick setup</h3>
+          <p class="hint">A few short questions that set up the essentials. Everything it asks can also be changed below.</p>
+          <div class="actions"><button type="button" class="btn tiny" id="setupAgain">Run the quick setup</button></div>
+        </div>
+
         <div class="group" id="lookGroup">
           <h3>Look</h3>
           <div class="swatches" id="themeSwatches" role="radiogroup" aria-label="Colour theme"></div>
           <p class="hint" id="secretHint" hidden>The hidden look is on, so the colour themes and lettering are paused. Triple-tap the name at the top to go back to Slip.</p>
           <div class="split-row" id="styleRow"><span class="split-k">Lettering</span>
             <div class="seg seg-sm" id="styleSeg" role="group" aria-label="Lettering"><button type="button" data-style="classic">Classic</button><button type="button" data-style="serif">Serif</button></div></div>
+          <div class="split-row" id="capRow"><span class="split-k" id="capLabel">A cap reached is</span>
+            <div class="seg seg-sm" id="capSeg" role="group" aria-labelledby="capLabel"><button type="button" data-cap="warn">A warning</button><button type="button" data-cap="good">A goal met</button></div></div>
           <div class="seg seg-sm" id="modeSeg" role="group" aria-label="Light or dark">
             <button type="button" data-mode="auto">Automatic</button><button type="button" data-mode="light">Light</button><button type="button" data-mode="dark">Dark</button>
           </div>
           <p class="hint">Automatic follows your iPhone's light or dark setting. The colours start as the icon you chose; the Home Screen icon itself is changed from the icon page below.</p>
+          <p class="hint">A cap reached: as a warning, the cashback bars turn amber when close to a cap or limit and red when it's reached. As a goal met, they turn green when it's reached.</p>
         </div>
 
         <div class="group" id="cardsGroup">
@@ -1195,7 +1226,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.12";
+  const VERSION = "2.13";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -1390,8 +1421,11 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   const TOTAL_LEVELS = [
     [/BALANCE\s*(TO\s*PAY|DUE)/, /AMOUNT\s*(DUE|TO\s*PAY|PAYABLE)/, /TOTAL\s*(TO\s*PAY|DUE|PAID)/, /\bTO\s*PAY(?![A-Z])/, /GRAND\s*TOTAL/],
     [/TOTAL(?![A-Z])/],
-    [/\b(VISA|MASTERCARD|MAESTRO|AMEX|DEBIT|CONTACTLESS)\b/],
+    [/\b(VISA|MASTERCARD|MAESTRO|AMEX|DEBIT|CONTACTLESS)\b/, /G[I1L]FT\s*CARD/],
+    [/BALANCE\s*BEFORE\s*DEDUCT/],
+    [/SUB\s*-?\s*TOTAL/],
   ];
+  const GIFT_LINE = /G[I1L]FT\s*CARD/, NOT_PAID = /REMAINING|BALANCE/;
   const TOTAL_SKIP = [/SUB\s*-?\s*TOTAL/, /TOTAL\s*(SAVINGS?|SAVED|ITEMS?|QTY|NUMBER|DISCOUNTS?|VAT|TAX|POINTS|PROMOTIONS?|OFFERS?)/, /(SAVINGS?|VAT|TAX|DISCOUNTS?|POINTS|PROMOTIONS?)\s*TOTAL/];
   function parseTotal(lines) {
     const U = lines.map((l) => l.toUpperCase().replace(/T[O0]TA[L1I]/g, "TOTAL").replace(/BA[L1I]ANCE/g, "BALANCE"));
@@ -1400,11 +1434,22 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
       for (let i = 0; i < U.length; i++) {
         if (!TOTAL_LEVELS[level].some((re) => re.test(U[i]))) continue;
         if (level === 1 && TOTAL_SKIP.some((re) => re.test(U[i]))) continue;
+        /* a line saying what is left on a gift card is not a payment */
+        if (level === 2 && NOT_PAID.test(U[i])) continue;
         let amounts = moneyIn(U[i]);
         if (!amounts.length && i + 1 < U.length && !/[A-Z]{3,}/.test(U[i + 1].replace(/GBP/g, ""))) amounts = moneyIn(U[i + 1]);
-        if (amounts.length) found.push(amounts[amounts.length - 1]);
+        if (amounts.length) found.push({ v: amounts[amounts.length - 1], gift: level === 2 && GIFT_LINE.test(U[i]) });
       }
-      if (found.length) return level === 2 ? Math.max(...found) : found[found.length - 1];
+      if (!found.length) continue;
+      /* With no total printed, the payment lines stand in for it. A card payment is often printed twice, so the largest
+         card line is taken once; anything paid by gift card is added to it. */
+      if (level === 2) {
+        const most = (list) => (list.length ? Math.max(...list.map((f) => f.v)) : 0);
+        const paid = most(found.filter((f) => !f.gift)) + most(found.filter((f) => f.gift));
+        if (paid > 0) return paid;
+        continue;
+      }
+      return found[found.length - 1].v;
     }
     return null;
   }
@@ -1634,10 +1679,11 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
       version: 2, book: "personal", useShortcut: false, sendNow: false, splitting: true, shops: [],
       cats: { personal: makeCats(DEFAULT_CATS.personal), business: makeCats(DEFAULT_CATS.business) },
       shopCats: {}, schemes: [nxScheme()], bankMaps: {}, lastBackupAt: 0, budgets: { personal: 0, business: 0 }, partner: { name: "Partner", lastSettledAt: 0 },
-      cards: [], usualCard: "",
+      cards: [], usualCard: "", capTone: "warn",
     };
     if (!d || typeof d !== "object") return s;
     s.cards = normCards(d.cards);
+    if (d.capTone === "good") s.capTone = "good";
     if (typeof d.usualCard === "string" && s.cards.some((c) => c.id === d.usualCard)) s.usualCard = d.usualCard;
     if (d.book === "business") s.book = "business";
     if (typeof d.useShortcut === "boolean") s.useShortcut = d.useShortcut;
@@ -1761,6 +1807,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     editCat: null, confirmCatDelete: null, reportPick: null, imp: null, tab: "add", settingsOpen: false,
     search: { q: "", scope: "book", show: "all" }, searchOpen: false, view: "list", calDay: null, confirmSettle: false,
     cash: { mode: "month", month: todayISO().slice(0, 7), year: todayISO().slice(0, 4) },
+    setup: null,
   };
   const book = () => state.settings.book;
   const catsOf = (b) => state.settings.cats[b];
@@ -2103,6 +2150,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
       notes.length ? el("p", { class: "cb-note" }, notes.join(" ")) : null,
       tableView(["Month", "Earned", "Paid with it"], monthsSoFar(year).map((i) => [MONTHS[i]].concat(vals[i].cells))));
   }
+  function cashFirstMonth() { return state.expenses.reduce((a, x) => (x.date < a ? x.date : a), todayISO()).slice(0, 7); }
   function renderCash() {
     const schemes = state.settings.schemes, cards = state.settings.cards, c = state.cash, now = todayISO().slice(0, 7);
     if (c.month > now) c.month = now;
@@ -2115,7 +2163,12 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     $("cashNext").setAttribute("aria-label", yearMode ? "Next year" : "Next month");
     $("cashPrev").disabled = yearMode ? c.year <= "2000" : c.month <= "2000-01";
     $("cashNext").disabled = atNow;
-    $("cashNow").hidden = atNow; $("cashNow").textContent = yearMode ? "Back to this year" : "Back to this month";
+    /* the double arrows jump to the first month (or year) with anything logged, and back to now */
+    const first = cashFirstMonth();
+    $("cashFirst").disabled = yearMode ? c.year <= first.slice(0, 4) : c.month <= first;
+    $("cashFirst").setAttribute("aria-label", yearMode ? "First year with expenses" : "First month with expenses");
+    $("cashLast").disabled = atNow;
+    $("cashLast").setAttribute("aria-label", yearMode ? "This year" : "This month");
     $("cashHint").hidden = !yearMode;
     const both = cards.length > 0 && schemes.length > 0;
     const blocks = [both ? el("h3", { class: "cash-group" }, "From your cards") : null].concat(
@@ -2419,6 +2472,8 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
           (sc.claimBy === "email" ? ", claimed by email" : ", tracked only") + (sc.autoBooks.length ? "" : ", ticked by hand")),
         el("button", { type: "button", class: "btn tiny", "aria-label": "Edit " + sc.name, onclick: () => openSchemeEditor(sc.id) }, "Edit")))
       : [el("p", { class: "hint" }, "No schemes yet.")]));
+    document.documentElement.setAttribute("data-cap", s.capTone === "good" ? "good" : "warn");
+    for (const btn of $("capSeg").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.cap === (s.capTone === "good" ? "good" : "warn")));
     $("cardList").replaceChildren(...(s.cards.length ? s.cards.map((c) =>
       el("div", { class: "shop-row" },
         el("b", null, c.name + (s.usualCard === c.id ? " · usual card" : "")),
@@ -3787,6 +3842,115 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     saveSettings(); renderSettings(); if (state.draft) renderDraft();
   }
 
+  /* ---------- quick setup: a few questions on first use, so nobody has to hunt through Settings after getting stuck ---------- */
+  function openSetup() {
+    const s = state.settings, nx = schemeById("nx"), first = LS.get("nxe.setupDone", false) !== true;
+    state.setup = {
+      open: true, step: 0, err: "", first,
+      nx: first ? null : nx ? "yes" : "no", member: nx ? nx.memberId : "",
+      mail: s.useShortcut ? "apple" : null, shortcut: !!s.useShortcut,
+      cardName: "", cardRate: "",
+      split: first ? null : s.splitting !== false ? "yes" : "no", partner: s.partner.name === "Partner" ? "" : s.partner.name,
+    };
+    renderSetup();
+  }
+  function setupSteps() {
+    const u = state.setup, steps = ["nx"];
+    if (u.nx === "yes") steps.push("mail");
+    if (!state.settings.cards.length) steps.push("card");
+    if (!SOLO) steps.push("split");
+    steps.push("done");
+    return steps;
+  }
+  const nxHasClaims = () => state.expenses.some((x) => x.claims.some((c) => c.scheme === "nx"));
+  function renderSetup() {
+    const u = state.setup, box = $("setup");
+    box.hidden = !(u && u.open);
+    if (!u || !u.open) { box.replaceChildren(); return; }
+    const steps = setupSteps(); if (u.step >= steps.length) u.step = steps.length - 1;
+    const id = steps[u.step], kids = [];
+    const pick = (key, opts) => el("div", { class: "seg", role: "group", "data-pick": key }, opts.map(([v, label]) =>
+      el("button", { type: "button", "aria-pressed": String(u[key] === v), "data-v": v, onclick: () => { u[key] = v; u.err = ""; renderSetup(); } }, label)));
+    const field = (key, label, attrs) => el("div", { class: "field" }, el("label", { for: "su-" + key }, label),
+      el("input", Object.assign({ type: "text", id: "su-" + key, value: u[key], autocomplete: "off", oninput: (e) => { u[key] = e.target.value; } }, attrs || {})));
+    const hint = (...text) => el("p", { class: "hint" }, ...text);
+    if (id === "nx") {
+      kids.push(el("h2", null, "Do you claim NX Rewards cashback?"), hint("Slip prepares the claim email for each receipt and keeps track of the monthly cap."), pick("nx", [["yes", "Yes"], ["no", "No"]]));
+      if (u.nx === "yes") kids.push(field("member", "Your NX membership ID", { autocapitalize: "off", autocorrect: "off", spellcheck: "false", maxlength: "60" }),
+        hint("It goes into every claim email. If you don't have it to hand, leave it empty and add it in Settings later."));
+      if (u.nx === "no") kids.push(hint(nxHasClaims() ? "NX Rewards stays on your list, because some of your expenses have claims for it." : "NX Rewards comes off your cashback list. Other schemes can be added in Settings."));
+      if (u.first) kids.push(el("button", { type: "button", class: "link inline", id: "setupRestore", onclick: () => { go("settings", { scroll: false }); $("restoreLabel").scrollIntoView({ block: "center" }); } }, "Moving from another icon? Restore your backup instead"));
+    } else if (id === "mail") {
+      kids.push(el("h2", null, "Which app do you send email from?"), pick("mail", [["apple", "Apple Mail"], ["other", "Another app"]]));
+      if (u.mail === "apple") kids.push(
+        hint("With the NX Send shortcut, the receipt photo is attached for you. It is added once and takes a couple of minutes: ", el("a", { href: "send-shortcut.html" }, "how to set up NX Send"), "."),
+        el("label", { class: "toggle" }, el("input", { type: "checkbox", id: "su-shortcut", checked: u.shortcut, onchange: (e) => { u.shortcut = e.target.checked; } }), el("span", null, "I've set up NX Send: use it")),
+        hint("Without it, Slip copies the photo and opens the draft, and you paste the photo in."));
+      if (u.mail === "other") kids.push(hint("Make that app the default mail app in your iPhone's Settings. Slip then copies the photo and opens a filled-in draft in that app, and you paste the photo in."));
+    } else if (id === "card") {
+      kids.push(el("h2", null, "Which card do you usually pay with?"), hint("Optional. Slip works out what the card earns on each expense."),
+        el("div", { class: "pair" }, field("cardName", "Card name", { autocapitalize: "words", maxlength: "30", placeholder: "Optional" }), field("cardRate", "Cashback rate (%)", { inputmode: "decimal", maxlength: "6", placeholder: "Optional" })),
+        hint("Points cards, limits and more cards are set up in Settings."));
+    } else if (id === "split") {
+      kids.push(el("h2", null, "Do you split expenses with a partner?"), pick("split", [["yes", "Yes"], ["no", "No"]]));
+      if (u.split === "yes") kids.push(field("partner", "Partner's name", { autocapitalize: "words", maxlength: "30", placeholder: "Partner" }), hint("Each expense can then be split half each, by item or by an amount."));
+    } else {
+      kids.push(el("h2", null, "That's the essentials"), hint("Tap Finish to save your answers. Everything can be changed later in Settings, behind the gear at the top."),
+        hint("Your expenses are kept only on this phone, so make a backup from Settings now and then."));
+    }
+    /* replaceChildren would print a missing piece as the word "null", so the list is filtered first */
+    box.replaceChildren(...[
+      el("div", { class: "setup-top" }, el("span", null, "Quick setup"), el("span", { id: "setupStep" }, "Step " + (u.step + 1) + " of " + steps.length)),
+      ...kids,
+      u.err ? el("p", { class: "error", role: "alert", id: "setupError" }, u.err) : null,
+      el("div", { class: "setup-foot" },
+        u.step > 0 ? el("button", { type: "button", class: "btn quiet", id: "setupBack", onclick: () => { u.step -= 1; u.err = ""; renderSetup(); } }, "Back") : null,
+        el("button", { type: "button", class: "btn primary", id: "setupNext", onclick: () => setupNext(id) }, id === "done" ? "Finish" : "Next"),
+        id === "done" ? null : el("button", { type: "button", class: "link", id: "setupSkip", onclick: skipSetup }, u.first ? "Skip setup" : "Close")),
+    ].filter(Boolean));
+  }
+  function setupNext(id) {
+    const u = state.setup; if (!u) return;
+    u.err = "";
+    if (id === "nx" && !u.nx) u.err = "Choose Yes or No.";
+    if (id === "mail" && !u.mail) u.err = "Choose Apple Mail or Another app.";
+    if (id === "split" && !u.split) u.err = "Choose Yes or No.";
+    if (id === "card") {
+      const name = cleanName(u.cardName, 30), raw = String(u.cardRate).trim();
+      if (raw && parseRate(raw, 100) == null) u.err = "Enter the rate as a percentage, like 1, or leave it empty.";
+      else if (raw && !name) u.err = "Give the card a name, or clear the rate.";
+    }
+    if (u.err) { renderSetup(); return; }
+    if (id === "done") { finishSetup(); return; }
+    u.step += 1; renderSetup();
+    $("setup").scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+  }
+  function finishSetup() {
+    const u = state.setup, s = state.settings; if (!u) return;
+    const nx = schemeById("nx");
+    if (u.nx === "yes") {
+      const member = String(u.member).trim().slice(0, 60);
+      if (nx) nx.memberId = member; else s.schemes = [Object.assign(nxScheme(), { memberId: member })].concat(s.schemes).slice(0, 20);
+      s.useShortcut = u.mail === "apple" && !!u.shortcut;
+    } else if (u.nx === "no" && nx && !nxHasClaims()) {
+      s.schemes = s.schemes.filter((sc) => sc.id !== "nx");
+    }
+    const name = cleanName(u.cardName, 30);
+    if (name && !s.cards.length) {
+      const card = normCard({ name, kind: "percent", rateBp: Math.round((parseRate(String(u.cardRate).trim() || "0", 100) || 0) * 100) }, new Set());
+      if (card) { s.cards = [card]; s.usualCard = card.id; }
+    }
+    if (!SOLO && u.split) { s.splitting = u.split === "yes"; if (u.split === "yes") s.partner.name = cleanName(u.partner, 30) || "Partner"; }
+    LS.set("nxe.setupDone", true); state.setup = null;
+    saveSettings(); renderAll(); renderSetup(); window.scrollTo(0, 0);
+    toast("Setup saved. Change any of it in Settings, behind the gear.", 6000);
+  }
+  function skipSetup() {
+    const first = state.setup && state.setup.first;
+    LS.set("nxe.setupDone", true); state.setup = null; renderSetup();
+    if (first) toast("Setup skipped. It's at the top of Settings if you want it later.", 6000);
+  }
+
   /* cards */
   const LIM_IDS = { txn: "ceLimTxn", month: "ceLimMonth", year: "ceLimYear" };
   function ceError(msg) { const e = $("ceError"); e.textContent = msg; e.hidden = !msg; }
@@ -4143,6 +4307,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     r.settings.lastBackupAt = Math.max(r.settings.lastBackupAt || 0, state.settings.lastBackupAt || 0);
     state.settings = r.settings; state.expenses = r.expenses; state.pendingRestore = null; state.openId = null;
     state.editScheme = null; state.editCard = null; state.confirmCardDelete = false; state.editCat = null; state.confirmCatDelete = null;
+    state.setup = null; LS.set("nxe.setupDone", true); renderSetup();
     $("restoreYes").disabled = false; $("restoreYes").textContent = "Replace what's here";
     saveSettings(); saveExpenses(); renderAll();
     toast("Restored from the backup" + (restored ? ", with " + plural(restored, "photo", "photos") : "") + "." + (failed ? " " + plural(failed, "photo", "photos") + " couldn't be read." : ""), 6000);
@@ -4233,6 +4398,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   });
   $("dCat").addEventListener("change", () => { if (state.draft) state.draft.catTouched = true; renderProjection(); });
 
+  $("capSeg").addEventListener("click", (e) => { const btn = e.target.closest("button[data-cap]"); if (!btn) return; state.settings.capTone = btn.dataset.cap === "good" ? "good" : "warn"; saveSettings(); renderSettings(); });
   $("cardAdd").addEventListener("click", () => openCardEditor("new"));
   $("cardEditor").addEventListener("submit", saveCard);
   $("ceCancel").addEventListener("click", closeCardEditor);
@@ -4351,7 +4517,8 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   const cashStep = (n) => { const c = state.cash; if (c.mode === "year") c.year = String(Number(c.year) + n); else c.month = shiftMonth(c.month, n); renderCash(); };
   $("cashPrev").addEventListener("click", () => cashStep(-1));
   $("cashNext").addEventListener("click", () => cashStep(1));
-  $("cashNow").addEventListener("click", () => { const c = state.cash, now = todayISO().slice(0, 7); c.month = now; c.year = now.slice(0, 4); renderCash(); });
+  $("cashLast").addEventListener("click", () => { const c = state.cash, now = todayISO().slice(0, 7); c.month = now; c.year = now.slice(0, 4); renderCash(); });
+  $("cashFirst").addEventListener("click", () => { const c = state.cash, first = cashFirstMonth(); if (c.mode === "year") c.year = first.slice(0, 4); else c.month = first; renderCash(); });
   $("gearBtn").addEventListener("click", () => (state.settingsOpen ? go(state.tab) : go("settings", { top: true })));
   $("settingsDone").addEventListener("click", () => go(state.tab));
   $("miniMore").addEventListener("click", () => { state.month = todayISO().slice(0, 7); renderAll(); go("track", { top: true }); });
@@ -4360,7 +4527,17 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   const typingField = (n) => n && n.matches && n.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select');
   document.addEventListener("focusin", (e) => { if (typingField(e.target)) document.body.classList.add("typing"); });
   document.addEventListener("focusout", () => setTimeout(() => { if (!typingField(document.activeElement)) document.body.classList.remove("typing"); }, 50));
-  $("installTipClose").addEventListener("click", () => { LS.set("nxc.tipHidden", true); $("installTip").hidden = true; });
+  /* The quick setup shows once, on a copy of the app with nothing in it yet. In a browser tab the install tip comes first,
+     because the Home Screen icon keeps its own separate data and is where the setup belongs. */
+  function maybeSetup() {
+    if (LS.get("nxe.setupDone", false) === true || (state.setup && state.setup.open)) return;
+    const nx = schemeById("nx"), fresh = !state.expenses.length && !state.settings.cards.length && !(nx && nx.memberId) && !state.settings.useShortcut;
+    if (!fresh) { LS.set("nxe.setupDone", true); return; }
+    if (!standalone && LS.get("nxc.tipHidden", false) !== true) return;
+    openSetup();
+  }
+  $("installTipClose").addEventListener("click", () => { LS.set("nxc.tipHidden", true); $("installTip").hidden = true; maybeSetup(); });
+  $("setupAgain").addEventListener("click", () => { openSetup(); go("add", { top: true }); });
   $("version").textContent = (SOLO ? "Slip without splitting, version " : "Version ") + VERSION + ".";
   $("report").open = LS.get("nxe.reportOpen", false) === true;
   state.view = LS.get("slip.view", "list") === "cal" ? "cal" : "list";
@@ -4369,8 +4546,42 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   setTimeout(updatePendingRates, 1500);
   window.addEventListener("online", () => updatePendingRates());
   if (store.migrated) toast("Your receipts are now expenses in the Personal book, with their NX Rewards claims kept as they were.", 8000);
+  maybeSetup();
+  try {
+    const was = sessionStorage.getItem("slip.updatedFrom");
+    if (was) { sessionStorage.removeItem("slip.updatedFrom"); if (was !== VERSION) toast("Slip updated to version " + VERSION + ".", 5000); }
+  } catch (e) { /* no session storage: no message */ }
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    const sw = navigator.serviceWorker;
+    sw.register("sw.js").catch(() => {});
+    /* Updates. Opening the app always fetched the latest page; coming back to an app left open did not. So each time the app
+       returns to the front it asks the site for a newer version. A new one takes over at once behind the scenes, and the page
+       reloads to show it, but never over something half-entered: then a bar offers the update instead. */
+    let hadController = !!sw.controller, updateReady = false, lastCheck = 0;
+    const busy = () => !!(state.draft || state.editScheme || state.editCard || state.editCat || state.imp || state.pendingRestore || (state.setup && state.setup.open) || document.body.classList.contains("typing"));
+    const loadUpdate = () => { try { sessionStorage.setItem("slip.updatedFrom", VERSION); } catch (e) { /* fine */ } location.reload(); };
+    const applyUpdate = () => { if (!updateReady) return; if (busy()) $("updateBar").hidden = false; else loadUpdate(); };
+    /* a new worker also takes over just after an ordinary open, when the page is already the new one: only reload if the site's page is newer than this one */
+    const newer = async () => {
+      try {
+        const res = await fetch("index.html", { cache: "no-store" }); if (!res.ok) return false;
+        const m = /const VERSION = "([^"]+)"/.exec(await res.text());
+        return !!m && m[1] !== VERSION;
+      } catch (e) { return false; }
+    };
+    sw.addEventListener("controllerchange", () => {
+      if (!hadController) { hadController = true; return; }
+      newer().then((yes) => { if (yes) { updateReady = true; applyUpdate(); } });
+    });
+    const checkUpdate = (force) => {
+      if (!navigator.onLine || (!force && Date.now() - lastCheck < 60000)) return;
+      lastCheck = Date.now();
+      sw.getRegistration().then((reg) => reg && reg.update()).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { checkUpdate(false); applyUpdate(); } });
+    window.addEventListener("online", () => checkUpdate(false));
+    $("updateNow").addEventListener("click", loadUpdate);
+    window.NXC.checkUpdate = () => checkUpdate(true);
   }
 })();
 </script>
