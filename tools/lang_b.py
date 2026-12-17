@@ -20,7 +20,12 @@ B = [
     ("The hidden look is on, so the colour themes and lettering are paused. Triple-tap the name at the top to go back to Slip.", "L'apparence cachée est active : les thèmes de couleurs et les caractères sont en pause. Touchez trois fois le nom en haut pour revenir à Slip.", "隱藏外觀已啟用，顏色主題及字體暫停使用。在頂部名稱上連點三下可返回 Slip。"),
     # ---- cards
     ("Cards and ways to pay", "Cartes et moyens de paiement", "付款卡及付款方式"),
-    ("Add each card you pay with and what it earns. Every expense then records how it was paid, and the card's reward is worked out for you, on top of any scheme below. A gift card bought at a discount goes here too: choose Gift card.", "Ajoutez chaque carte avec laquelle vous payez et ce qu'elle rapporte. Chaque dépense enregistre alors son moyen de paiement, et la récompense de la carte est calculée pour vous, en plus des programmes ci-dessous. Une carte cadeau achetée avec une remise se met ici aussi : choisissez Carte cadeau.", "加入你用來付款的每張卡及其回贈。之後每筆支出會記錄付款方式，並自動計算該卡的回贈，可與下方的計劃同時賺取。以折扣價購買的禮品卡亦可加在這裡：選擇「禮品卡」。"),
+    ("Add each card you pay with and what it earns. Every expense then records how it was paid, and the card's reward is worked out for you, on top of any scheme below. The arrows set the order the cards are listed in.", "Ajoutez chaque carte avec laquelle vous payez et ce qu'elle rapporte. Chaque dépense enregistre alors son moyen de paiement, et la récompense de la carte est calculée pour vous, en plus des programmes ci-dessous. Les flèches règlent l'ordre dans lequel les cartes sont listées.", "加入你用來付款的每張卡及其回贈。之後每筆支出會記錄付款方式，並自動計算該卡的回贈，可與下方的計劃同時賺取。箭嘴可調整卡的排列次序。"),
+    ("Gift cards", "Cartes cadeaux", "禮品卡"),
+    ("A gift card bought at a discount is a way to pay too. Its discount counts as a saving, with the cashback of the card that bought it on top.", "Une carte cadeau achetée avec une remise est aussi un moyen de paiement. Sa remise compte comme une économie, à laquelle s'ajoute le cashback de la carte qui l'a achetée.", "以折扣價購買的禮品卡亦是一種付款方式。其折扣會計作節省金額，並加上購買時所用卡的現金回贈。"),
+    ("No gift cards yet.", "Aucune carte cadeau pour l'instant.", "尚未有禮品卡。"),
+    ("Add a gift card", "Ajouter une carte cadeau", "加入禮品卡"),
+    ("New gift card", "Nouvelle carte cadeau", "新禮品卡"),
     ("No cards yet.", "Aucune carte pour l'instant.", "尚未有卡。"),
     ("Add a card", "Ajouter une carte", "加入卡"),
     ("New card", "Nouvelle carte", "新卡"),

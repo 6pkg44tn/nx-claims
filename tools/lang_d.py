@@ -95,6 +95,8 @@ RULES_D = [
     ("That is {pct} off the gift card and {pct2} back from {x}.", "Soit {pct} de remise sur la carte cadeau et {pct2} récupérés avec {x}.", "即禮品卡折扣 {pct}，另加{x}的 {pct2} 回贈。"),
     ("That is {pct} off the gift card and {pct2} back from the card that bought it.", "Soit {pct} de remise sur la carte cadeau et {pct2} récupérés avec la carte qui l'a achetée.", "即禮品卡折扣 {pct}，另加購買時用的卡的 {pct2} 回贈。"),
     ("Version {x} is ready.", "La version {x} est prête.", "版本 {x} 已準備好。"),
+    ("Move {x} up", "Monter {x}", "將{x}上移"),
+    ("Move {x} down", "Descendre {x}", "將{x}下移"),
     ("Of which {x}'s share", "Dont la part de {x}", "其中{x}的份額"),
     ("Over the {month} budget.", "Budget de {month} dépassé.", "已超出{month}預算。"),
     ("Close to the {month} budget.", "Proche du budget de {month}.", "接近{month}預算。"),

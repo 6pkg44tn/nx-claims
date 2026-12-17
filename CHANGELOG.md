@@ -2,6 +2,11 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.17 (17 Dec 2026)
+- Settings lists gift cards in a section of their own, below the cards you pay with.
+- Arrows beside each card move it up or down its list; that order is used wherever cards are listed, such as Paid with on an expense.
+- 64 more shops are recognised by name on a receipt, chosen from a public list of NX Rewards retailers: well-known names with shops you can walk into. It is still only for naming the shop, not a record of what the scheme counts.
+
 ## 2.16 (17 Dec 2026)
 - A gift card can be marked as bought with one of your rewards cards. Its discount and that card's cashback are added up for you: 4% off, then 1% back on what you paid, is 4.96%. Each expense still takes its own discount, keeps the stacked figure it was saved with, and says what it is made of.
 - Changing a cashback or points card's rate or limits now asks which expenses the change applies to. "New expenses only" leaves earlier expenses with the rate they had and what they earned; "Earlier ones too" asks once more, then recalculates them.

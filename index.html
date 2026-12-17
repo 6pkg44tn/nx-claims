@@ -489,6 +489,9 @@ html[lang^="zh"] .row { grid-template-columns: 4.5rem minmax(0, 1fr) auto auto; 
 .shop-row b { font-weight: 500; overflow-wrap: anywhere; }
 .shop-row small { grid-column: 1; font-size: var(--t-xs); color: var(--ink-2); overflow-wrap: anywhere; }
 .shop-row .btn { grid-row: 1 / span 2; grid-column: 2; }
+.shop-row .row-acts { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 0.35rem; align-items: center; }
+.btn.order { min-width: 2.35rem; padding-left: 0.4rem; padding-right: 0.4rem; }
+.btn.order:disabled { opacity: 0.3; }
 .foot { font-size: var(--t-sm); color: var(--ink-2); display: grid; gap: 0.35rem; max-width: 65ch; }
 
 .toast {
@@ -1110,7 +1113,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 
         <div class="group" id="cardsGroup">
           <h3>Cards and ways to pay</h3>
-          <p class="hint">Add each card you pay with and what it earns. Every expense then records how it was paid, and the card's reward is worked out for you, on top of any scheme below. A gift card bought at a discount goes here too: choose Gift card.</p>
+          <p class="hint">Add each card you pay with and what it earns. Every expense then records how it was paid, and the card's reward is worked out for you, on top of any scheme below. The arrows set the order the cards are listed in.</p>
           <div id="cardList"></div>
           <div class="actions"><button type="button" class="btn tiny" id="cardAdd">Add a card</button></div>
           <form class="editor" id="cardEditor" hidden novalidate>
@@ -1188,6 +1191,13 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
               </div>
             </div>
           </form>
+        </div>
+
+        <div class="group" id="giftGroup">
+          <h3>Gift cards</h3>
+          <p class="hint">A gift card bought at a discount is a way to pay too. Its discount counts as a saving, with the cashback of the card that bought it on top.</p>
+          <div id="giftList"></div>
+          <div class="actions"><button type="button" class="btn tiny" id="giftAdd">Add a gift card</button></div>
         </div>
 
         <div class="group" id="schemesGroup">
@@ -1450,7 +1460,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.16";
+  const VERSION = "2.17";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -1753,7 +1763,11 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const older = found.find((f) => { const g = age(f.iso); return g >= 0 && g <= 400; });
     return older ? older.iso : null;
   }
-  /* Common UK shops, recognised without setup. Only for naming the shop: not a list of NX-eligible retailers. */
+  /* Common UK shops, recognised without setup. Only for naming the shop: not a list of NX-eligible retailers.
+     The second half was chosen in December 2026 from a public list of NX Rewards retailers, keeping well-known names with
+     shops you can walk into; that scheme's list changes, so being here says nothing about what counts today. A brand that
+     other shops also sell (Nike, LEGO) is matched only by the name of its own stores, and a name that is also an everyday
+     word (Game, Hobbs as in Russell Hobbs) only by a fuller form, so an item line can't be taken for the shop. */
   const UK_SHOPS = [
     ["Sainsbury's", ["SAINSBURYS", "SAINSBURY"]], ["Tesco", ["TESCO"]], ["Asda", ["ASDA"]],
     ["Morrisons", ["MORRISONS", "MORRISON"]], ["Waitrose", ["WAITROSE"]],
@@ -1775,6 +1789,25 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     ["Specsavers", ["SPECSAVERS"]], ["Smyths", ["SMYTHS"]], ["Ryman", ["RYMAN"]], ["River Island", ["RIVER ISLAND"]],
     ["New Look", ["NEW LOOK"]], ["Clarks", ["CLARKS"]], ["The Perfume Shop", ["THE PERFUME SHOP"]],
     ["Next", ["NEXT RETAIL", "NEXT PLC"]],
+    ["AllSaints", ["ALLSAINTS", "ALL SAINTS"]], ["Ann Summers", ["ANN SUMMERS"]], ["Bonmarché", ["BONMARCHE"]], ["Boux Avenue", ["BOUX AVENUE"]],
+    ["Charles Tyrwhitt", ["CHARLES TYRWHITT", "TYRWHITT"]], ["Crew Clothing", ["CREW CLOTHING"]], ["Fat Face", ["FAT FACE", "FATFACE"]],
+    ["Flannels", ["FLANNELS"]], ["Foot Locker", ["FOOT LOCKER", "FOOTLOCKER"]], ["French Connection", ["FRENCH CONNECTION"]],
+    ["Frasers", ["HOUSE OF FRASER", "FRASERS"]], ["Harvey Nichols", ["HARVEY NICHOLS"]], ["Selfridges", ["SELFRIDGES"]],
+    ["Hobbs", ["HOBBS LONDON", "HOBBS LTD", "HOBBS LIMITED"]], ["Mountain Warehouse", ["MOUNTAIN WAREHOUSE"]], ["Peacocks", ["PEACOCKS"]],
+    ["Phase Eight", ["PHASE EIGHT"]], ["Schuh", ["SCHUH"]], ["Skechers", ["SKECHERS"]], ["Superdry", ["SUPERDRY"]], ["Sweaty Betty", ["SWEATY BETTY"]],
+    ["Urban Outfitters", ["URBAN OUTFITTERS"]], ["Pull & Bear", ["PULL & BEAR", "PULL AND BEAR", "PULL&BEAR"]],
+    ["Nike", ["NIKE FACTORY", "NIKE STORE", "NIKETOWN", "NIKE RETAIL"]], ["adidas", ["ADIDAS OUTLET", "ADIDAS STORE", "ADIDAS UK"]],
+    ["Blacks", ["BLACKS OUTDOOR"]], ["Millets", ["MILLETS"]], ["Go Outdoors", ["GO OUTDOORS"]], ["Cotswold Outdoor", ["COTSWOLD OUTDOOR"]],
+    ["Snow + Rock", ["SNOW ROCK", "SNOW & ROCK", "SNOW AND ROCK"]],
+    ["Beaverbrooks", ["BEAVERBROOKS"]], ["Ernest Jones", ["ERNEST JONES"]], ["H Samuel", ["H SAMUEL", "HSAMUEL"]], ["Goldsmiths", ["GOLDSMITHS"]], ["Pandora", ["PANDORA"]],
+    ["The Body Shop", ["THE BODY SHOP"]], ["The Fragrance Shop", ["THE FRAGRANCE SHOP"]], ["Space NK", ["SPACE NK", "SPACENK"]], ["Sephora", ["SEPHORA"]], ["Kiko", ["KIKO MILANO", "KIKO"]],
+    ["Vision Express", ["VISION EXPRESS"]], ["Sunglass Hut", ["SUNGLASS HUT"]],
+    ["Furniture Village", ["FURNITURE VILLAGE"]], ["ProCook", ["PROCOOK"]], ["Travis Perkins", ["TRAVIS PERKINS"]], ["Mamas & Papas", ["MAMAS & PAPAS", "MAMAS AND PAPAS"]],
+    ["Cartridge World", ["CARTRIDGE WORLD"]], ["Euro Car Parts", ["EURO CAR PARTS"]], ["Kwik Fit", ["KWIK FIT", "KWIKFIT"]],
+    ["Hamleys", ["HAMLEYS"]], ["The Entertainer", ["THE ENTERTAINER"]], ["Game", ["GAME RETAIL", "GAME DIGITAL"]], ["LEGO", ["LEGO STORE"]],
+    ["Cass Art", ["CASS ART"]], ["TGJones", ["TG JONES", "TGJONES"]], ["Fortnum & Mason", ["FORTNUM & MASON", "FORTNUM AND MASON"]],
+    ["ASK Italian", ["ASK ITALIAN"]], ["Café Rouge", ["CAFE ROUGE"]], ["Domino's", ["DOMINOS"]], ["Pizza Express", ["PIZZA EXPRESS", "PIZZAEXPRESS"]],
+    ["Pizza Hut", ["PIZZA HUT"]], ["Prezzo", ["PREZZO"]], ["YO! Sushi", ["YO SUSHI"]], ["The Real Greek", ["THE REAL GREEK"]],
   ];
   /* a line as words: capitals, apostrophes dropped, digits misread inside words put back as letters */
   function wordLine(line) {
@@ -1867,14 +1900,16 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   /* A starting category for well-known shops in the Personal book. Once you pick one for a shop, the shop remembers yours. */
   const SHOP_CAT_HINTS = {
     "Groceries": ["Sainsbury's", "Tesco", "Asda", "Morrisons", "Waitrose", "Co-op", "Aldi", "Lidl", "Iceland"],
-    "Health and beauty": ["Boots", "Superdrug", "Holland & Barrett", "Lush", "The Perfume Shop", "Specsavers"],
-    "Eating out": ["Greggs", "Costa Coffee", "Pret A Manger", "Starbucks"],
-    "Household": ["Argos", "B&Q", "Currys", "Dunelm", "The Range", "Homebase", "Wickes", "Screwfix", "Toolstation", "IKEA", "Robert Dyas", "Home Bargains", "B&M", "Poundland"],
-    "Clothing": ["TK Maxx", "Primark", "Matalan", "H&M", "Uniqlo", "River Island", "New Look", "Clarks", "Next", "JD Sports", "Sports Direct"],
+    "Health and beauty": ["Boots", "Superdrug", "Holland & Barrett", "Lush", "The Perfume Shop", "Specsavers", "The Body Shop", "The Fragrance Shop", "Space NK", "Sephora", "Kiko", "Vision Express", "Sunglass Hut"],
+    "Eating out": ["Greggs", "Costa Coffee", "Pret A Manger", "Starbucks", "ASK Italian", "Café Rouge", "Domino's", "Pizza Express", "Pizza Hut", "Prezzo", "YO! Sushi", "The Real Greek"],
+    "Household": ["Argos", "B&Q", "Currys", "Dunelm", "The Range", "Homebase", "Wickes", "Screwfix", "Toolstation", "IKEA", "Robert Dyas", "Home Bargains", "B&M", "Poundland", "Furniture Village", "ProCook", "Travis Perkins", "Mamas & Papas", "Cartridge World"],
+    "Clothing": ["TK Maxx", "Primark", "Matalan", "H&M", "Uniqlo", "River Island", "New Look", "Clarks", "Next", "JD Sports", "Sports Direct", "AllSaints", "Ann Summers", "Bonmarché", "Boux Avenue", "Charles Tyrwhitt", "Crew Clothing", "Fat Face",
+      "Flannels", "Foot Locker", "French Connection", "Frasers", "Harvey Nichols", "Selfridges", "Hobbs", "Mountain Warehouse", "Peacocks", "Phase Eight", "Schuh", "Skechers", "Superdry", "Sweaty Betty", "Urban Outfitters", "Pull & Bear",
+      "Nike", "adidas", "Blacks", "Millets", "Go Outdoors", "Cotswold Outdoor", "Snow + Rock"],
     "Pets": ["Pets at Home"],
-    "Gifts": ["Card Factory"],
-    "Entertainment": ["Waterstones", "The Works", "Hobbycraft", "Smyths"],
-    "Transport": ["Halfords"],
+    "Gifts": ["Card Factory", "Beaverbrooks", "Ernest Jones", "H Samuel", "Goldsmiths", "Pandora", "Fortnum & Mason"],
+    "Entertainment": ["Waterstones", "The Works", "Hobbycraft", "Smyths", "Hamleys", "The Entertainer", "Game", "LEGO", "Cass Art", "TGJones"],
+    "Transport": ["Halfords", "Euro Car Parts", "Kwik Fit"],
   };
   const NX_BODY = "Hello,\n\nPlease track this as an offline purchase.\n\nNX Membership ID: {member}\nMerchant: {shop}\n\nThanks";
   const NEW_SCHEME_BODY = "Hello,\n\nPlease track this purchase.\n\nMembership ID: {member}\nShop: {shop}\nDate: {date}\nAmount: £{amount}\n\nThanks";
@@ -1969,7 +2004,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       if (!back) c.via = "";
       c.rateBp = stackBp(c.baseBp, back);
     }
-    return cards;
+    return cards.filter((c) => c.kind !== "gift").concat(cards.filter((c) => c.kind === "gift"));
   }
   function normSchemes(list) {
     const taken = new Set(), out = [];
@@ -2810,15 +2845,23 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       : [el("p", { class: "hint" }, "No schemes yet.")]));
     document.documentElement.setAttribute("data-cap", s.capTone === "good" ? "good" : "warn");
     for (const btn of $("capSeg").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.cap === (s.capTone === "good" ? "good" : "warn")));
-    $("cardList").replaceChildren(...(s.cards.length ? s.cards.map((c) =>
-      el("div", { class: "shop-row" },
+    /* payment cards and gift cards are listed apart; the arrows move a card within its own list */
+    const cardRow = (c, list) => {
+      const i = list.indexOf(c), arrow = (dir, sign) => (list.length < 2 ? null : el("button", { type: "button", class: "btn tiny order", "data-move": c.id + ":" + dir,
+        "aria-label": "Move " + c.name + (dir < 0 ? " up" : " down"), disabled: (dir < 0 ? i === 0 : i === list.length - 1) ? true : null, onclick: () => moveCard(c.id, dir) }, sign));
+      return el("div", { class: "shop-row" },
         el("b", null, c.name + (s.usualCard === c.id ? " · usual card" : "")),
         el("small", null, [(c.kind === "gift" ? "Gift card, usually " : "") + cardRateLabel(c) + (c.paidAs ? " in " + c.paidAs : "")].concat(c.kind === "gift" && cardById(c.via) ? ["bought with " + cardById(c.via).name] : [], c.special.length ? [plural(c.special.length, "other rate", "other rates")] : [],
           LIMIT_KEYS.map((k) => limitText(c, k)).filter(Boolean).map((t) => "limit " + t)).join(", ")),
-        el("button", { type: "button", class: "btn tiny", "aria-label": "Edit " + c.name, onclick: () => openCardEditor(c.id) }, "Edit")))
-      : [el("p", { class: "hint" }, "No cards yet.")]));
+        el("span", { class: "row-acts" },
+          el("button", { type: "button", class: "btn tiny", "aria-label": "Edit " + c.name, onclick: () => openCardEditor(c.id) }, "Edit"), arrow(-1, "↑"), arrow(1, "↓")));
+    };
+    const pay = s.cards.filter((c) => c.kind !== "gift"), gifts = s.cards.filter((c) => c.kind === "gift");
+    $("cardList").replaceChildren(...(pay.length ? pay.map((c) => cardRow(c, pay)) : [el("p", { class: "hint" }, "No cards yet.")]));
+    $("giftList").replaceChildren(...(gifts.length ? gifts.map((c) => cardRow(c, gifts)) : [el("p", { class: "hint" }, "No gift cards yet.")]));
     $("cardEditor").hidden = !state.editCard;
     $("cardAdd").hidden = !!state.editCard || s.cards.length >= 12;
+    $("giftAdd").hidden = !!state.editCard || s.cards.length >= 12;
     $("ceDeleteConfirm").hidden = !state.confirmCardDelete;
     if (state.confirmCardDelete) {
       const c = cardById(state.editCard), n = c ? state.expenses.filter((x) => x.card === c.id || x.card2 === c.id).length : 0;
@@ -4415,16 +4458,28 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       el("button", { type: "button", class: "btn tiny", "aria-label": "Remove this rate", onclick: () => { f.special.splice(i, 1); drawCardRates(); } }, "Remove"))));
     $("ceRateAdd").hidden = f.special.length >= 8;
   }
-  function openCardEditor(id) {
+  /* a card moves one place up or down among the cards of its own kind; that order is the one used wherever cards are listed */
+  function moveCard(id, dir) {
+    const s = state.settings, c = cardById(id); if (!c) return;
+    const group = s.cards.filter((k) => (k.kind === "gift") === (c.kind === "gift")), other = group[group.indexOf(c) + dir]; if (!other) return;
+    const a = s.cards.indexOf(c), b = s.cards.indexOf(other);
+    s.cards[a] = other; s.cards[b] = c;
+    saveSettings(); renderAll();
+    const again = document.querySelector('[data-move="' + id + ":" + dir + '"]:not(:disabled)') || document.querySelector('[data-move="' + id + ":" + -dir + '"]');
+    if (again) again.focus({ preventScroll: true });
+  }
+  /* kind: "gift" when a new card is started from the Gift cards section */
+  function openCardEditor(id, kind) {
     const c = id === "new" ? null : cardById(id), s = state.settings;
     state.editCard = c ? c.id : "new"; state.confirmCardDelete = false; state.cardApply = null;
-    const v = c || normCard({ name: "New", kind: "percent", rateBp: 100 }, new Set());
+    const v = c || normCard(kind === "gift" ? { name: "New", kind: "gift", baseBp: 0 } : { name: "New", kind: "percent", rateBp: 100 }, new Set());
+    $(v.kind === "gift" ? "giftGroup" : "cardsGroup").append($("cardEditor"));   /* the editor opens in the section the card belongs to */
     const plain = (n) => String(n).replace(/\.0+$/, "");
     state.cardForm = { kind: v.kind, special: v.special.map((r) => ({ names: r.names.join(", "), rate: plain(v.kind === "points" ? r.rate / 1000 : r.rate / 100) })) };
-    $("ceTitle").textContent = c ? "Edit " + c.name : "New card";
+    $("ceTitle").textContent = c ? "Edit " + c.name : v.kind === "gift" ? "New gift card" : "New card";
     $("ceName").value = c ? c.name : "";
     $("ceRate").value = v.kind === "percent" ? plain(v.rateBp / 100) : "1"; $("cePaidAs").value = v.paidAs;
-    $("ceGiftRate").value = v.kind === "gift" ? plain(v.baseBp / 100) : "";
+    $("ceGiftRate").value = c && v.kind === "gift" ? plain(v.baseBp / 100) : "";
     /* the cards a gift card can be bought with: those whose reward has a cash value */
     $("ceGiftVia").replaceChildren(el("option", { value: "" }, "A card that earns nothing"),
       ...s.cards.filter((k) => k !== c && cardCashBp(k) > 0).map((k) => el("option", { value: k.id, "data-keep": "" }, k.name + " · " + cardRateLabel(k))));
@@ -4871,6 +4926,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 
   $("capSeg").addEventListener("click", (e) => { const btn = e.target.closest("button[data-cap]"); if (!btn) return; state.settings.capTone = btn.dataset.cap === "good" ? "good" : "warn"; saveSettings(); renderSettings(); });
   $("cardAdd").addEventListener("click", () => openCardEditor("new"));
+  $("giftAdd").addEventListener("click", () => openCardEditor("new", "gift"));
   $("cardEditor").addEventListener("submit", saveCard);
   $("ceCancel").addEventListener("click", closeCardEditor);
   $("ceKind").addEventListener("click", (e) => { const btn = e.target.closest("button[data-kind]"), f = state.cardForm; if (!btn || !f) return; f.kind = btn.dataset.kind; drawCardKind(); });
