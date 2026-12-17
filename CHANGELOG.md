@@ -2,6 +2,9 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.17.2 (17 Dec 2026)
+- The monthly report shows scheme cashback before card rewards, to match the cashback panel.
+
 ## 2.17.1 (17 Dec 2026)
 - The cashback panel lists schemes first, then cards.
 

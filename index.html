@@ -1460,7 +1460,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.17.1";
+  const VERSION = "2.17.2";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -2989,8 +2989,9 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     return el("div", { class: "tiles" },
       tile("Spent, " + bookName(b), fmt(spent)),
       b === "business" ? tile("VAT included", fmt(vat)) : null,
-      cards ? tile("Card rewards, all books", fmt(keys.reduce((a, k) => a + monthCardValue(k), 0))) : null,
-      state.settings.schemes.length ? tile(cards ? "Scheme cashback, all books" : "Cashback, all books", fmt(cb)) : null);
+      /* schemes before cards, as in the cashback panel */
+      state.settings.schemes.length ? tile(cards ? "Scheme cashback, all books" : "Cashback, all books", fmt(cb)) : null,
+      cards ? tile("Card rewards, all books", fmt(keys.reduce((a, k) => a + monthCardValue(k), 0))) : null);
   }
   /* the cards used in one book's month: how much went on each and what it earned */
   function cardsUsed(rows) {
