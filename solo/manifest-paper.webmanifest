@@ -2,7 +2,7 @@
   "name": "Slip",
   "short_name": "Slip",
   "description": "Receipts, expenses and cashback claims, kept on this phone.",
-  "start_url": "./",
+  "start_url": "./?icon=paper",
   "scope": "./",
   "display": "standalone",
   "background_color": "#e8ecf0",

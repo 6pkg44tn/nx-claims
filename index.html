@@ -8,21 +8,27 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Slip">
+<meta name="apple-mobile-web-app-title" content="Slip" id="appTitle">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#e8ecf0" id="themeColor">
 <link rel="manifest" href="manifest.webmanifest" id="appManifest">
 <link rel="apple-touch-icon" href="icon-180.png" id="touchIcon">
 <script>
-/* The Home Screen icon is fixed when the app is added, so the icon chosen on icons.html is applied here, before Add to Home Screen. */
+/* The Home Screen icon is fixed when the app is added, so the icon chosen on icons.html is applied here, before Add to Home Screen.
+   A Home Screen app starts with empty storage, so each icon's manifest opens the app with its own ?icon=. */
 (function () {
   try {
-    var ok = ["violet", "night", "paper", "mint", "coral"], m = location.search.match(/[?&]icon=([a-z]+)/);
-    var id = m && ok.indexOf(m[1]) >= 0 ? m[1] : localStorage.getItem("slip.icon");
-    if (m && ok.indexOf(m[1]) >= 0) { localStorage.setItem("slip.icon", m[1]); window.__slipIconPicked = m[1]; history.replaceState(null, "", location.pathname); }
+    var ok = ["violet", "night", "paper", "mint", "coral", "bb"], m = location.search.match(/[?&]icon=([a-z]+)/);
+    var picked = m && ok.indexOf(m[1]) >= 0 ? m[1] : "", id = picked || localStorage.getItem("slip.icon");
+    if (picked) { localStorage.setItem("slip.icon", picked); window.__slipIconPicked = picked; }
     if (id && ok.indexOf(id) >= 0) {
       document.getElementById("touchIcon").href = window.SLIP.assets + "/icon-" + id + "-180.png";
       document.getElementById("appManifest").href = "manifest-" + id + ".webmanifest";
+    }
+    /* the secret icon (not listed on icons.html): its own name, and the hidden look the first time it opens */
+    if (id === "bb") {
+      document.getElementById("appTitle").setAttribute("content", "BBHMM");
+      if (!localStorage.getItem("slip.bbInit")) { localStorage.setItem("slip.bbInit", "1"); localStorage.setItem("slip.secret", "1"); }
     }
   } catch (e) { /* the default icon stays */ }
 })();
@@ -534,15 +540,29 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
 .tview th { font-weight: 500; color: var(--ink-2); font-size: var(--t-xs); }
 
 /* ---- the hidden look: triple-tap the name at the top ---- */
+@keyframes quake {
+  0% { transform: none; }
+  7% { transform: translate(-16px, 7px) rotate(-2.6deg); }
+  14% { transform: translate(15px, -9px) rotate(2.8deg); }
+  21% { transform: translate(-14px, -6px) rotate(-2.2deg); }
+  28% { transform: translate(14px, 8px) rotate(2.4deg); }
+  36% { transform: translate(-12px, 6px) rotate(-1.9deg); }
+  44% { transform: translate(11px, -7px) rotate(1.7deg); }
+  53% { transform: translate(-9px, 5px) rotate(-1.3deg); }
+  62% { transform: translate(8px, -4px) rotate(1deg); }
+  72% { transform: translate(-6px, 3px) rotate(-0.7deg); }
+  82% { transform: translate(4px, -2px) rotate(0.4deg); }
+  91% { transform: translate(-2px, 1px) rotate(-0.2deg); }
+  100% { transform: none; }
+}
+.quake { animation: quake 0.75s linear both; will-change: transform; }
+html.quaking, html.quaking body { overflow-x: clip; }
 @font-face { font-family: "Playfair Display"; src: url("fonts/playfair-display-800-italic.woff2") format("woff2"); font-weight: 800; font-style: italic; font-display: swap; }
 @font-face { font-family: "Playfair Display"; src: url("fonts/playfair-display-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
 .brand-alt { display: none; align-items: center; gap: 0.6rem; }
 html[data-secret="1"] .brand-std { display: none; }
 html[data-secret="1"] .brand-alt { display: flex; }
-.brand-alt .brand-mark { width: 40px; height: 40px; overflow: visible; }
-.bm-ring { fill: none; stroke: var(--ribbon); stroke-width: 1.3; }
-.bm-b { font-family: "Playfair Display", Georgia, serif; font-style: italic; font-weight: 800; font-size: 17.5px; fill: var(--ribbon); }
-.bm-spark { fill: var(--stripe); }
+.brand-alt .brand-mark { width: 38px; height: 38px; }
 .wm { display: grid; gap: 0.3rem; position: relative; font-family: "Playfair Display", Georgia, serif; line-height: 1; letter-spacing: 0; }
 .wm b:first-child { font-style: italic; font-weight: 800; font-size: 1.55rem; }
 html[data-dark="1"] .wm b:first-child { background: linear-gradient(100deg, #ffe6dc, #eeb3a0 55%, #c98b7c); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; padding-right: 0.1em; }
@@ -567,7 +587,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
 <body>
 <div class="app">
   <header class="top">
-    <h1 class="brand" id="brand"><span class="brand-std"><svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><path class="bm-paper" d="M7 3h14v20l-2.33 2-2.33-2-2.34 2-2.33-2-2.34 2-2.33-2z"/><path class="bm-line" d="M10.5 8.5h7M10.5 12.5h5M10.5 17h3.5M16 17h1.5"/></svg><span>Slip</span></span><span class="brand-alt"><svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><circle class="bm-ring" cx="14" cy="14" r="12.4"/><text class="bm-b" x="13.2" y="19.9" text-anchor="middle">B</text><path class="bm-spark" transform="translate(22.6 5.4) scale(0.3) translate(-12 -12)" d="M12 1 C12.7 8 16 11.3 23 12 C16 12.7 12.7 16 12 23 C11.3 16 8 12.7 1 12 C8 11.3 11.3 8 12 1Z"/></svg><span class="wm"><b>Bitch Better</b> <b>Have My Money</b><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 C12.7 8 16 11.3 23 12 C16 12.7 12.7 16 12 23 C11.3 16 8 12.7 1 12 C8 11.3 11.3 8 12 1Z"/></svg><svg class="spark s2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 C12.7 8 16 11.3 23 12 C16 12.7 12.7 16 12 23 C11.3 16 8 12.7 1 12 C8 11.3 11.3 8 12 1Z"/></svg></span></span></h1>
+    <h1 class="brand" id="brand"><span class="brand-std"><svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><path class="bm-paper" d="M7 3h14v20l-2.33 2-2.33-2-2.34 2-2.33-2-2.34 2-2.33-2z"/><path class="bm-line" d="M10.5 8.5h7M10.5 12.5h5M10.5 17h3.5M16 17h1.5"/></svg><span>Slip</span></span><span class="brand-alt"><svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><path class="bm-paper" d="M7 5 H21 L26 11 L14 24.5 L2 11 Z"/><path class="bm-line" style="stroke-width:1.2" d="M2.6 11 H25.4 M10 11 L14 24 L18 11 M7.2 5.2 L10 11 L14 5.2 L18 11 L20.8 5.2"/></svg><span class="wm"><b>Bitch Better</b> <b>Have My Money</b><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 C12.7 8 16 11.3 23 12 C16 12.7 12.7 16 12 23 C11.3 16 8 12.7 1 12 C8 11.3 11.3 8 12 1Z"/></svg><svg class="spark s2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 C12.7 8 16 11.3 23 12 C16 12.7 12.7 16 12 23 C11.3 16 8 12.7 1 12 C8 11.3 11.3 8 12 1Z"/></svg></span></span></h1>
     <button type="button" class="gear" id="gearBtn" aria-label="Settings" aria-expanded="false" aria-controls="viewSettings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.06 10.57 L21.52 10.76 L21.52 13.24 L19.06 13.43 L18.00 15.98 L19.61 17.85 L17.85 19.61 L15.98 18.00 L13.43 19.06 L13.24 21.52 L10.76 21.52 L10.57 19.06 L8.02 18.00 L6.15 19.61 L4.39 17.85 L6.00 15.98 L4.94 13.43 L2.48 13.24 L2.48 10.76 L4.94 10.57 L6.00 8.02 L4.39 6.15 L6.15 4.39 L8.02 6.00 L10.57 4.94 L10.76 2.48 L13.24 2.48 L13.43 4.94 L15.98 6.00 L17.85 4.39 L19.61 6.15 L18.00 8.02 Z"/><circle cx="12" cy="12" r="3"/></svg>
     </button>
@@ -1062,7 +1082,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.8";
+  const VERSION = "2.9";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -2496,6 +2516,15 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   const ART_ALT = {"add": "<svg viewBox=\"0 0 160 104\"><ellipse class=\"a-soft\" cx=\"80\" cy=\"56\" rx=\"64\" ry=\"42\"/><path class=\"a-acc-s\" d=\"M26 30V16h14M134 30V16h-14M26 78v14h14M134 78v14h-14\"/><g transform=\"rotate(-12 72 56)\"><rect class=\"a-paper\" x=\"40\" y=\"36\" width=\"64\" height=\"36\" rx=\"4\"/><circle class=\"a-line\" cx=\"72\" cy=\"54\" r=\"9\"/><text class=\"a-cur\" x=\"72\" y=\"58.5\" text-anchor=\"middle\">\u00a3</text><path class=\"a-line\" d=\"M48 44h8M88 64h8\"/></g><g transform=\"rotate(6 88 58)\"><rect class=\"a-paper\" x=\"56\" y=\"40\" width=\"64\" height=\"36\" rx=\"4\"/><circle class=\"a-line\" cx=\"88\" cy=\"58\" r=\"9\"/><text class=\"a-cur\" x=\"88\" y=\"62.5\" text-anchor=\"middle\">\u00a3</text><path class=\"a-line\" d=\"M64 48h8M104 68h8\"/></g><circle class=\"a-acc\" cx=\"117\" cy=\"30\" r=\"11\"/><text class=\"a-cur-on\" x=\"117\" y=\"35.2\" text-anchor=\"middle\">\u00a3</text></svg>", "empty": "<svg viewBox=\"0 0 120 96\"><ellipse class=\"a-soft\" cx=\"60\" cy=\"88\" rx=\"42\" ry=\"5\"/><rect class=\"a-paper\" x=\"24\" y=\"28\" width=\"68\" height=\"48\" rx=\"7\"/><path class=\"a-line\" d=\"M24 41h68\"/><rect class=\"a-paper\" x=\"70\" y=\"47\" width=\"30\" height=\"17\" rx=\"5\"/><circle class=\"a-acc\" cx=\"80\" cy=\"55.5\" r=\"3.2\"/><path class=\"a-acc-s\" d=\"M96 14h8l-8 9h8\" stroke-width=\"2.6\"/><path class=\"a-acc-s\" d=\"M106 4h5l-5 6h5\" stroke-width=\"2\"/></svg>", "search": "<svg viewBox=\"0 0 120 96\"><ellipse class=\"a-soft\" cx=\"56\" cy=\"88\" rx=\"42\" ry=\"5\"/><rect class=\"a-paper\" x=\"12\" y=\"26\" width=\"64\" height=\"36\" rx=\"4\"/><circle class=\"a-line\" cx=\"44\" cy=\"44\" r=\"9\"/><text class=\"a-cur\" x=\"44\" y=\"48.5\" text-anchor=\"middle\">\u00a3</text><path class=\"a-line\" d=\"M20 34h8M60 54h8\"/><circle class=\"a-glass\" cx=\"78\" cy=\"52\" r=\"17\"/><path class=\"a-acc-s\" d=\"M90.5 64.5l13 13\" stroke-width=\"6\"/><path class=\"a-ink\" d=\"M73 47a5 5 0 1 1 6.5 4.8c-1.2.4-1.5 1-1.5 2.4M78 59.5v.2\" stroke-width=\"2.4\"/></svg>", "settled": "<svg viewBox=\"0 0 80 64\"><g transform=\"rotate(-6 40 34)\"><rect class=\"a-paper\" x=\"8\" y=\"16\" width=\"64\" height=\"36\" rx=\"4\"/><circle class=\"a-line\" cx=\"40\" cy=\"34\" r=\"9\"/><text class=\"a-cur\" x=\"40\" y=\"38.5\" text-anchor=\"middle\">\u00a3</text><path class=\"a-line\" d=\"M16 24h8M56 44h8\"/></g><g transform=\"rotate(-14 44 30)\"><rect class=\"a-stamp\" x=\"19\" y=\"20\" width=\"50\" height=\"21\" rx=\"4\"/><text class=\"a-stamp-t\" x=\"44\" y=\"35\" text-anchor=\"middle\">PAID</text></g></svg>"};
   const secretOn = () => !!(window.SlipTheme && window.SlipTheme.isSecret());
   function setArt(node, name) { const set = secretOn() ? ART_ALT : ART; node.innerHTML = name && set[name] ? set[name] : ""; node.hidden = !name; }
+  /* a hard shake as the hidden look arrives; skipped when the phone is set to reduce motion */
+  let quakeTimer = 0;
+  function quake() {
+    if (reduceMotion) return;
+    const nodes = [document.querySelector(".app"), document.querySelector(".tabbar")].filter(Boolean);
+    clearTimeout(quakeTimer); document.documentElement.classList.add("quaking");
+    for (const n of nodes) { n.classList.remove("quake"); void n.offsetWidth; n.classList.add("quake"); }
+    quakeTimer = setTimeout(() => { for (const n of nodes) n.classList.remove("quake"); document.documentElement.classList.remove("quaking"); }, 800);
+  }
   function applySecret() {
     document.title = secretOn() ? "Bitch Better Have My Money" : "Slip";
     setArt($("addArt"), "add"); renderAll(); renderLook();
@@ -3740,9 +3769,9 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   const standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
   $("installTip").hidden = standalone || LS.get("nxc.tipHidden", false) === true;
   if (!standalone && window.__slipIconPicked) {
-    const names = { violet: "Violet", night: "Night", paper: "Paper", mint: "Mint", coral: "Coral" };
+    const names = { violet: "Violet", night: "Night", paper: "Paper", mint: "Mint", coral: "Coral", bb: "the B" }, bbIcon = window.__slipIconPicked === "bb";
     $("installTip").hidden = false;
-    $("installTipText").textContent = "Icon chosen: " + names[window.__slipIconPicked] + ". Now tap Share, then Add to Home Screen. The name box says Slip; you can change it there. " +
+    $("installTipText").textContent = "Icon chosen: " + names[window.__slipIconPicked] + ". Now tap Share, then Add to Home Screen. The name box says " + (bbIcon ? "BBHMM" : "Slip") + "; you can change it there. " +
       "If you're moving from an older icon, open the new one and restore your backup there before deleting the old one.";
   }
   for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => {
@@ -3756,6 +3785,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     brandTaps = 0;
     if (!window.SlipTheme) return;
     const on = !window.SlipTheme.isSecret(); window.SlipTheme.secret(on); applySecret();
+    if (on) quake();
     toast(on ? "Bitch Better Have My Money." : "Back to Slip.");
   });
   $("gearBtn").addEventListener("click", () => (state.settingsOpen ? go(state.tab) : go("settings", { top: true })));

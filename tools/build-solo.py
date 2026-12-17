@@ -35,7 +35,8 @@ def build():
 
     for src in sorted(ROOT.glob("manifest*.webmanifest")):
         m = json.loads(src.read_text(encoding="utf-8"))
-        m["start_url"], m["scope"] = "./", "./"
+        start = m.get("start_url", "./")
+        m["start_url"], m["scope"] = "./" + (start[start.index("?"):] if "?" in start else ""), "./"
         for icon in m.get("icons", []): icon["src"] = "../" + icon["src"]
         (OUT / src.name).write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
