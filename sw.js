@@ -1,5 +1,5 @@
 /* Offline support: keeps the app's own files on the phone. Nothing here talks to any other server. */
-const CACHE = "nxc-v17";
+const CACHE = "nxc-v18";
 /* Where the shared files live, and which stores belong to this copy of the app. The no-splitting copy in solo/ is built from this file. */
 const ASSETS = "./", OWN = (key) => !key.startsWith("solo-"), OTHER_COPY = "solo/";
 /* The reader's files are large, so they live in a store of their own that app updates leave alone. */

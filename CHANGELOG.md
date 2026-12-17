@@ -2,6 +2,10 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.12 (17 Dec 2026)
+- The cashback panel on the Add tab can look back: arrows step through earlier months, and a Month or Year switch shows a whole year, with a column for each month against the cap or limit. Tapping a column opens that month.
+- For mail apps the NX Send shortcut can't reach (Proton Mail, for one): a single button copies the receipt photo and opens the filled-in draft, ready for the photo to be pasted in.
+
 ## 2.11 (17 Dec 2026)
 - Cards and ways to pay: add each card in Settings with what it earns (cashback %, or points with an optional value), a different rate at some shops or categories, and limits per purchase, per month and per card year.
 - Every expense records what it was paid with, starting on your usual card. Card rewards are worked out on the full amount charged to the card, and not at all when a partner paid.

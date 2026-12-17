@@ -595,6 +595,20 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
 :where(html[data-style="serif"][data-secret="0"]) .seg button, :where(html[data-style="serif"][data-secret="0"]) .seg button[aria-pressed="true"] { font-family: "DM Serif Display", Georgia, serif; font-size: 1.09rem; font-weight: 400; }
 :where(html[data-style="serif"][data-secret="0"]) .seg.seg-sm button, :where(html[data-style="serif"][data-secret="0"]) .seg.seg-sm button[aria-pressed="true"] { font-size: 0.95rem; }
 :where(html[data-style="serif"][data-secret="0"]) .cb, :where(html[data-style="serif"][data-secret="0"]) .mini, :where(html[data-style="serif"][data-secret="0"]) .tile, :where(html[data-style="serif"][data-secret="0"]) .slip { border-top: 2px solid var(--ink); }
+/* the cashback panel: earlier months, and a year at a glance */
+.cash-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.cash-nav { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
+.cash-nav p { margin: 0; font-size: var(--t-sm); font-weight: 600; letter-spacing: 0.12em; text-align: center; text-transform: uppercase; }
+.cash-now { justify-self: center; min-height: 36px; padding: 0; font-size: var(--t-sm); }
+.cols-sm { height: 76px; gap: 3px; margin-top: 1rem; }
+.cols-sm .col i { width: 72%; max-width: 20px; background: var(--ink); opacity: 1; border-radius: 3px 3px 0 0; }
+.cols-sm .col:hover i, .cols-sm .col:focus-visible i { opacity: 0.75; }
+.cols-sm .col[data-level="near"] i { background: var(--warn); }
+.cols-sm .col[data-level="over"] i { background: var(--stop); }
+.cols-sm .col:disabled { cursor: default; }
+.cb .col-ref span { background: var(--slip); }
+.cb .col-labels { font-size: 0.62rem; gap: 3px; }
+.cb .tview { font-family: var(--sans); }
 /* cards: how an expense was paid, and what the card earns */
 .cash-group { margin: 0.3rem 0 0; font-family: var(--mono); font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
 .cash-group:first-child { margin-top: 0; }
@@ -756,7 +770,17 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     </section>
 
     <section class="cash" id="cash" aria-labelledby="cashTitle" hidden>
-      <h2 id="cashTitle">Cashback</h2>
+      <div class="cash-top">
+        <h2 id="cashTitle">Cashback</h2>
+        <div class="seg seg-sm" id="cashMode" role="group" aria-label="Show a month or a whole year"><button type="button" data-mode="month">Month</button><button type="button" data-mode="year">Year</button></div>
+      </div>
+      <div class="cash-nav">
+        <button type="button" class="nav" id="cashPrev" aria-label="Previous month">&lsaquo;</button>
+        <p id="cashPeriod" aria-live="polite"></p>
+        <button type="button" class="nav" id="cashNext" aria-label="Next month">&rsaquo;</button>
+      </div>
+      <button type="button" class="link cash-now" id="cashNow" hidden>Back to this month</button>
+      <p class="hint" id="cashHint" hidden>Each column is a month. Tap one to open it.</p>
       <div class="cash-list" id="cashList"></div>
     </section>
 
@@ -1171,7 +1195,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.11";
+  const VERSION = "2.12";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -1736,6 +1760,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     editScheme: null, confirmSchemeDelete: false, editCard: null, confirmCardDelete: false, cardForm: null,
     editCat: null, confirmCatDelete: null, reportPick: null, imp: null, tab: "add", settingsOpen: false,
     search: { q: "", scope: "book", show: "all" }, searchOpen: false, view: "list", calDay: null, confirmSettle: false,
+    cash: { mode: "month", month: todayISO().slice(0, 7), year: todayISO().slice(0, 4) },
   };
   const book = () => state.settings.book;
   const catsOf = (b) => state.settings.cats[b];
@@ -1874,6 +1899,21 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     openExternal(shortcutUrl(x, sc));
     setTimeout(() => { btn.disabled = false; btn.textContent = state.settings.sendNow ? "Send now with photo" : "Send with photo"; fallback.hidden = false; }, 1500);
   }
+  /* For mail apps the shortcut can't reach: the photo goes on the clipboard, then the filled-in draft opens so it can be pasted in. */
+  async function copyAndMail(e, entry, btn) {
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = "Copying the photo…";
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": stackedPng(entry.blobs) })]);
+    } catch (err) {
+      btn.disabled = false; btn.textContent = label;
+      toast("The photo couldn't be copied here. Use Open in Mail and attach the photo instead.", 6000);
+      return;
+    }
+    btn.textContent = "Opening your mail app…";
+    openExternal(mailtoFor(e));
+    setTimeout(() => { btn.disabled = false; btn.textContent = label; }, 1500);
+  }
   function photoFiles(x, entry) {
     return entry.blobs.map((b, i) => new File([b], "receipt-" + x.date + (entry.blobs.length > 1 ? "-" + (i + 1) : "") + ".jpg", { type: "image/jpeg" }));
   }
@@ -1946,30 +1986,34 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   function budgetLevel(spend, budget) { return !(budget > 0) ? "ok" : spend > budget ? "over" : spend >= budget * 0.8 ? "near" : "ok"; }
   function listWords(names) { return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]; }
 
+  /* ---------- the cashback panel: this month to start with, earlier months and whole years on request ---------- */
+  function limShow(card, lim, v) { return lim.kind === "spend" ? fmt(v) : card.kind === "points" ? num(v) + " " + unitWord(card, v) : fmt(v); }
   /* one card's month: what it earned, how far through its limits it is */
-  function cardBlock(card, ym, month) {
-    const led = ledgers().get(card.id), L = card.limits, m = led.months.get(ym) || led.blank(), y = led.years.get(cardYearOf(card, ym + "-01")) || led.blank();
+  function cardBlock(card, ym, month, isNow) {
+    const led = ledgers().get(card.id), L = card.limits, m = led.months.get(ym) || led.blank(), yk = cardYearOf(card, ym + "-01"), y = led.years.get(yk) || led.blank();
     const usedOf = (t, lim) => (lim.kind === "spend" ? t.elig : t.got);
-    const show = (lim, v) => (lim.kind === "spend" ? fmt(v) : card.kind === "points" ? num(v) + " " + unitWord(card, v) : fmt(v));
     const mUsed = usedOf(m, L.month), yUsed = usedOf(y, L.year), notes = [];
     let level = "ok";
     const worse = (lv) => { if (lv === "over" || (lv === "near" && level === "ok")) level = lv; };
     let meter = null;
     if (L.month.amt) {
       worse(levelFor(mUsed, L.month.amt));
-      meter = el("div", { class: "meter", role: "img", "aria-label": show(L.month, mUsed) + " of the monthly limit of " + show(L.month, L.month.amt) },
+      meter = el("div", { class: "meter", role: "img", "aria-label": limShow(card, L.month, mUsed) + " of the monthly limit of " + limShow(card, L.month, L.month.amt) },
         el("i", { class: "m-sent", style: "width:" + Math.min(100, mUsed / L.month.amt * 100).toFixed(2) + "%" }));
-      notes.push(mUsed >= L.month.amt ? "This month's limit is reached: more on this card earns nothing until next month."
-        : L.month.kind === "spend" ? fmt(L.month.amt - mUsed) + " more spending earns this month." : show(L.month, L.month.amt - mUsed) + " left to earn this month.");
+      if (mUsed >= L.month.amt) notes.push(isNow ? "This month's limit is reached: more on this card earns nothing until next month." : "The limit for " + month + " was reached.");
+      else if (isNow) notes.push(L.month.kind === "spend" ? fmt(L.month.amt - mUsed) + " more spending earns this month." : limShow(card, L.month, L.month.amt - mUsed) + " left to earn this month.");
+      else notes.push(limShow(card, L.month, L.month.amt - mUsed) + " of the " + month + " limit went unused.");
     }
     if (L.year.amt) {
       worse(levelFor(yUsed, L.year.amt));
-      notes.push(yUsed >= L.year.amt ? "The yearly limit is reached." : "Card year so far: " + show(L.year, yUsed) + " of " + show(L.year, L.year.amt) + (L.year.kind === "spend" ? " of spending." : "."));
+      const current = yk === cardYearOf(card, todayISO());
+      notes.push(yUsed >= L.year.amt ? (current ? "The yearly limit is reached." : "That card year's limit was reached.")
+        : (current ? "Card year so far: " : "That card year: ") + limShow(card, L.year, yUsed) + " of " + limShow(card, L.year, L.year.amt) + (L.year.kind === "spend" ? " of spending." : "."));
     }
-    if (m.raw > m.got) notes.push("Limits held back " + cardRewardText(card, m.raw - m.got) + " this month.");
+    if (m.raw > m.got) notes.push("Limits held back " + cardRewardText(card, m.raw - m.got) + (isNow ? " this month." : " in " + month + "."));
     const points = card.kind === "points";
     const big = points ? num(m.got) + " " + unitWord(card, m.got) : (card.paidAs ? "≈" : "") + fmt(m.got);
-    const of = points ? (card.ptValue ? "≈ " + fmt(cardValue(card, m.got)) : "this month") : card.paidAs ? "in " + card.paidAs : "cashback";
+    const of = points ? (card.ptValue ? "≈ " + fmt(cardValue(card, m.got)) : isNow ? "this month" : "in " + month) : card.paidAs ? "in " + card.paidAs : "cashback";
     return el("div", { class: "cb card-cb", "data-level": level, "data-card": card.id },
       el("div", { class: "cb-head" }, el("b", null, card.name), el("span", null, cardRateLabel(card) + (card.special.length ? ", more at some shops" : ""))),
       el("p", { class: "cb-num" }, el("span", { class: "cb-big" }, big), el("span", { class: "hero-of" }, of)),
@@ -1977,34 +2021,108 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
       el("p", { class: "cb-lines" }, "×" + m.n + "   ·   " + fmt(m.spend) + " paid with it in " + month),
       notes.length ? el("p", { class: "cb-note" }, notes.join(" ")) : null);
   }
+  /* one scheme's month: sent and still to send, against its cap */
+  function schemeBlock(sc, ym, month, isNow) {
+    const t = schemeTally(state.expenses, sc, ym), hasCap = sc.capPence > 0, level = levelFor(t.cb, sc.capPence);
+    const waiting = state.expenses.filter((x) => x.claims.some((c) => c.scheme === sc.id && c.status !== "sent")).length;
+    const sentWord = sc.claimBy === "email" ? "Sent" : "Confirmed", readyWord = sc.claimBy === "email" ? "To send" : "Pending";
+    let meter = null;
+    if (hasCap) {
+      const a = Math.min(100, t.cbSent / sc.capPence * 100), r = Math.max(0, Math.min(100 - a, (t.cb - t.cbSent) / sc.capPence * 100));
+      meter = el("div", { class: "meter", role: "img", "aria-label": fmt(t.cb) + " of the " + fmt(sc.capPence) + " cap, " + fmt(t.cbSent) + " of it " + sentWord.toLowerCase() },
+        el("i", { class: "m-sent", style: "width:" + a.toFixed(2) + "%" }), el("i", { class: "m-ready", style: "width:" + r.toFixed(2) + "%" }));
+    }
+    let note = "";
+    if (hasCap && level === "over") note = "Cap reached for " + month + ". " + (isNow ? "More claims this month may earn nothing." : "More claims dated in " + month + " may earn nothing.");
+    else if (hasCap && level === "near") note = "Close to the cap: about " + fmt(t.spendToCap) + " more spend reaches it.";
+    else if (hasCap && t.spend > 0) note = "About " + fmt(t.spendToCap) + " more spend before the cap.";
+    return el("div", { class: "cb", "data-level": level, "data-scheme": sc.id },
+      el("div", { class: "cb-head" }, el("b", null, sc.name), el("span", null, rateLabel(sc.rateBp) + (hasCap ? " · cap " + fmt(sc.capPence) : " · no cap"))),
+      el("p", { class: "cb-num" }, el("span", { class: "cb-big" }, fmt(t.cb)), el("span", { class: "hero-of" }, hasCap ? "of " + fmt(sc.capPence) : "cashback")),
+      meter,
+      el("p", { class: "cb-lines" }, sentWord + " " + fmt(t.cbSent) + " ×" + t.nSent + "   ·   " + readyWord + " " + fmt(t.cb - t.cbSent) + " ×" + t.nReady),
+      note ? el("p", { class: "cb-note" }, note) : null,
+      waiting ? el("button", { type: "button", class: "link cash-more", onclick: () => showWaiting() }, (sc.claimBy === "email" ? "Show " + plural(waiting, "claim", "claims") + " to send" : "Show " + waiting + " pending")) : null);
+  }
+  /* twelve small columns, one for each month of a year, against the monthly cap or limit where there is one; a tap opens that month */
+  function yearChart(year, vals, ref, refLabel, label) {
+    const now = todayISO().slice(0, 7), max = Math.max(1, ref, ...vals.map((d) => d.v)) * 1.08;
+    return [
+      el("div", { class: "cols cols-sm", role: "group", "aria-label": label },
+        vals.map((d, i) => {
+          const key = year + "-" + pad(i + 1);
+          return el("button", { type: "button", class: "col", "data-level": d.level, "data-month": key, disabled: key > now ? true : null, "aria-label": MONTHS[i] + ": " + d.text + ". Open this month",
+            onclick: () => { state.cash.mode = "month"; state.cash.month = key; renderCash(); $("cashMode").querySelector('[data-mode="month"]').focus({ preventScroll: true }); } },
+            d.v ? el("i", { style: "height:" + Math.max(4, d.v / max * 100).toFixed(2) + "%" }) : null);
+        }),
+        ref ? el("div", { class: "col-ref", style: "bottom:" + (ref / max * 100).toFixed(2) + "%" }, el("span", null, refLabel)) : null),
+      el("div", { class: "col-labels", "aria-hidden": "true" }, MONTHS.map((m) => el("span", null, m.slice(0, 1)))),
+    ];
+  }
+  /* the months of the year that have happened, for the table under a year's columns */
+  function monthsSoFar(year) { const now = todayISO().slice(0, 7); return MONTHS.map((m, i) => i).filter((i) => year + "-" + pad(i + 1) <= now); }
+  function schemeYearBlock(sc, year) {
+    const hasCap = sc.capPence > 0, sentWord = sc.claimBy === "email" ? "Sent" : "Confirmed", readyWord = sc.claimBy === "email" ? "To send" : "Pending";
+    let total = 0, sent = 0, nSent = 0, nReady = 0;
+    const vals = MONTHS.map((name, i) => {
+      const t = schemeTally(state.expenses, sc, year + "-" + pad(i + 1)), cb = hasCap ? Math.min(t.cb, sc.capPence) : t.cb, sn = hasCap ? Math.min(t.cbSent, sc.capPence) : t.cbSent;
+      total += cb; sent += sn; nSent += t.nSent; nReady += t.nReady;
+      const level = hasCap ? levelFor(t.cb, sc.capPence) : "ok";
+      return { v: cb, level, text: fmt(cb) + (level === "over" ? ", cap reached" : ""), cells: [fmt(cb), fmt(sn), fmt(cb - sn)] };
+    });
+    const capped = vals.filter((d) => d.level === "over").length;
+    return el("div", { class: "cb", "data-scheme": sc.id, "data-year": year },
+      el("div", { class: "cb-head" }, el("b", null, sc.name), el("span", null, rateLabel(sc.rateBp) + (hasCap ? " · cap " + fmt(sc.capPence) + " a month" : " · no cap"))),
+      el("p", { class: "cb-num" }, el("span", { class: "cb-big" }, fmt(total)), el("span", { class: "hero-of" }, "cashback in " + year)),
+      ...yearChart(year, vals, hasCap ? sc.capPence : 0, "Cap " + fmt(sc.capPence), sc.name + " cashback for each month of " + year),
+      el("p", { class: "cb-lines" }, sentWord + " " + fmt(sent) + " ×" + nSent + "   ·   " + readyWord + " " + fmt(total - sent) + " ×" + nReady),
+      capped ? el("p", { class: "cb-note" }, "The cap was reached in " + plural(capped, "month", "months") + ".") : null,
+      tableView(["Month", "Cashback", sentWord, readyWord], monthsSoFar(year).map((i) => [MONTHS[i]].concat(vals[i].cells))));
+  }
+  function cardYearBlock(card, year) {
+    const led = ledgers().get(card.id), L = card.limits, points = card.kind === "points", tot = led.blank(), notes = [];
+    const vals = MONTHS.map((name, i) => {
+      const m = led.months.get(year + "-" + pad(i + 1)) || led.blank(), used = L.month.kind === "spend" ? m.elig : m.got;
+      for (const k of ["n", "spend", "got", "raw"]) tot[k] += m[k];
+      const level = L.month.amt ? levelFor(used, L.month.amt) : "ok";
+      return { v: m.got, level, text: cardRewardText(card, m.got) + (level === "over" ? ", limit reached" : ""), cells: [cardRewardText(card, m.got), fmt(m.spend)] };
+    });
+    if (L.year.amt) {
+      const today = todayISO(), ref = year + "-12-31" < today ? year + "-12-31" : today, yk = cardYearOf(card, ref), y = led.years.get(yk) || led.blank(), used = L.year.kind === "spend" ? y.elig : y.got;
+      notes.push("Card year from " + MONTHS[L.yearStart - 1] + " " + yk + ": " + limShow(card, L.year, used) + " of " + limShow(card, L.year, L.year.amt) + (L.year.kind === "spend" ? " of spending" : "") + (used >= L.year.amt ? ", limit reached." : "."));
+    }
+    if (tot.raw > tot.got) notes.push("Limits held back " + cardRewardText(card, tot.raw - tot.got) + " in " + year + ".");
+    const big = points ? num(tot.got) + " " + unitWord(card, tot.got) : (card.paidAs ? "≈" : "") + fmt(tot.got);
+    const of = points ? (card.ptValue ? "≈ " + fmt(cardValue(card, tot.got)) + " in " + year : "in " + year) : (card.paidAs ? "in " + card.paidAs + ", " : "cashback in ") + year;
+    const rewardLimit = L.month.amt && L.month.kind === "reward" ? L.month.amt : 0;
+    return el("div", { class: "cb card-cb", "data-card": card.id, "data-year": year },
+      el("div", { class: "cb-head" }, el("b", null, card.name), el("span", null, cardRateLabel(card) + (card.special.length ? ", more at some shops" : ""))),
+      el("p", { class: "cb-num" }, el("span", { class: "cb-big" }, big), el("span", { class: "hero-of" }, of)),
+      ...yearChart(year, vals, rewardLimit, "Limit " + limShow(card, L.month, rewardLimit), card.name + " rewards for each month of " + year),
+      el("p", { class: "cb-lines" }, "×" + tot.n + "   ·   " + fmt(tot.spend) + " paid with it in " + year),
+      notes.length ? el("p", { class: "cb-note" }, notes.join(" ")) : null,
+      tableView(["Month", "Earned", "Paid with it"], monthsSoFar(year).map((i) => [MONTHS[i]].concat(vals[i].cells))));
+  }
   function renderCash() {
-    const schemes = state.settings.schemes, cards = state.settings.cards, ym = todayISO().slice(0, 7), month = monthName(ym);
+    const schemes = state.settings.schemes, cards = state.settings.cards, c = state.cash, now = todayISO().slice(0, 7);
+    if (c.month > now) c.month = now;
+    if (c.year > now.slice(0, 4)) c.year = now.slice(0, 4);
+    const yearMode = c.mode === "year", atNow = yearMode ? c.year === now.slice(0, 4) : c.month === now, month = monthName(c.month);
     $("cash").hidden = !schemes.length && !cards.length;
-    $("cashTitle").textContent = "Cashback in " + month;
+    for (const btn of $("cashMode").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.mode === c.mode));
+    $("cashPeriod").textContent = yearMode ? c.year : month + " " + c.month.slice(0, 4);
+    $("cashPrev").setAttribute("aria-label", yearMode ? "Previous year" : "Previous month");
+    $("cashNext").setAttribute("aria-label", yearMode ? "Next year" : "Next month");
+    $("cashPrev").disabled = yearMode ? c.year <= "2000" : c.month <= "2000-01";
+    $("cashNext").disabled = atNow;
+    $("cashNow").hidden = atNow; $("cashNow").textContent = yearMode ? "Back to this year" : "Back to this month";
+    $("cashHint").hidden = !yearMode;
     const both = cards.length > 0 && schemes.length > 0;
-    const top = [both ? el("h3", { class: "cash-group" }, "From your cards") : null].concat(cards.map((c) => cardBlock(c, ym, month)), both ? el("h3", { class: "cash-group" }, "From schemes") : null);
-    $("cashList").replaceChildren(...top.filter(Boolean), ...schemes.map((sc) => {
-      const t = schemeTally(state.expenses, sc, ym), hasCap = sc.capPence > 0, level = levelFor(t.cb, sc.capPence);
-      const waiting = state.expenses.filter((x) => x.claims.some((c) => c.scheme === sc.id && c.status !== "sent")).length;
-      const sentWord = sc.claimBy === "email" ? "Sent" : "Confirmed", readyWord = sc.claimBy === "email" ? "To send" : "Pending";
-      let meter = null;
-      if (hasCap) {
-        const a = Math.min(100, t.cbSent / sc.capPence * 100), r = Math.max(0, Math.min(100 - a, (t.cb - t.cbSent) / sc.capPence * 100));
-        meter = el("div", { class: "meter", role: "img", "aria-label": fmt(t.cb) + " of the " + fmt(sc.capPence) + " cap, " + fmt(t.cbSent) + " of it " + sentWord.toLowerCase() },
-          el("i", { class: "m-sent", style: "width:" + a.toFixed(2) + "%" }), el("i", { class: "m-ready", style: "width:" + r.toFixed(2) + "%" }));
-      }
-      let note = "";
-      if (hasCap && level === "over") note = "Cap reached for " + month + ". More claims this month may earn nothing.";
-      else if (hasCap && level === "near") note = "Close to the cap: about " + fmt(t.spendToCap) + " more spend reaches it.";
-      else if (hasCap && t.spend > 0) note = "About " + fmt(t.spendToCap) + " more spend before the cap.";
-      return el("div", { class: "cb", "data-level": level },
-        el("div", { class: "cb-head" }, el("b", null, sc.name), el("span", null, rateLabel(sc.rateBp) + (hasCap ? " · cap " + fmt(sc.capPence) : " · no cap"))),
-        el("p", { class: "cb-num" }, el("span", { class: "cb-big" }, fmt(t.cb)), el("span", { class: "hero-of" }, hasCap ? "of " + fmt(sc.capPence) : "cashback")),
-        meter,
-        el("p", { class: "cb-lines" }, sentWord + " " + fmt(t.cbSent) + " ×" + t.nSent + "   ·   " + readyWord + " " + fmt(t.cb - t.cbSent) + " ×" + t.nReady),
-        note ? el("p", { class: "cb-note" }, note) : null,
-        waiting ? el("button", { type: "button", class: "link cash-more", onclick: () => showWaiting() }, (sc.claimBy === "email" ? "Show " + plural(waiting, "claim", "claims") + " to send" : "Show " + waiting + " pending")) : null);
-    }));
+    const blocks = [both ? el("h3", { class: "cash-group" }, "From your cards") : null].concat(
+      cards.map((card) => (yearMode ? cardYearBlock(card, c.year) : cardBlock(card, c.month, month, atNow))),
+      both ? el("h3", { class: "cash-group" }, "From schemes") : null,
+      schemes.map((sc) => (yearMode ? schemeYearBlock(sc, c.year) : schemeBlock(sc, c.month, month, atNow))));
+    $("cashList").replaceChildren(...blocks.filter(Boolean));
   }
   function showWaiting() {
     state.search.show = "toclaim"; state.searchOpen = true; $("qShow").value = "toclaim";
@@ -2067,19 +2185,23 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
         fallback, mailLink));
       kids.push(el("p", { class: "hint" }, "If Shortcuts doesn't open, tap Open " + name + ". Open in Mail still works without the photo."));
     } else {
-      if (copyable) {
+      if (copyable && mailLink) {
         kids.push(el("ol", { class: "steps" },
-          el("li", null, "Copy photo."),
-          el("li", null, "Open in Mail. The address, subject and message are filled in."),
-          el("li", null, "Press and hold in the message, choose Paste, then send.")));
+          el("li", null, "Copy photo and open mail. Your mail app opens a draft with the address, subject and message filled in."),
+          el("li", null, "Press and hold in the message, choose Paste, then send."),
+          el("li", null, "Come back here and tap Mark as sent.")));
+      } else if (copyable) {
+        kids.push(el("p", { class: "hint" }, "Copy the photo, then paste it into your email to this scheme."));
       } else {
         kids.push(el("p", { class: "hint" }, "Open in Mail fills in the address, subject and message. Attach the receipt photo there before you send."));
       }
       kids.push(el("div", { class: "actions" },
-        copyable ? el("button", { type: "button", class: "btn quiet", onclick: (ev) => copyPhoto(entry, ev.currentTarget) }, "Copy photo") : null,
+        copyable && mailLink ? el("button", { type: "button", class: "btn quiet", onclick: (ev) => copyAndMail(e, entry, ev.currentTarget) }, "Copy photo and open mail") : null,
+        copyable && !mailLink ? el("button", { type: "button", class: "btn quiet", onclick: (ev) => copyPhoto(entry, ev.currentTarget) }, "Copy photo") : null,
         mailLink,
         shareable ? el("button", { type: "button", class: "btn quiet", onclick: () => sharePhoto(x, sc, entry) }, "Share photo instead") : null));
-      if (copyable && sc.id === "nx") kids.push(el("p", { class: "hint" }, "To have the photo attached for you, ", el("a", { href: "send-shortcut.html" }, "set up the NX Send shortcut"), "."));
+      if (copyable && mailLink) kids.push(el("p", { class: "hint" }, "If the draft doesn't open, tap Open in Mail: the photo is already copied."));
+      if (copyable && sc.id === "nx") kids.push(el("p", { class: "hint" }, "With Apple's Mail app you can have the photo attached for you: ", el("a", { href: "send-shortcut.html" }, "set up the NX Send shortcut"), "."));
     }
     kids.push(el("div", { class: "actions" }, el("button", { type: "button", class: "btn primary grow", onclick: () => setClaimStatus(x, sc.id, "sent") }, "Mark as sent")));
     return el("div", { class: "claim-box" }, kids);
@@ -4220,6 +4342,16 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
     if (on) quake();
     toast(on ? "Bitch Better Have My Money." : "Back to Slip.");
   });
+  $("cashMode").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-mode]"), c = state.cash, now = todayISO().slice(0, 7); if (!btn || btn.dataset.mode === c.mode) return;
+    if (btn.dataset.mode === "year") c.year = c.month.slice(0, 4);
+    else if (c.month.slice(0, 4) !== c.year) c.month = c.year === now.slice(0, 4) ? now : c.year + "-12";
+    c.mode = btn.dataset.mode; renderCash();
+  });
+  const cashStep = (n) => { const c = state.cash; if (c.mode === "year") c.year = String(Number(c.year) + n); else c.month = shiftMonth(c.month, n); renderCash(); };
+  $("cashPrev").addEventListener("click", () => cashStep(-1));
+  $("cashNext").addEventListener("click", () => cashStep(1));
+  $("cashNow").addEventListener("click", () => { const c = state.cash, now = todayISO().slice(0, 7); c.month = now; c.year = now.slice(0, 4); renderCash(); });
   $("gearBtn").addEventListener("click", () => (state.settingsOpen ? go(state.tab) : go("settings", { top: true })));
   $("settingsDone").addEventListener("click", () => go(state.tab));
   $("miniMore").addEventListener("click", () => { state.month = todayISO().slice(0, 7); renderAll(); go("track", { top: true }); });
