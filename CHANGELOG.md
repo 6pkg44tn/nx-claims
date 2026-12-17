@@ -2,6 +2,14 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.15 (17 Dec 2026)
+- The app can be shown in French and in Traditional Chinese (Hong Kong). It follows the phone's language; Settings has a Language choice to pick one by hand.
+- Dates, months, categories and currency names follow the language. Names you typed (shops, cards, schemes) are shown as typed.
+- Search finds a category or month by the name shown on screen, and a card's rate for a category works with the category's name in either language.
+- Claim emails and exported files stay in English.
+- Shop names with accents or in Chinese are matched and counted properly: "Café Rouge" and "CAFE ROUGE" are the same shop, and each Chinese-named shop is counted on its own in the report.
+- Lists typed with Chinese commas (，、) are split the same way as with ordinary commas.
+
 ## 2.14.1 (17 Dec 2026)
 - Fixed: the monthly report showed a stray word, "null", when a month had no expenses or no card had been used.
 

@@ -34,6 +34,182 @@
 })();
 </script>
 <script>
+/* Language. Slip is written in English. For French or Chinese a language pack is loaded here, and the script after this one
+   swaps its wording in as each piece of text reaches the page. If the pack can't be loaded, the app simply stays in English.
+   "slip.lang" holds a choice made in Settings; without one, the phone's own language decides. */
+(function () {
+  var pref = ""; try { pref = localStorage.getItem("slip.lang") || ""; } catch (e) { /* follow the phone */ }
+  var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"], phone = "en";
+  for (var i = 0; i < list.length; i++) {
+    var l = String(list[i]).toLowerCase();
+    if (l.indexOf("fr") === 0) { phone = "fr"; break; }
+    if (/^zh-(hant|hk|tw|mo)/.test(l)) { phone = "zh-HK"; break; }
+    if (l.indexOf("en") === 0) break;
+  }
+  var lang = pref === "en" || pref === "fr" || pref === "zh-HK" ? pref : phone;
+  window.SLIP_LANG = { choice: lang === pref ? pref : "auto", lang: lang };
+  if (lang !== "en") document.write('<script src="' + window.SLIP.assets + "/lang-" + lang.toLowerCase() + '.js"><\/script>');
+})();
+</script>
+<script>
+(function () {
+  var P = window.SLIP_PACK;
+  if (!P || !window.MutationObserver || !window.Map) { window.SLIP_LANG.lang = "en"; return; }
+  /* ---- wording: one piece of English in, the pack's wording out (or null when the pack has none) ---- */
+  var EN_M = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var EN_S = EN_M.map(function (m) { return m.slice(0, 3); }), EN_U = EN_M.map(function (m) { return m.toUpperCase(); });
+  var EN_D = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var NUM = "[−-]?\\d[\\d,]*(?:\\.\\d+)?";
+  /* what each {placeholder} in a pattern stands for */
+  var TYPES = {
+    money: "(?:≈ ?)?[−-]?(?:[A-Z]{0,3}[£€$¥₩₹₫₱฿₪₺]|[A-Z]{3}[ \\u00a0])?\\d[\\d,]*(?:\\.\\d+)?", n: NUM, pct: "\\d+(?:\\.\\d+)?%", date: "\\d\\d/\\d\\d/\\d{4}",
+    month: EN_M.join("|"), MONTH: EN_U.join("|"), mon: EN_S.join("|"), day: EN_D.join("|"), cur: "[A-Z]{3}",
+    x: ".+?", y: ".+?", z: ".+?", t: ".+?", u: ".+?", w: "[^\\s.,:;()]+(?: [^\\s.,:;()]+)?"
+  };
+  var EX = P.exact, has = Object.prototype.hasOwnProperty, memo = new Map(), kept = {}, keptN = 0;
+  var RULES = P.rules.map(function (r) { return { src: r[0], out: r[1], lit: r[2], multi: !!r[3], re: null, names: [], types: [] }; });
+  function ready(r) {
+    var src = r.src.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{([A-Za-z]+?)(\d?)\}/g, function (all, type, d) {
+      if (!has.call(TYPES, type)) return "\\{" + type + d + "\\}";
+      r.names.push(type + d); r.types.push(type); return "(" + TYPES[type] + ")";
+    });
+    r.re = new RegExp("^" + src + "$");
+    return r.re;
+  }
+  function value(type, v) {
+    if (type === "month") return P.months[EN_M.indexOf(v)];
+    if (type === "MONTH") return P.months[EN_U.indexOf(v)].toUpperCase();
+    if (type === "mon") return P.mons[EN_S.indexOf(v)];
+    if (type === "day") return P.days[EN_D.indexOf(v)];
+    if (type === "t" || type === "u") { var o = tr(v); return o == null ? v : o; }
+    if (type === "n" && P.plainDay && /^0\d$/.test(v)) return v.slice(1);   /* the 8th is written 8, not 08 */
+    /* a name: kept as typed. The stand-in used while the partner has no name is the one exception */
+    if ((type === "x" || type === "y" || type === "z") && v === "Partner" && !has.call(kept, v)) return P.partner;
+    return v;
+  }
+  function byRule(s, multi) {
+    for (var i = 0; i < RULES.length; i++) {
+      var r = RULES[i];
+      if (r.multi !== multi || (r.lit && s.indexOf(r.lit) < 0)) continue;
+      var m = (r.re || ready(r)).exec(s);
+      if (!m) continue;
+      var out = r.out.replace(/(\bde )?\{([A-Za-z]+\d?)\}/g, function (all, de, name) {
+        var k = r.names.indexOf(name); if (k < 0) return all;
+        var v = value(r.types[k], m[k + 1]);
+        /* French: "de" + a name starting with a vowel becomes d' */
+        if (de && r.types[k] === "x" && /^[AEIOUÀÂÉÈÊÎÔÛ]/.test(v)) return "d'" + v;
+        return (de || "") + v;
+      });
+      /* a sentence keeps its capital: a French month has none of its own ("décembre atteindrait..."), nor does the partner stand-in */
+      if ((/^[A-Z]/.test(s) && !/^\{[xyztuw]\d?\}/.test(r.src)) || (P.partner && out.indexOf(P.partner) === 0)) out = out.charAt(0).toUpperCase() + out.slice(1);
+      return out;
+    }
+    return null;
+  }
+  /* a paragraph is put together from sentences, so each sentence is looked up by itself */
+  function sentences(s) {
+    var out = [], from = 0, re = /[.!?…] (?=[A-Z0-9≈£€$×“"(*])/g, m;
+    while ((m = re.exec(s))) { out.push(s.slice(from, m.index + 1)); from = m.index + 2; }
+    out.push(s.slice(from));
+    return out;
+  }
+  function pieces(parts, sep) {
+    var any = false, res = "";
+    for (var i = 0; i < parts.length; i++) {
+      var o = tr(parts[i]);
+      if (o == null) o = parts[i]; else any = true;
+      if (i) res += sep === " " && P.tight && /[。！？：；…」）]$/.test(res) ? "" : sep;
+      res += o;
+    }
+    return any ? res : null;
+  }
+  /* a run of short pieces joined by commas, as in "2%, cap £20.00 a month, claimed by email" */
+  function listed(s) {
+    var stop = /\.$/.test(s), parts = (stop ? s.slice(0, -1) : s).split(", "), any = false;
+    for (var i = 0; i < parts.length; i++) { var o = tr(parts[i]); if (o != null) { parts[i] = o; any = true; } }
+    return any ? parts.join(P.comma) + (stop ? P.stop : "") : null;
+  }
+  function tr(s) {
+    if (!/[A-Za-z]{2}/.test(s) || has.call(kept, s)) return null;
+    var hit = memo.get(s); if (hit !== undefined) return hit;
+    var out = has.call(EX, s) ? EX[s] : byRule(s, true);
+    if (out == null) {
+      var parts = sentences(s);
+      if (parts.length > 1) out = pieces(parts, " ");
+      else if (s.indexOf(" · ") >= 0) out = pieces(s.split(" · "), " · ");
+      else {
+        out = byRule(s, false);
+        if (out == null && s.indexOf(", ") > 0) out = listed(s);
+      }
+    }
+    if (memo.size > 5000) memo.clear();
+    memo.set(s, out);
+    if (out == null && window.SLIP_MISSED) window.SLIP_MISSED.push(s);   /* for checking a pack: what it has no wording for */
+    return out;
+  }
+  /* names the user typed (shops, cards, notes) are never reworded, even when one happens to match a word the app uses */
+  function keep(list) {
+    var next = {}, n = 0, same = true;
+    for (var i = 0; i < list.length; i++) {
+      var s = String(list[i] == null ? "" : list[i]).replace(/\s+/g, " ").trim();
+      if (!s || has.call(next, s)) continue;
+      next[s] = 1; n += 1; if (!has.call(kept, s)) same = false;
+    }
+    if (same && n === keptN) return;
+    kept = next; keptN = n; memo.clear();
+  }
+  /* ---- the page: every piece of text and every label is reworded as it arrives ---- */
+  var ATTRS = ["aria-label", "placeholder", "title", "alt", "label"], LEAVE = "#rawText, .kit-val, .p-note, [data-keep]";
+  /* the app's own buttons here are always reworded, even if the user has, say, a shop called Next */
+  var OWN = ".setup-foot, .setup-top, .tabbar, .view-head";
+  function left(e) { return !!(e.closest && e.closest(LEAVE)); }
+  function text(n) {
+    var p = n.parentNode, raw = n.nodeValue;
+    if (!p || p.nodeType !== 1 || !raw || raw === n.__slip) return;
+    var tag = p.nodeName; if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA" || tag === "TITLE") return;
+    var lines = raw.split("\n"), any = false;
+    for (var i = 0; i < lines.length; i++) {
+      var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(lines[i]); if (!m[2]) continue;
+      /* a word can need different wording in one kind of place: the pack lists it as, say, "option|cashback" */
+      var core = m[2].replace(/\s+/g, " "), where = tag.toLowerCase() + "|" + core, out = has.call(EX, where) ? EX[where] : tr(core);
+      if (out == null && has.call(kept, core) && has.call(EX, core) && p.closest && p.closest(OWN)) out = EX[core];
+      if (out == null && core === "." && P.stop !== ".") out = P.stop;   /* the full stop after a link, in a language with its own */
+      if (out == null) continue;
+      lines[i] = m[1] + out + m[3]; any = true;
+    }
+    if (!any || left(p)) return;
+    /* a list choice with no value of its own would otherwise report its reworded label */
+    if (tag === "OPTION" && !p.hasAttribute("value")) p.setAttribute("value", p.textContent);
+    n.__slip = lines.join("\n"); n.nodeValue = n.__slip;
+  }
+  function labels(e) {
+    for (var i = 0; i < ATTRS.length; i++) {
+      var a = ATTRS[i], v = e.getAttribute(a), k = "__slip_" + a;
+      if (!v || v === e[k]) continue;
+      var out = tr(v.replace(/\s+/g, " ").trim()); if (out == null || left(e)) continue;
+      e[k] = out; e.setAttribute(a, out);
+    }
+  }
+  function walk(n) {
+    if (n.nodeType === 3) { text(n); return; }
+    if (n.nodeType !== 1 || n.nodeName === "SCRIPT" || n.nodeName === "STYLE") return;
+    labels(n);
+    var w = document.createTreeWalker(n, 5, null, false), c;   /* 5: elements and text */
+    while ((c = w.nextNode())) { if (c.nodeType === 3) text(c); else labels(c); }
+  }
+  new MutationObserver(function (list) {
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (m.type === "characterData") text(m.target);
+      else if (m.type === "attributes") labels(m.target);
+      else for (var j = 0; j < m.addedNodes.length; j++) walk(m.addedNodes[j]);
+    }
+  }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  document.documentElement.lang = P.tag;
+  window.SLIP_I18N = { lang: P.lang, tag: P.tag, letters: P.letters || null, keep: keep, t: function (s) { var o = tr(String(s)); return o == null ? String(s) : o; } };
+})();
+</script>
+<script>
 /* Colour themes. Applied here, before the page draws, so it never flashes the wrong colours. */
 (function () {
   var T = {"violet":{"name":"Violet","light":{"paper":"#e8ecf0","slip":"#fcfdfc","ink":"#1a2132","ink2":"#566079","rule":"#c7cfd9","ribbon":"#3b3ea3","ribbonInk":"#ffffff","ribbonSoft":"#e2e3f5","ok":"#166a3f","warn":"#8a5800","stop":"#b62a45","stripe":"#f2a7b6"},"dark":{"paper":"#10131a","slip":"#1c212b","ink":"#e7eaf1","ink2":"#9ba4b8","rule":"#323a4a","ribbon":"#a6aaff","ribbonInk":"#11131b","ribbonSoft":"#272b4b","ok":"#62cf99","warn":"#e2b25c","stop":"#ff8198","stripe":"#8a3549"}},"night":{"name":"Night","light":{"paper":"#e6e4de","slip":"#fdfbf5","ink":"#1b2030","ink2":"#585d6c","rule":"#cdc8bb","ribbon":"#232c45","ribbonInk":"#ffffff","ribbonSoft":"#e1e3ea","ok":"#166a3f","warn":"#8a5200","stop":"#b62a45","stripe":"#f0b35a"},"dark":{"paper":"#0b0f18","slip":"#181e2d","ink":"#f1ece0","ink2":"#a5abba","rule":"#2c3446","ribbon":"#f2c14e","ribbonInk":"#1a1405","ribbonSoft":"#3a321d","ok":"#62cf99","warn":"#ff9d6b","stop":"#ff8198","stripe":"#7a5a1c"}},"paper":{"name":"Paper","light":{"paper":"#ebe4d6","slip":"#fffdf8","ink":"#27221b","ink2":"#665d4f","rule":"#d5cbb8","ribbon":"#2f3b8f","ribbonInk":"#ffffff","ribbonSoft":"#e3e3ef","ok":"#166a3f","warn":"#8a5800","stop":"#b62a45","stripe":"#e9a59a"},"dark":{"paper":"#16140f","slip":"#24211a","ink":"#f0e9da","ink2":"#b1a790","rule":"#3b362b","ribbon":"#b3bcff","ribbonInk":"#14151f","ribbonSoft":"#2b2e47","ok":"#6fd3a0","warn":"#e8b866","stop":"#ff8a9e","stripe":"#6e3a33"}},"mint":{"name":"Mint","light":{"paper":"#e2ebe8","slip":"#fbfdfc","ink":"#14231e","ink2":"#4d6058","rule":"#c2d2cc","ribbon":"#136650","ribbonInk":"#ffffff","ribbonSoft":"#d6ede6","ok":"#1f6f8a","warn":"#8a5800","stop":"#b62a45","stripe":"#f2a7b6"},"dark":{"paper":"#0c1412","slip":"#16211d","ink":"#e3efeb","ink2":"#93aaa2","rule":"#2a3a35","ribbon":"#5fd3b0","ribbonInk":"#06140f","ribbonSoft":"#1b392f","ok":"#7cc4f0","warn":"#e2b25c","stop":"#ff8198","stripe":"#7d3446"}},"coral":{"name":"Coral","light":{"paper":"#f1e7e3","slip":"#fffcfa","ink":"#2a1b18","ink2":"#6c5650","rule":"#dfcbc4","ribbon":"#ad3a26","ribbonInk":"#ffffff","ribbonSoft":"#f7e0d9","ok":"#166a3f","warn":"#875600","stop":"#8f1f5c","stripe":"#f2a7b6"},"dark":{"paper":"#160e0d","slip":"#241917","ink":"#f5e9e5","ink2":"#b99f98","rule":"#3d2b28","ribbon":"#ff9a85","ribbonInk":"#200b07","ribbonSoft":"#44231c","ok":"#62cf99","warn":"#e8b25c","stop":"#ff86c8","stripe":"#6a2a3a"}}};
@@ -278,7 +454,10 @@ input[type="text"], input[type="email"], input[type="date"], input[type="search"
   width: 100%; min-height: 52px; padding: 0.6rem 0; border: 0; background: transparent; cursor: pointer; text-align: left;
   display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto auto; align-items: baseline; gap: 0.6rem;
 }
-.r-date { font-family: var(--mono); font-size: var(--t-sm); color: var(--ink-2); }
+.r-date { font-family: var(--mono); font-size: var(--t-sm); color: var(--ink-2); white-space: nowrap; }
+/* a date takes more room in French ("17 déc.") and in Chinese ("12月17日") */
+html[lang="fr"] .row { grid-template-columns: 3.9rem minmax(0, 1fr) auto auto; }
+html[lang^="zh"] .row { grid-template-columns: 4.5rem minmax(0, 1fr) auto auto; }
 .r-shop { overflow-wrap: anywhere; font-weight: 500; }
 .r-amt { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .state { font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; padding: 0.15rem 0.45rem; border-radius: 2px; white-space: nowrap; }
@@ -456,6 +635,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 /* calendar */
 .log-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; }
 .seg.seg-sm button { min-height: 36px; min-width: 0; padding: 0.2rem 0.85rem; font-size: var(--t-sm); }
+html[lang="fr"] .seg.seg-sm button { padding-left: 0.25rem; padding-right: 0.25rem; }   /* French labels run longer */
 .cal { display: grid; gap: 0.55rem; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
 .cal-wd { text-align: center; font-size: var(--t-xs); color: var(--ink-2); font-weight: 600; padding-bottom: 0.15rem; }
@@ -491,6 +671,8 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
 /* bank import */
 .irows { display: grid; max-height: 28rem; overflow: auto; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
 .irow { display: grid; grid-template-columns: auto 3.4rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: baseline; padding: 0.5rem 0; border-top: 1px solid var(--rule); cursor: pointer; }
+html[lang="fr"] .irow { grid-template-columns: auto 3.9rem minmax(0, 1fr) auto; }
+html[lang^="zh"] .irow { grid-template-columns: auto 4.5rem minmax(0, 1fr) auto; }
 .irow:first-child { border-top: 0; }
 .irow input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--ribbon); align-self: center; }
 .irow .r-cat { overflow-wrap: anywhere; }
@@ -904,6 +1086,12 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
           <div class="actions"><button type="button" class="btn tiny" id="setupAgain">Run the quick setup</button></div>
         </div>
 
+        <div class="group" id="langGroup">
+          <h3>Language</h3>
+          <div class="select"><select id="langSel" aria-label="Language"><option value="auto">Automatic</option><option value="en">English</option><option value="fr">Français</option><option value="zh-HK">繁體中文（香港）</option></select></div>
+          <p class="hint">Automatic follows your iPhone's language. Claim emails and exported files stay in English.</p>
+        </div>
+
         <div class="group" id="lookGroup">
           <h3>Look</h3>
           <div class="swatches" id="themeSwatches" role="radiogroup" aria-label="Colour theme"></div>
@@ -1240,7 +1428,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.14.1";
+  const VERSION = "2.15";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -1250,6 +1438,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   const ASSETS = (window.SLIP && window.SLIP.assets) || ".", KEYS = (window.SLIP && window.SLIP.keys) || "";
   const asset = (f) => ASSETS + "/" + f;
   const HOME = "GBP"; /* every total, budget and cashback is in pounds */
+  /* The app's own wording is English. When a language pack is loaded (see the top of the page), T() gives a word or sentence as shown on screen. */
+  const I18N = window.SLIP_I18N || null, T = (s) => (I18N ? I18N.t(s) : s);
   const SHORTCUT_NAME = "NX Send", SHORTCUT_NOW = "NX Send Now";
   const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -1316,8 +1506,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   /* the rate a card pays on one expense: the first of its shop-or-category rows that matches, else its usual rate */
   function cardRate(card, x) {
     if (card.special.length) {
-      const shop = looseKey(x.merchant || ""), cat = looseKey(catName(x.book, x.category));
-      for (const row of card.special) if (row.names.some((n) => { const k = looseKey(n); return !!k && (k === shop || k === cat); })) return row.rate;
+      const shop = looseKey(x.merchant || ""), named = catName(x.book, x.category), cat = looseKey(named), shown = I18N ? looseKey(T(named)) : "";
+      for (const row of card.special) if (row.names.some((n) => { const k = looseKey(n); return !!k && (k === shop || k === cat || k === shown); })) return row.rate;
     }
     return card.kind === "points" ? card.pts : card.rateBp;
   }
@@ -1425,10 +1615,15 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   }
 
   /* ---------- reading a receipt's text ---------- */
+  const LIST_SEP = /[,，、]/;   /* a typed list is split at commas, including the ones a Chinese keyboard gives */
   function cleanName(s, max) { return String(s == null ? "" : s).trim().replace(/\s+/g, " ").slice(0, max || 60); }
   /* Compare shop names loosely: case, spacing, punctuation and the usual misread characters don't matter. */
+  /* letters and digits only. Accents are folded (é reads as e) and letters of any script are kept, so "Café Rouge" matches
+     "CAFE ROUGE" and a shop written in Chinese gets a key of its own. */
+  const NOT_WORD = (() => { try { return new RegExp("[^\\p{L}\\p{N}]", "gu"); } catch (e) { return /[^A-Z0-9]/g; } })();
+  function plainText(s) { s = String(s); try { return s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch (e) { return s; } }
   function looseKey(s) {
-    return String(s).toUpperCase().replace(/&/g, "AND").replace(/[^A-Z0-9]/g, "")
+    return plainText(s).toUpperCase().replace(/&/g, "AND").replace(NOT_WORD, "")
       .replace(/0/g, "O").replace(/1/g, "I").replace(/5/g, "S").replace(/8/g, "B");
   }
   function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
@@ -1590,7 +1785,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const known = matchBuiltIn(lines).filter((s) => !seen.has(s.toLowerCase()));
     return { shops: own.concat(known), pence: parseTotal(lines), date: parseDate(lines.join("\n"), today || todayISO()), guess: headerGuess(lines) };
   }
-  window.NXC = { parseReceiptText, version: VERSION, cardLedger, normCard: (d) => normCard(d, new Set()) };
+  window.NXC = { parseReceiptText, version: VERSION, cardLedger, normCard: (d) => normCard(d, new Set()), looseKey };
   /* what a receipt says was paid by gift card, when it says so: used to fill in a part-payment */
   function parseGift(text) {
     let best = 0;
@@ -1883,9 +2078,20 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   function rememberCat(b, shop, cat) { const k = looseKey(shop || ""); if (k) state.settings.shopCats[b + "|" + k] = cat; }
 
   let askedPersist = false;
-  function saveSettings() { ledgerRev += 1; if (!LS.set("nxe.settings", state.settings)) toast("This browser isn't keeping data, so the change wasn't saved."); }
+  /* tells the language layer which words are the user's own (shops, cards, schemes, the partner's name), so they are shown as typed */
+  function keepNames() {
+    if (!I18N) return;
+    const s = state.settings, w = [];
+    for (const x of state.expenses) w.push(x.merchant);
+    for (const c of s.cards) w.push(c.name);
+    for (const sc of s.schemes) w.push(sc.name);
+    for (const sh of s.shops) { w.push(sh.name); for (const a of sh.aliases || []) w.push(a); }
+    if (s.partner && s.partner.name && s.partner.name !== "Partner") w.push(s.partner.name);   /* "Partner" is the stand-in for no name */
+    I18N.keep(w);
+  }
+  function saveSettings() { ledgerRev += 1; keepNames(); if (!LS.set("nxe.settings", state.settings)) toast("This browser isn't keeping data, so the change wasn't saved."); }
   function saveExpenses() {
-    ledgerRev += 1;
+    ledgerRev += 1; keepNames();
     if (!LS.set("nxe.expenses", state.expenses)) { toast("This browser isn't keeping data, so the change wasn't saved."); return false; }
     if (!askedPersist && navigator.storage && navigator.storage.persist) { askedPersist = true; navigator.storage.persist().catch(() => {}); }
     return true;
@@ -2164,7 +2370,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
             d.v ? el("i", { style: "height:" + Math.max(4, d.v / max * 100).toFixed(2) + "%" }) : null);
         }),
         ref ? el("div", { class: "col-ref", style: "bottom:" + (ref / max * 100).toFixed(2) + "%" }, el("span", null, refLabel)) : null),
-      el("div", { class: "col-labels", "aria-hidden": "true" }, MONTHS.map((m) => el("span", null, m.slice(0, 1)))),
+      el("div", { class: "col-labels", "aria-hidden": "true" }, MONTHS.map((m, i) => el("span", null, I18N && I18N.letters ? I18N.letters[i] : m.slice(0, 1)))),
     ];
   }
   /* the months of the year that have happened, for the table under a year's columns */
@@ -2378,6 +2584,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       if (!terms.length) return true;
       const ym = x.date.slice(0, 7);
       const hay = [x.merchant, x.note, catName(x.book, x.category), bookName(x.book), monthName(ym), monthName(ym).slice(0, 3), ukDate(x.date)]
+        .concat(I18N ? [T(catName(x.book, x.category)), T(bookName(x.book)), T(monthName(ym)), T(monthName(ym).slice(0, 3))] : [])
         .concat(x.claims.map((c) => (schemeById(c.scheme) || {}).name || ""), (cardById(x.card) || {}).name || "", (cardById(x.card2) || {}).name || "").join(" \n ").toLowerCase();
       return terms.every((t) => termMatches(x, t, hay));
     }).sort((p, q2) => (p.date < q2.date ? 1 : p.date > q2.date ? -1 : q2.createdAt - p.createdAt));
@@ -2493,7 +2700,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   function catRow(c, n) {
     const b = book();
     if (state.editCat === c.id) {
-      const input = el("input", { type: "text", value: c.name, maxlength: "40", autocomplete: "off", id: "catRename" });
+      const input = el("input", { type: "text", value: T(c.name), maxlength: "40", autocomplete: "off", id: "catRename" });
       const money = el("input", { type: "text", inputmode: "decimal", value: c.budgetPence ? (c.budgetPence / 100).toFixed(2) : "", maxlength: "12", autocomplete: "off", placeholder: "No budget", id: "catBudget" });
       const save = () => saveCat(c.id, input.value, money.value);
       for (const f of [input, money]) f.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } });
@@ -2598,7 +2805,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     if (show) $("backupNudgeText").textContent = (s.lastBackupAt ? "Your last backup was " + days + " days ago." : "You haven't made a backup yet.") +
       " Your expenses are kept only on this phone, so a backup file keeps them safe if its storage is ever cleared.";
   }
-  function renderAll() { ledgerRev += 1; renderBooks(); renderMini(); renderSlip(); renderCash(); renderSplitCard(); renderList(); renderReport(); renderSettings(); renderNudge(); if (state.draft) renderDraft(); }
+  function renderAll() { ledgerRev += 1; keepNames(); renderBooks(); renderMini(); renderSlip(); renderCash(); renderSplitCard(); renderList(); renderReport(); renderSettings(); renderNudge(); if (state.draft) renderDraft(); }
 
   /* ---------- the report ---------- */
   function monthTotal(b, key) { let t = 0; for (const x of state.expenses) if (x.book === b && x.date.slice(0, 7) === key) t += spendOf(x); return t; }
@@ -2915,7 +3122,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   }
   function renderImport() {
     const imp = state.imp; $("importPanel").hidden = !imp; if (!imp) return;
-    const opts = imp.headers.map((h, k) => el("option", { value: String(k) }, h || "Column " + (k + 1)));
+    const opts = imp.headers.map((h, k) => el("option", { value: String(k), "data-keep": h ? "" : null }, h || "Column " + (k + 1)));   /* a heading from the bank's file is shown as it is */
     const fill = (id, v, extra) => { const s = $(id); s.replaceChildren(...(extra ? [el("option", { value: "-1" }, extra)] : []), ...opts.map((o) => o.cloneNode(true))); s.value = String(v); };
     fill("iDate", imp.map.date, "Choose"); fill("iDesc", imp.map.desc, "Choose"); fill("iAmount", imp.map.amount, "Choose"); fill("iOut", imp.map.out, "Choose"); fill("iIn", imp.map.inn, "None");
     $("iMode").value = imp.map.mode; $("iOrder").value = imp.map.order; $("iBookTo").value = imp.book;
@@ -2937,7 +3144,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       return el("label", { class: "irow" },
         el("input", { type: "checkbox", checked: imp.ticked.has(it.key), onchange: (e) => { if (e.target.checked) imp.ticked.add(it.key); else imp.ticked.delete(it.key); renderImportCount(); } }),
         el("span", { class: "r-date" }, shortDate(it.date)),
-        el("span", { class: "r-shop" }, it.merchant, el("small", { class: "r-cat" }, catName(imp.book, it.cat) + " · " + it.desc), why ? el("small", { class: "i-why" }, why) : null),
+        el("span", { class: "r-shop" }, el("span", { "data-keep": "" }, it.merchant), el("small", { class: "r-cat" }, catName(imp.book, it.cat) + " · " + it.desc), why ? el("small", { class: "i-why" }, why) : null),
         el("span", { class: "r-amt" }, fmt(it.pence)));
     }));
     if (items.length > 600) $("iRows").append(el("p", { class: "hint" }, "Showing the latest 600. The rest are imported too if ticked."));
@@ -3072,7 +3279,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   /* ---------- currencies: amounts are kept in pounds; a foreign receipt keeps its own amount too ---------- */
   const CURRENCIES = ["GBP", "EUR", "USD", "HKD", "CNY", "JPY", "TWD", "MOP", "KRW", "SGD", "MYR", "THB", "VND", "PHP", "IDR", "INR", "AUD", "NZD", "CAD",
     "CHF", "SEK", "NOK", "DKK", "ISK", "PLN", "CZK", "HUF", "RON", "TRY", "AED", "SAR", "QAR", "ILS", "EGP", "MAD", "ZAR", "MXN", "BRL"];
-  const curNames = (() => { try { return new Intl.DisplayNames(["en-GB"], { type: "currency" }); } catch (e) { return null; } })();
+  const curNames = (() => { try { return new Intl.DisplayNames(I18N ? [I18N.tag, "en-GB"] : ["en-GB"], { type: "currency" }); } catch (e) { return null; } })();
   function curName(c) { try { return (curNames && curNames.of(c)) || c; } catch (e) { return c; } }
   const digitsCache = new Map();
   function curDigits(c) {
@@ -3350,8 +3557,10 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     }
     return out;
   }
+  /* the hint above the items; its English is kept beside it, since the wording on screen may be in another language */
+  const itemsHint = { get textContent() { return $("dItemsHint").dataset.en || ""; }, set textContent(t) { const h = $("dItemsHint"); h.dataset.en = t; h.textContent = t; } };
   async function readItemsFromPhotos(d) {
-    const hint = $("dItemsHint");
+    const hint = itemsHint;
     let blobs = d.photos.map((p) => p.blob);
     if (!blobs.length && d.editId) { const x = state.expenses.find((e) => e.id === d.editId); if (x && x.photos) blobs = (await loadPhotos(x.id)).blobs; }
     if (!blobs.length) { hint.textContent = "There's no photo to read. Add the items by hand below."; return; }
@@ -3368,7 +3577,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   function setItems(d, items) {
     if (state.draft !== d) return;
     d.split.items = items;
-    if (!items.length) $("dItemsHint").textContent = "No items with prices were found. Add them by hand below.";
+    if (!items.length) itemsHint.textContent = "No items with prices were found. Add them by hand below.";
     renderSplitDraft();
   }
 
@@ -3434,12 +3643,12 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     $("dItemPriceLabel").textContent = "Price (" + (d.cur === HOME ? "£" : d.cur) + ")";
     $("dSplitItems").hidden = sp.mode !== "items";
     if (sp.mode === "items") {
-      const hint = $("dItemsHint");
+      const hint = itemsHint;
       if (!sp.items.length && !/Reading|Downloading|Starting|No items|couldn't|no photo/.test(hint.textContent)) hint.textContent = "Mark each item as shared, yours or " + P + "'s.";
       else if (sp.items.length) hint.textContent = "Mark each item as shared, yours or " + P + "'s. Shared items are split 50:50.";
       const short = P.length <= 7 ? P : "Theirs";
       $("dItemList").replaceChildren(...sp.items.map((it, i) => el("div", { class: "item" },
-        el("div", { class: "item-top" }, el("span", { class: "item-name" }, it.name || "Item"), el("span", { class: "item-amt" }, unitsFmt(it.pence)),
+        el("div", { class: "item-top" }, el("span", { class: "item-name", "data-keep": it.name ? "" : null }, it.name || "Item"), el("span", { class: "item-amt" }, unitsFmt(it.pence)),
           el("button", { type: "button", class: "item-x", "aria-label": "Remove " + (it.name || "item"), onclick: () => { sp.items.splice(i, 1); renderSplitDraft(); } }, "✕")),
         el("div", { class: "seg seg-sm item-seg", role: "group", "aria-label": "Whose is " + (it.name || "this item") },
           ...[["shared", "Shared"], ["me", "Mine"], ["partner", short]].map(([k, label]) => el("button", { type: "button", "aria-pressed": String(it.owner === k),
@@ -3592,7 +3801,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     fillCurrencySelect($("dCur"), dd.cur); fillCurrencySelect($("dChargedCur"), dd.chargedCur);
     $("dCharged").value = x && x.fx && x.fx.charged ? plainCur(x.fx.charged.amt, x.fx.charged.cur) : "";
     $("dSplitAmount").value = x && x.split && x.split.mode === "amount" ? (x.fx && Number.isFinite(x.split.shareFx) ? plainCur(x.split.shareFx, x.fx.cur) : (x.split.share / 100).toFixed(2)) : "";
-    $("dItemsHint").textContent = "";
+    itemsHint.textContent = "";
     $("dMerchant").value = x ? x.merchant : ""; $("dAmount").value = x ? (x.fx ? plainCur(x.fx.amt, x.fx.cur) : (x.pence / 100).toFixed(2)) : ""; $("dDate").value = x ? x.date : todayISO();
     $("dNote").value = x ? x.note : ""; $("dVat").value = x && x.vatPence ? (x.vatPence / 100).toFixed(2) : "";
     $("dGiftRate").value = x && Number.isFinite(x.cardRate) ? String(x.cardRate / 100) : ""; $("dGiftAmt").value = x && x.giftPence ? (x.giftPence / 100).toFixed(2) : "";
@@ -3951,7 +4160,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   }
   function addShop() {
     const name = cleanName($("sShopNew").value); if (!name) { $("sShopNew").focus(); return; }
-    const aliases = $("sShopAlias").value.split(",").map((a) => cleanName(a)).filter(Boolean);
+    const aliases = $("sShopAlias").value.split(LIST_SEP).map((a) => cleanName(a)).filter(Boolean);
     const rest = state.settings.shops.filter((s) => s.name.toLowerCase() !== name.toLowerCase());
     state.settings.shops = normShops(rest.concat({ name, aliases }));
     $("sShopNew").value = ""; $("sShopAlias").value = "";
@@ -4140,7 +4349,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     if (worth == null) errs.push("Enter what one point is worth in pence, like 0.5, or leave it empty.");
     const special = [];
     for (const row of gift ? [] : f.special) {
-      const names = row.names.split(",").map((n) => cleanName(n, 60)).filter(Boolean), r = parseRate(row.rate, 100);
+      const names = row.names.split(LIST_SEP).map((n) => cleanName(n, 60)).filter(Boolean), r = parseRate(row.rate, 100);
       if (!names.length && !String(row.rate).trim()) continue;
       if (!names.length || r == null) { errs.push("Each extra rate needs its shops or categories, and a rate."); break; }
       special.push({ names, rate: Math.round(r * (points ? 1000 : 100)) });
@@ -4206,7 +4415,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const rateRaw = String($("seRate").value).replace("%", "").replace(",", ".").trim(), rate = Number(rateRaw);
     const cap = parsePounds($("seCap").value.trim() || "0");
     const claimBy = $("seClaimEmail").checked ? "email" : "none", email = $("seEmail").value.trim();
-    const listed = $("seShopsListed").checked, shops = $("seShops").value.split(",").map((s) => cleanName(s, 60)).filter(Boolean);
+    const listed = $("seShopsListed").checked, shops = $("seShops").value.split(LIST_SEP).map((s) => cleanName(s, 60)).filter(Boolean);
     const errs = [];
     if (!name) errs.push("Give the scheme a name.");
     else if (state.settings.schemes.some((s) => s !== prev && s.name.toLowerCase() === name.toLowerCase())) errs.push("There's already a scheme with that name.");
@@ -4248,7 +4457,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     saveSettings(); renderSettings(); if (state.draft && state.draft.book === b) fillCats(state.draft);
   }
   function saveCat(id, value, budgetText) {
-    const b = book(), name = cleanName(value, 40), raw = String(budgetText || "").trim(), budget = raw ? parsePounds(raw) : 0;
+    const b = book(), was = catsOf(b).find((c) => c.id === id), typed = cleanName(value, 40), name = was && typed === T(was.name) ? was.name : typed;
+    const raw = String(budgetText || "").trim(), budget = raw ? parsePounds(raw) : 0;
     if (!name) { toast("Give the category a name."); return; }
     if (catsOf(b).some((c) => c.id !== id && c.name.toLowerCase() === name.toLowerCase())) { toast("There's already a category called " + name + "."); return; }
     if (budget == null) { toast("Enter the budget in pounds, like 150, or leave it empty."); return; }
@@ -4606,6 +4816,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   $("purgeBtn").addEventListener("click", purgePhotos);
 
   /* ---------- boot ---------- */
+  keepNames();
   const standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
   $("installTip").hidden = standalone || LS.get("nxc.tipHidden", false) === true;
   if (!standalone && window.__slipIconPicked) {
@@ -4643,6 +4854,18 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   $("gearBtn").addEventListener("click", () => (state.settingsOpen ? go(state.tab) : go("settings", { top: true })));
   $("settingsDone").addEventListener("click", () => go(state.tab));
   $("miniMore").addEventListener("click", () => { state.month = todayISO().slice(0, 7); renderAll(); go("track", { top: true }); });
+  /* language: the choice is kept on this phone, and the page reloads to show it, coming back to Settings */
+  const langChoice = () => (window.SLIP_LANG && window.SLIP_LANG.choice) || "auto";
+  $("langSel").value = langChoice();
+  $("langSel").addEventListener("change", (e) => {
+    const v = e.target.value;
+    if (state.draft || state.imp || state.pendingRestore) { e.target.value = langChoice(); toast("Save or discard what you're adding first, then change the language."); return; }
+    try {
+      if (v === "auto") localStorage.removeItem("slip.lang"); else localStorage.setItem("slip.lang", v);
+      sessionStorage.setItem("slip.backTo", "settings");
+    } catch (err) { e.target.value = langChoice(); toast("This browser isn't keeping data, so the change wasn't saved."); return; }
+    location.reload();
+  });
   $("styleSeg").addEventListener("click", (e) => { const btn = e.target.closest("button[data-style]"); if (!btn || !window.SlipTheme) return; window.SlipTheme.set(null, null, btn.dataset.style); renderLook(); });
   $("modeSeg").addEventListener("click", (e) => { const btn = e.target.closest("button[data-mode]"); if (!btn || !window.SlipTheme) return; window.SlipTheme.set(null, btn.dataset.mode); renderLook(); renderReport(); });
   const typingField = (n) => n && n.matches && n.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select');
@@ -4664,6 +4887,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   state.view = LS.get("slip.view", "list") === "cal" ? "cal" : "list";
   if (state.view === "cal") state.calDay = todayISO();
   applySecret(); renderViews();
+  try { if (sessionStorage.getItem("slip.backTo") === "settings") { sessionStorage.removeItem("slip.backTo"); openSettings(); } } catch (e) { /* stays on the first tab */ }
   setTimeout(updatePendingRates, 1500);
   window.addEventListener("online", () => updatePendingRates());
   if (store.migrated) toast("Your receipts are now expenses in the Personal book, with their NX Rewards claims kept as they were.", 8000);

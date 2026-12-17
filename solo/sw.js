@@ -1,10 +1,10 @@
 /* Offline support: keeps the app's own files on the phone. Nothing here talks to any other server. */
-const CACHE = "solo-v21";
+const CACHE = "solo-v22";
 /* Where the shared files live, and which stores belong to this copy of the app. The no-splitting copy in solo/ is built from this file. */
 const ASSETS = "../", OWN = (key) => key.startsWith("solo-"), OTHER_COPY = "";
 /* The reader's files are large, so they live in a store of their own that app updates leave alone. */
 const READER_CACHE = "nxc-reader-1";
-const SHELL = ["./", "index.html", "manifest.webmanifest", "icons.html", "send-shortcut.html"].concat(["icon-180.png", "icon-512.png", "paddle-reader.js", "mail.html", "fonts/playfair-display-800-italic.woff2", "fonts/playfair-display-700.woff2", "fonts/dm-serif-display-400.woff2"].map((f) => ASSETS + f));
+const SHELL = ["./", "index.html", "manifest.webmanifest", "icons.html", "send-shortcut.html"].concat(["icon-180.png", "icon-512.png", "paddle-reader.js", "mail.html", "fonts/playfair-display-800-italic.woff2", "fonts/playfair-display-700.woff2", "fonts/dm-serif-display-400.woff2", "lang-fr.js", "lang-zh-hk.js"].map((f) => ASSETS + f));
 /* the main reader is stored on install so it works offline; the backup reader is stored the first time it is used */
 const READER = ["ort.wasm.min.js", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm", "ppocr-det.onnx", "ppocr-rec.onnx", "ppocr-keys.txt"];
 const BACKUP_READER = ["tesseract.min.js", "worker.min.js", "tesseract-core-simd-lstm.wasm.js", "tesseract-core-lstm.wasm.js", "eng.traineddata.gz"];
