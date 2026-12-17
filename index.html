@@ -542,20 +542,18 @@ mark.hit { background: color-mix(in srgb, var(--ribbon) 22%, transparent); color
 /* ---- the hidden look: triple-tap the name at the top ---- */
 @keyframes quake {
   0% { transform: none; }
-  7% { transform: translate(-16px, 7px) rotate(-2.6deg); }
-  14% { transform: translate(15px, -9px) rotate(2.8deg); }
-  21% { transform: translate(-14px, -6px) rotate(-2.2deg); }
-  28% { transform: translate(14px, 8px) rotate(2.4deg); }
-  36% { transform: translate(-12px, 6px) rotate(-1.9deg); }
-  44% { transform: translate(11px, -7px) rotate(1.7deg); }
-  53% { transform: translate(-9px, 5px) rotate(-1.3deg); }
-  62% { transform: translate(8px, -4px) rotate(1deg); }
-  72% { transform: translate(-6px, 3px) rotate(-0.7deg); }
-  82% { transform: translate(4px, -2px) rotate(0.4deg); }
-  91% { transform: translate(-2px, 1px) rotate(-0.2deg); }
+  8% { transform: translate(-10px, 4px) rotate(-1.6deg); }
+  17% { transform: translate(9px, -5px) rotate(1.7deg); }
+  26% { transform: translate(-8px, -4px) rotate(-1.3deg); }
+  36% { transform: translate(8px, 5px) rotate(1.4deg); }
+  46% { transform: translate(-6px, 3px) rotate(-1deg); }
+  57% { transform: translate(5px, -3px) rotate(0.8deg); }
+  68% { transform: translate(-4px, 2px) rotate(-0.5deg); }
+  80% { transform: translate(3px, -1px) rotate(0.3deg); }
+  91% { transform: translate(-1px, 1px) rotate(-0.1deg); }
   100% { transform: none; }
 }
-.quake { animation: quake 0.75s linear both; will-change: transform; }
+.quake { animation: quake 0.6s linear both; will-change: transform; }
 html.quaking, html.quaking body { overflow-x: clip; }
 @font-face { font-family: "Playfair Display"; src: url("fonts/playfair-display-800-italic.woff2") format("woff2"); font-weight: 800; font-style: italic; font-display: swap; }
 @font-face { font-family: "Playfair Display"; src: url("fonts/playfair-display-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
@@ -1082,7 +1080,7 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.9";
+  const VERSION = "2.9.1";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -2516,14 +2514,14 @@ html[data-secret="1"] .tab[aria-current="page"] { box-shadow: inset 0 3px 0 var(
   const ART_ALT = {"add": "<svg viewBox=\"0 0 160 104\"><ellipse class=\"a-soft\" cx=\"80\" cy=\"56\" rx=\"64\" ry=\"42\"/><path class=\"a-acc-s\" d=\"M26 30V16h14M134 30V16h-14M26 78v14h14M134 78v14h-14\"/><g transform=\"rotate(-12 72 56)\"><rect class=\"a-paper\" x=\"40\" y=\"36\" width=\"64\" height=\"36\" rx=\"4\"/><circle class=\"a-line\" cx=\"72\" cy=\"54\" r=\"9\"/><text class=\"a-cur\" x=\"72\" y=\"58.5\" text-anchor=\"middle\">\u00a3</text><path class=\"a-line\" d=\"M48 44h8M88 64h8\"/></g><g transform=\"rotate(6 88 58)\"><rect class=\"a-paper\" x=\"56\" y=\"40\" width=\"64\" height=\"36\" rx=\"4\"/><circle class=\"a-line\" cx=\"88\" cy=\"58\" r=\"9\"/><text class=\"a-cur\" x=\"88\" y=\"62.5\" text-anchor=\"middle\">\u00a3</text><path class=\"a-line\" d=\"M64 48h8M104 68h8\"/></g><circle class=\"a-acc\" cx=\"117\" cy=\"30\" r=\"11\"/><text class=\"a-cur-on\" x=\"117\" y=\"35.2\" text-anchor=\"middle\">\u00a3</text></svg>", "empty": "<svg viewBox=\"0 0 120 96\"><ellipse class=\"a-soft\" cx=\"60\" cy=\"88\" rx=\"42\" ry=\"5\"/><rect class=\"a-paper\" x=\"24\" y=\"28\" width=\"68\" height=\"48\" rx=\"7\"/><path class=\"a-line\" d=\"M24 41h68\"/><rect class=\"a-paper\" x=\"70\" y=\"47\" width=\"30\" height=\"17\" rx=\"5\"/><circle class=\"a-acc\" cx=\"80\" cy=\"55.5\" r=\"3.2\"/><path class=\"a-acc-s\" d=\"M96 14h8l-8 9h8\" stroke-width=\"2.6\"/><path class=\"a-acc-s\" d=\"M106 4h5l-5 6h5\" stroke-width=\"2\"/></svg>", "search": "<svg viewBox=\"0 0 120 96\"><ellipse class=\"a-soft\" cx=\"56\" cy=\"88\" rx=\"42\" ry=\"5\"/><rect class=\"a-paper\" x=\"12\" y=\"26\" width=\"64\" height=\"36\" rx=\"4\"/><circle class=\"a-line\" cx=\"44\" cy=\"44\" r=\"9\"/><text class=\"a-cur\" x=\"44\" y=\"48.5\" text-anchor=\"middle\">\u00a3</text><path class=\"a-line\" d=\"M20 34h8M60 54h8\"/><circle class=\"a-glass\" cx=\"78\" cy=\"52\" r=\"17\"/><path class=\"a-acc-s\" d=\"M90.5 64.5l13 13\" stroke-width=\"6\"/><path class=\"a-ink\" d=\"M73 47a5 5 0 1 1 6.5 4.8c-1.2.4-1.5 1-1.5 2.4M78 59.5v.2\" stroke-width=\"2.4\"/></svg>", "settled": "<svg viewBox=\"0 0 80 64\"><g transform=\"rotate(-6 40 34)\"><rect class=\"a-paper\" x=\"8\" y=\"16\" width=\"64\" height=\"36\" rx=\"4\"/><circle class=\"a-line\" cx=\"40\" cy=\"34\" r=\"9\"/><text class=\"a-cur\" x=\"40\" y=\"38.5\" text-anchor=\"middle\">\u00a3</text><path class=\"a-line\" d=\"M16 24h8M56 44h8\"/></g><g transform=\"rotate(-14 44 30)\"><rect class=\"a-stamp\" x=\"19\" y=\"20\" width=\"50\" height=\"21\" rx=\"4\"/><text class=\"a-stamp-t\" x=\"44\" y=\"35\" text-anchor=\"middle\">PAID</text></g></svg>"};
   const secretOn = () => !!(window.SlipTheme && window.SlipTheme.isSecret());
   function setArt(node, name) { const set = secretOn() ? ART_ALT : ART; node.innerHTML = name && set[name] ? set[name] : ""; node.hidden = !name; }
-  /* a hard shake as the hidden look arrives; skipped when the phone is set to reduce motion */
+  /* a firm shake as the hidden look arrives; skipped when the phone is set to reduce motion */
   let quakeTimer = 0;
   function quake() {
     if (reduceMotion) return;
     const nodes = [document.querySelector(".app"), document.querySelector(".tabbar")].filter(Boolean);
     clearTimeout(quakeTimer); document.documentElement.classList.add("quaking");
     for (const n of nodes) { n.classList.remove("quake"); void n.offsetWidth; n.classList.add("quake"); }
-    quakeTimer = setTimeout(() => { for (const n of nodes) n.classList.remove("quake"); document.documentElement.classList.remove("quaking"); }, 800);
+    quakeTimer = setTimeout(() => { for (const n of nodes) n.classList.remove("quake"); document.documentElement.classList.remove("quaking"); }, 650);
   }
   function applySecret() {
     document.title = secretOn() ? "Bitch Better Have My Money" : "Slip";
