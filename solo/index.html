@@ -746,6 +746,16 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
         <label for="dCard">Paid with</label>
         <div class="select"><select id="dCard"></select></div>
       </div>
+      <div class="field-stack" id="dGiftWrap" hidden>
+        <div class="pair">
+          <div class="field"><label for="dGiftRate">Discount (%)</label><input id="dGiftRate" type="text" inputmode="decimal" autocomplete="off" maxlength="6"></div>
+          <div class="field" id="dGiftAmtWrap"><label for="dGiftAmt">Gift card paid (£)</label><input id="dGiftAmt" type="text" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="All of it"></div>
+        </div>
+        <div class="field" id="dCard2Wrap" hidden>
+          <label for="dCard2">The rest was paid with</label>
+          <div class="select"><select id="dCard2"></select></div>
+        </div>
+      </div>
       <fieldset class="ticks" id="dClaims">
         <legend>Cashback to claim</legend>
         <div class="ticks" id="dClaimList"></div>
@@ -911,7 +921,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 
         <div class="group" id="cardsGroup">
           <h3>Cards and ways to pay</h3>
-          <p class="hint">Add each card you pay with and what it earns. Every expense then records how it was paid, and the card's reward is worked out for you, on top of any scheme below. A discounted gift card fits here too, with the discount as its rate.</p>
+          <p class="hint">Add each card you pay with and what it earns. Every expense then records how it was paid, and the card's reward is worked out for you, on top of any scheme below. A gift card bought at a discount goes here too: choose Gift card.</p>
           <div id="cardList"></div>
           <div class="actions"><button type="button" class="btn tiny" id="cardAdd">Add a card</button></div>
           <form class="editor" id="cardEditor" hidden novalidate>
@@ -921,13 +931,17 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
               <input id="ceName" type="text" autocomplete="off" autocapitalize="words" maxlength="30">
             </div>
             <div class="split-row"><span class="split-k" id="ceKindLabel">It earns</span>
-              <div class="seg seg-sm" id="ceKind" role="group" aria-labelledby="ceKindLabel"><button type="button" data-kind="percent">Cashback %</button><button type="button" data-kind="points">Points</button></div></div>
+              <div class="seg seg-sm" id="ceKind" role="group" aria-labelledby="ceKindLabel"><button type="button" data-kind="percent">Cashback</button><button type="button" data-kind="points">Points</button><button type="button" data-kind="gift">Gift card</button></div></div>
             <div class="field-stack" id="cePercent">
               <div class="pair">
                 <div class="field"><label for="ceRate">Rate (%)</label><input id="ceRate" type="text" inputmode="decimal" autocomplete="off" maxlength="6"></div>
                 <div class="field"><label for="cePaidAs">Paid as</label><input id="cePaidAs" type="text" autocomplete="off" maxlength="20" placeholder="Cash"></div>
               </div>
               <p class="hint">Leave Paid as empty for cash. For a token or voucher, name it here and enter roughly what it's worth as the rate.</p>
+            </div>
+            <div class="field-stack" id="ceGift" hidden>
+              <div class="field"><label for="ceGiftRate">Usual discount (%)</label><input id="ceGiftRate" type="text" inputmode="decimal" autocomplete="off" maxlength="6"></div>
+              <p class="hint">What you usually save when you buy this gift card. Each expense starts on the discount you last used at that shop, and keeps the one you enter, so changing it later leaves earlier expenses alone. One entry can cover every shop, or add one per shop.</p>
             </div>
             <div class="field-stack" id="cePoints" hidden>
               <div class="pair">
@@ -937,13 +951,13 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
               <div class="field"><label for="cePtValue">One point is worth about (pence)</label><input id="cePtValue" type="text" inputmode="decimal" autocomplete="off" maxlength="7" placeholder="Optional"></div>
               <p class="hint">With a value, points are shown in pounds too. Points are counted down to the whole point on each purchase.</p>
             </div>
-            <fieldset class="ticks">
+            <fieldset class="ticks" id="ceRatesBox">
               <legend>A different rate at some shops</legend>
               <div class="rate-rows" id="ceRates"></div>
               <div class="actions"><button type="button" class="btn tiny" id="ceRateAdd">Add a rate</button></div>
               <p class="hint">Type shop names or categories with commas between, like Tesco, Groceries. The first row that matches an expense is used; everything else earns the usual rate.</p>
             </fieldset>
-            <fieldset class="ticks">
+            <fieldset class="ticks" id="ceLimitsBox">
               <legend>Limits</legend>
               <div class="limit-row"><label for="ceLimTxn">A purchase</label><input id="ceLimTxn" type="text" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="None"><div class="select"><select id="ceLimTxnKind" aria-label="What the limit on a purchase counts"></select></div></div>
               <div class="limit-row"><label for="ceLimMonth">A month</label><input id="ceLimMonth" type="text" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="None"><div class="select"><select id="ceLimMonthKind" aria-label="What the monthly limit counts"></select></div></div>
@@ -1226,7 +1240,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.13";
+  const VERSION = "2.14";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -1307,18 +1321,27 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     }
     return card.kind === "points" ? card.pts : card.rateBp;
   }
+  /* a gift card's discount is whatever was entered on the expense, so later changes to the card leave old expenses alone */
+  function cardRateOn(card, x) { return card.kind === "gift" ? (Number.isFinite(x.cardRate) ? x.cardRate : card.rateBp) : cardRate(card, x); }
+  /* How much of an expense went on one card. A gift card can cover part of a total, with the rest on a second card. */
+  function cardShare(card, x) {
+    const part = x.giftPence > 0 && x.giftPence < x.pence;
+    if (x.card === card.id) return part ? x.giftPence : x.pence;
+    if (part && x.card2 === card.id) return x.pence - x.giftPence;
+    return 0;
+  }
   function cardEarn(card, pence, rate) { return card.kind === "points" ? Math.floor(pence * rate / 100000) : Math.round(pence * rate / 10000); }
   function cardYearOf(card, iso) { const y = Number(iso.slice(0, 4)); return Number(iso.slice(5, 7)) >= card.limits.yearStart ? y : y - 1; }
   /* Every expense paid with one card, oldest first, with its limits applied in turn: the purchase, then the month, then the card's year. */
   function cardLedger(card, expenses) {
     const L = card.limits, months = new Map(), years = new Map(), rows = new Map();
-    const mine = expenses.filter((x) => x.card === card.id).sort((p, q) => (p.date < q.date ? -1 : p.date > q.date ? 1 : p.createdAt - q.createdAt));
+    const mine = expenses.filter((x) => cardShare(card, x) > 0).sort((p, q) => (p.date < q.date ? -1 : p.date > q.date ? 1 : p.createdAt - q.createdAt));
     const cut = (v, lim, used) => (lim.amt ? Math.min(v, Math.max(0, lim.amt - used)) : v);
     const blank = () => ({ n: 0, spend: 0, elig: 0, got: 0, raw: 0 });
     for (const x of mine) {
       const mk = x.date.slice(0, 7), yk = cardYearOf(card, x.date), m = months.get(mk) || blank(), y = years.get(yk) || blank();
-      const rate = cardRate(card, x), raw = cardEarn(card, x.pence, rate);
-      let elig = x.pence;
+      const amount = cardShare(card, x), rate = cardRateOn(card, x), raw = cardEarn(card, amount, rate);
+      let elig = amount;
       if (L.txn.kind === "spend") elig = cut(elig, L.txn, 0);
       if (L.month.kind === "spend") elig = cut(elig, L.month, m.elig);
       if (L.year.kind === "spend") elig = cut(elig, L.year, y.elig);
@@ -1326,8 +1349,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       if (L.txn.kind === "reward") got = cut(got, L.txn, 0);
       if (L.month.kind === "reward") got = cut(got, L.month, m.got);
       if (L.year.kind === "reward") got = cut(got, L.year, y.got);
-      for (const t of [m, y]) { t.n += 1; t.spend += x.pence; t.elig += elig; t.got += got; t.raw += raw; }
-      months.set(mk, m); years.set(yk, y); rows.set(x.id, { rate, raw, got });
+      for (const t of [m, y]) { t.n += 1; t.spend += amount; t.elig += elig; t.got += got; t.raw += raw; }
+      months.set(mk, m); years.set(yk, y); rows.set(x.id, { rate, raw, got, amount });
     }
     return { rows, months, years, blank };
   }
@@ -1336,8 +1359,9 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   function unitWord(card, n) { return n === 1 && /^points$/i.test(card.unit) ? "point" : card.unit; }
   function cardRateLabel(card, rate) {
     const r = rate == null ? (card.kind === "points" ? card.pts : card.rateBp) : rate;
-    return card.kind === "points" ? String(r / 1000) + " " + unitWord(card, r / 1000) + " per £1" : rateLabel(r);
+    return card.kind === "points" ? String(r / 1000) + " " + unitWord(card, r / 1000) + " per £1" : rateLabel(r) + (card.kind === "gift" ? " off" : "");
   }
+  const cardVerb = (card) => (card.kind === "gift" ? "saves" : "earns");
   function cardRewardText(card, got) {
     if (card.kind === "points") return num(got) + " " + unitWord(card, got) + (card.ptValue ? " ≈ " + fmt(cardValue(card, got)) : "");
     return (card.paidAs ? "≈" : "") + fmt(got) + (card.paidAs ? " in " + card.paidAs : "");
@@ -1358,7 +1382,21 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   function cardEarned(x) {
     const card = cardById(x.card); if (!card) return null;
     const r = ledgers().get(card.id).rows.get(x.id);
-    return r ? { card, rate: r.rate, raw: r.raw, got: r.got } : null;
+    return r ? { card, rate: r.rate, raw: r.raw, got: r.got, amount: r.amount } : null;
+  }
+  /* every card an expense was paid with: usually one, two when a gift card covered part of it */
+  function cardParts(x) {
+    const out = [];
+    for (const id of [x.card, x.card2]) {
+      const card = cardById(id), r = card && ledgers().get(card.id).rows.get(x.id);
+      if (r) out.push({ card, rate: r.rate, raw: r.raw, got: r.got, amount: r.amount });
+    }
+    return out;
+  }
+  function partsText(parts, total) {
+    return parts.map((e, i) => (i ? "The other " + fmt(e.amount) + " with " : "Paid with ") + e.card.name + (i === 0 && parts.length > 1 ? " (" + fmt(e.amount) + ")" : "") + ": " + cardVerb(e.card) + " " + cardRewardText(e.card, e.got) +
+      (e.card.kind === "gift" ? " at " + cardRateLabel(e.card, e.rate) : "") +
+      (e.got < e.raw ? ". The card's limit held it back; without it, " + cardRewardText(e.card, e.raw) : "") + ".").join(" ");
   }
   /* estimated card rewards for one month, in pounds, across every card */
   function monthCardValue(key) {
@@ -1552,7 +1590,16 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const known = matchBuiltIn(lines).filter((s) => !seen.has(s.toLowerCase()));
     return { shops: own.concat(known), pence: parseTotal(lines), date: parseDate(lines.join("\n"), today || todayISO()), guess: headerGuess(lines) };
   }
-  window.NXC = { parseReceiptText, version: VERSION, cardLedger, normCard: (d) => normCard(d, new Set()) };   // lets a misread receipt be checked from the console
+  window.NXC = { parseReceiptText, version: VERSION, cardLedger, normCard: (d) => normCard(d, new Set()) };
+  /* what a receipt says was paid by gift card, when it says so: used to fill in a part-payment */
+  function parseGift(text) {
+    let best = 0;
+    for (const line of String(text || "").toUpperCase().split(/\r?\n/)) {
+      if (!GIFT_LINE.test(line) || NOT_PAID.test(line)) continue;
+      const a = moneyIn(line); if (a.length) best = Math.max(best, a[a.length - 1]);
+    }
+    return best;
+  }   // lets a misread receipt be checked from the console
 
   /* ---------- stored data ---------- */
   function normShops(list) {
@@ -1634,12 +1681,19 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       body: typeof d.body === "string" ? d.body.slice(0, 2000) : "",
     };
   }
+  function normLimits(src) {
+    src = src && typeof src === "object" ? src : {};
+    const int = (v, max) => (Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v) : 0);
+    const limits = { yearStart: Number.isInteger(src.yearStart) && src.yearStart >= 1 && src.yearStart <= 12 ? src.yearStart : 1 };
+    for (const k of LIMIT_KEYS) { const l = src[k] && typeof src[k] === "object" ? src[k] : {}; limits[k] = { amt: int(l.amt, 1e9), kind: l.kind === "spend" ? "spend" : "reward" }; }
+    return limits;
+  }
   function normCard(d, taken) {
     if (!d || typeof d !== "object") return null;
     const name = cleanName(d.name, 30); if (!name) return null;
     const id = typeof d.id === "string" && /^[a-z0-9-]{1,30}$/.test(d.id) && !taken.has(d.id) ? d.id : uniqueId(slug(name), taken);
     taken.add(id);
-    const kind = d.kind === "points" ? "points" : "percent", rateMax = kind === "points" ? 100000 : 10000;
+    const kind = d.kind === "points" ? "points" : d.kind === "gift" ? "gift" : "percent", rateMax = kind === "points" ? 100000 : 10000;
     const int = (v, max) => (Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v) : 0);
     const src = d.limits && typeof d.limits === "object" ? d.limits : {};
     const limits = { yearStart: Number.isInteger(src.yearStart) && src.yearStart >= 1 && src.yearStart <= 12 ? src.yearStart : 1 };
@@ -1655,12 +1709,12 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     }
     return {
       id, name, kind,
-      rateBp: kind === "percent" ? int(d.rateBp, 10000) : 0,
+      rateBp: kind !== "points" ? int(d.rateBp, 10000) : 0,
       pts: kind === "points" ? int(d.pts, 100000) : 0,
       ptValue: kind === "points" ? int(d.ptValue, 100000) : 0,
       unit: kind === "points" ? cleanName(d.unit, 16) || "points" : "points",
       paidAs: kind === "percent" ? cleanName(d.paidAs, 20) : "",
-      special: special.slice(0, 8), limits,
+      special: kind === "gift" ? [] : special.slice(0, 8), limits: kind === "gift" ? normLimits(null) : limits,
     };
   }
   function normCards(list) {
@@ -1731,6 +1785,10 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       split: normSplit(d.split, Math.round(d.pence)),
       fx: normFx(d.fx),
       card: typeof d.card === "string" && cardIds && cardIds.has(d.card) ? d.card : "",
+      /* for a gift card: the discount on this purchase, how much of the total it covered (0 = all of it), and what paid the rest */
+      cardRate: Number.isFinite(d.cardRate) && d.cardRate >= 0 && d.cardRate <= 10000 ? Math.round(d.cardRate) : null,
+      giftPence: Number.isFinite(d.giftPence) && d.giftPence > 0 && d.giftPence < d.pence ? Math.round(d.giftPence) : 0,
+      card2: typeof d.card2 === "string" && d.card2 !== d.card && cardIds && cardIds.has(d.card2) ? d.card2 : "",
     };
   }
   function normExpenses(list, settings) {
@@ -1738,6 +1796,9 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     for (const item of Array.isArray(list) ? list : []) {
       const x = normExpense(item, ids, cardIds); if (!x || seen.has(x.id)) continue;
       if (!settings.cats[x.book].some((c) => c.id === x.category)) x.category = "other";
+      const paid = settings.cards.find((c) => c.id === x.card);
+      if (!paid || paid.kind !== "gift") { x.cardRate = null; x.giftPence = 0; x.card2 = ""; }
+      if (!x.giftPence) x.card2 = "";
       seen.add(x.id); out.push(x);
     }
     return out;
@@ -2060,7 +2121,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     if (m.raw > m.got) notes.push("Limits held back " + cardRewardText(card, m.raw - m.got) + (isNow ? " this month." : " in " + month + "."));
     const points = card.kind === "points";
     const big = points ? num(m.got) + " " + unitWord(card, m.got) : (card.paidAs ? "≈" : "") + fmt(m.got);
-    const of = points ? (card.ptValue ? "≈ " + fmt(cardValue(card, m.got)) : isNow ? "this month" : "in " + month) : card.paidAs ? "in " + card.paidAs : "cashback";
+    const of = points ? (card.ptValue ? "≈ " + fmt(cardValue(card, m.got)) : isNow ? "this month" : "in " + month) : card.paidAs ? "in " + card.paidAs : card.kind === "gift" ? "saved" : "cashback";
     return el("div", { class: "cb card-cb", "data-level": level, "data-card": card.id },
       el("div", { class: "cb-head" }, el("b", null, card.name), el("span", null, cardRateLabel(card) + (card.special.length ? ", more at some shops" : ""))),
       el("p", { class: "cb-num" }, el("span", { class: "cb-big" }, big), el("span", { class: "hero-of" }, of)),
@@ -2140,7 +2201,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     }
     if (tot.raw > tot.got) notes.push("Limits held back " + cardRewardText(card, tot.raw - tot.got) + " in " + year + ".");
     const big = points ? num(tot.got) + " " + unitWord(card, tot.got) : (card.paidAs ? "≈" : "") + fmt(tot.got);
-    const of = points ? (card.ptValue ? "≈ " + fmt(cardValue(card, tot.got)) + " in " + year : "in " + year) : (card.paidAs ? "in " + card.paidAs + ", " : "cashback in ") + year;
+    const of = points ? (card.ptValue ? "≈ " + fmt(cardValue(card, tot.got)) + " in " + year : "in " + year) : (card.paidAs ? "in " + card.paidAs + ", " : card.kind === "gift" ? "saved in " : "cashback in ") + year;
     const rewardLimit = L.month.amt && L.month.kind === "reward" ? L.month.amt : 0;
     return el("div", { class: "cb card-cb", "data-card": card.id, "data-year": year },
       el("div", { class: "cb-head" }, el("b", null, card.name), el("span", null, cardRateLabel(card) + (card.special.length ? ", more at some shops" : ""))),
@@ -2267,9 +2328,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const meta = [ukDate(x.date), fmt(x.pence), catName(x.book, x.category)];
     if (x.vatPence) meta.push("VAT " + fmt(x.vatPence));
     kids.push(el("p", { class: "p-meta" }, meta.join("  ·  ")));
-    const earned = cardEarned(x);
-    if (earned) kids.push(el("p", { class: "p-card" }, "Paid with " + earned.card.name + ": earns " + cardRewardText(earned.card, earned.got) +
-      (earned.got < earned.raw ? ". The card's limit held it back; without it, " + cardRewardText(earned.card, earned.raw) : "") + "."));
+    const parts = cardParts(x);
+    if (parts.length) kids.push(el("p", { class: "p-card" }, partsText(parts, x.pence)));
     if (x.fx) kids.push(el("p", { class: "p-fx" }, fxLine(x) + (x.fx.via === "day" ? " ≈ marks amounts converted at the day's rate. Edit to enter what was actually charged." : "")));
     if (x.note) kids.push(el("p", { class: "p-note" }, x.note));
     if (x.source === "bank") kids.push(el("p", { class: "hint" }, "Added from a bank statement."));
@@ -2318,7 +2378,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       if (!terms.length) return true;
       const ym = x.date.slice(0, 7);
       const hay = [x.merchant, x.note, catName(x.book, x.category), bookName(x.book), monthName(ym), monthName(ym).slice(0, 3), ukDate(x.date)]
-        .concat(x.claims.map((c) => (schemeById(c.scheme) || {}).name || ""), (cardById(x.card) || {}).name || "").join(" \n ").toLowerCase();
+        .concat(x.claims.map((c) => (schemeById(c.scheme) || {}).name || ""), (cardById(x.card) || {}).name || "", (cardById(x.card2) || {}).name || "").join(" \n ").toLowerCase();
       return terms.every((t) => termMatches(x, t, hay));
     }).sort((p, q2) => (p.date < q2.date ? 1 : p.date > q2.date ? -1 : q2.createdAt - p.createdAt));
   }
@@ -2477,7 +2537,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     $("cardList").replaceChildren(...(s.cards.length ? s.cards.map((c) =>
       el("div", { class: "shop-row" },
         el("b", null, c.name + (s.usualCard === c.id ? " · usual card" : "")),
-        el("small", null, [cardRateLabel(c) + (c.paidAs ? " in " + c.paidAs : "")].concat(c.special.length ? [plural(c.special.length, "other rate", "other rates")] : [],
+        el("small", null, [(c.kind === "gift" ? "Gift card, usually " : "") + cardRateLabel(c) + (c.paidAs ? " in " + c.paidAs : "")].concat(c.special.length ? [plural(c.special.length, "other rate", "other rates")] : [],
           LIMIT_KEYS.map((k) => limitText(c, k)).filter(Boolean).map((t) => "limit " + t)).join(", ")),
         el("button", { type: "button", class: "btn tiny", "aria-label": "Edit " + c.name, onclick: () => openCardEditor(c.id) }, "Edit")))
       : [el("p", { class: "hint" }, "No cards yet.")]));
@@ -2485,7 +2545,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     $("cardAdd").hidden = !!state.editCard || s.cards.length >= 12;
     $("ceDeleteConfirm").hidden = !state.confirmCardDelete;
     if (state.confirmCardDelete) {
-      const c = cardById(state.editCard), n = c ? state.expenses.filter((x) => x.card === c.id).length : 0;
+      const c = cardById(state.editCard), n = c ? state.expenses.filter((x) => x.card === c.id || x.card2 === c.id).length : 0;
       $("ceDeleteText").textContent = c ? "Delete " + c.name + "? " + (n ? plural(n, "expense", "expenses") + " paid with it " + (n === 1 ? "stays" : "stay") + ", with no card recorded." : "No expenses were paid with it.") : "";
     }
     for (const o of document.querySelectorAll("#qShow .cards-only")) { o.hidden = !s.cards.length; o.disabled = !s.cards.length; }
@@ -2615,10 +2675,9 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   /* the cards used in one book's month: how much went on each and what it earned */
   function cardsUsed(rows) {
     const by = new Map();
-    for (const x of rows) {
-      const e = cardEarned(x); if (!e) continue;
+    for (const x of rows) for (const e of cardParts(x)) {
       const t = by.get(e.card.id) || { card: e.card, n: 0, p: 0, got: 0 };
-      t.n += 1; t.p += x.pence; t.got += e.got; by.set(e.card.id, t);
+      t.n += 1; t.p += e.amount; t.got += e.got; by.set(e.card.id, t);
     }
     const list = [...by.values()].sort((p, q) => q.p - p.p);
     return list.length ? el("div", { class: "shops-top cards-top" }, list.map((t) => el("div", null, el("span", null, t.card.name), el("small", null, "×" + t.n + " · " + fmt(t.p)), el("b", null, cardRewardText(t.card, t.got))))) : null;
@@ -2701,9 +2760,9 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
         cells.push(c ? money(cashback(x.pence, sc.rateBp)) : "", c ? (c.status === "sent" ? (sc.claimBy === "email" ? "Sent" : "Confirmed") : (sc.claimBy === "email" ? "To send" : "Pending")) : "");
       }
       if (cards.length) {
-        const e = cardEarned(x), pts = e && e.card.kind === "points";
-        cells.push(e ? csvCell(e.card.name, true) : "", e && (!pts || e.card.ptValue) ? money(cardValue(e.card, e.got)) : "");
-        if (anyPoints) cells.push(pts ? String(e.got) : "");
+        const ps = cardParts(x), valued = ps.filter((e) => e.card.kind !== "points" || e.card.ptValue), pts = ps.filter((e) => e.card.kind === "points");
+        cells.push(csvCell(ps.map((e) => e.card.name).join(" + "), true), valued.length ? money(valued.reduce((a, e) => a + cardValue(e.card, e.got), 0)) : "");
+        if (anyPoints) cells.push(pts.length ? String(pts.reduce((a, e) => a + e.got, 0)) : "");
       }
       const f = x.fx;
       cells.push(f ? f.cur : "GBP", f ? plainCur(f.amt, f.cur) : money(x.pence),
@@ -3326,6 +3385,34 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     }
     if (!cardById(d.card)) d.card = "";
     sel.value = d.card;
+    renderDraftGift();
+  }
+  /* the discount a gift card starts on: the one last entered at this shop with this card, else the card's usual discount */
+  function giftRateFor(card, shop) {
+    const k = looseKey(shop || "");
+    const last = k && state.expenses.filter((x) => x.card === card.id && Number.isFinite(x.cardRate) && looseKey(x.merchant) === k)
+      .sort((p, q) => (p.date < q.date ? 1 : p.date > q.date ? -1 : q.createdAt - p.createdAt))[0];
+    return last ? last.cardRate : card.rateBp;
+  }
+  function draftGiftPart(d) {
+    /* pence paid by gift card when it covered only part of a total in pounds, else 0 */
+    if (d.cur !== HOME) return 0;
+    const total = draftMoney(d).pence, raw = $("dGiftAmt").value.trim(), part = raw ? parsePounds(raw) : null;
+    return part && total && part > 0 && part < total ? part : 0;
+  }
+  function renderDraftGift() {
+    const d = state.draft; if (!d) return;
+    const card = draftCard(d), gift = !!card && card.kind === "gift";
+    $("dGiftWrap").hidden = !gift;
+    if (!gift) return;
+    if (!d.giftTouched) $("dGiftRate").value = String(giftRateFor(card, $("dMerchant").value) / 100);
+    $("dGiftAmtWrap").hidden = d.cur !== HOME;
+    const part = draftGiftPart(d), others = state.settings.cards.filter((c) => c.kind !== "gift"), sel = $("dCard2"), sig = others.map((c) => c.id + "=" + c.name).join("|");
+    $("dCard2Wrap").hidden = !part;
+    if (sel.dataset.sig !== sig) { sel.replaceChildren(...others.map((c) => el("option", { value: c.id }, c.name + " · " + cardRateLabel(c))), el("option", { value: "" }, "Cash or something else")); sel.dataset.sig = sig; }
+    if (!others.some((c) => c.id === d.card2)) d.card2 = "";
+    if (part && !d.card2 && !d.card2Touched) { const usual = others.find((c) => c.id === state.settings.usualCard); if (usual) d.card2 = usual.id; }
+    sel.value = d.card2;
   }
   function renderSplitDraft() {
     renderDraftCard();
@@ -3494,7 +3581,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       raw: "", hits: [], guess: "", dateUnsure: false, ticks: {}, tickTouched: new Set(), catTouched: !!x,
       split: x && x.split ? { on: true, by: x.split.by, mode: x.split.mode, items: x.split.items.map((it) => ({ ...it })) } : { on: false, by: "me", mode: "half", items: [] },
       from,
-      card: x ? x.card : state.settings.usualCard,
+      card: x ? x.card : state.settings.usualCard, card2: x ? x.card2 : "", cardTouched: !!x, giftTouched: !!(x && Number.isFinite(x.cardRate)),
       cur: x && x.fx ? x.fx.cur : HOME, chargedCur: x && x.fx && x.fx.charged ? x.fx.charged.cur : HOME, rates: {}, curFromReceipt: false, curTouched: !!(x && x.fx),
     };
     const dd = state.draft;
@@ -3506,6 +3593,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     $("dItemsHint").textContent = "";
     $("dMerchant").value = x ? x.merchant : ""; $("dAmount").value = x ? (x.fx ? plainCur(x.fx.amt, x.fx.cur) : (x.pence / 100).toFixed(2)) : ""; $("dDate").value = x ? x.date : todayISO();
     $("dNote").value = x ? x.note : ""; $("dVat").value = x && x.vatPence ? (x.vatPence / 100).toFixed(2) : "";
+    $("dGiftRate").value = x && Number.isFinite(x.cardRate) ? String(x.cardRate / 100) : ""; $("dGiftAmt").value = x && x.giftPence ? (x.giftPence / 100).toFixed(2) : "";
     if (x) for (const sc of state.settings.schemes) { d.ticks[sc.id] = x.claims.some((c) => c.scheme === sc.id); d.tickTouched.add(sc.id); }
     fillCats(d, x ? x.category : "other");
     autoFill(d);
@@ -3596,11 +3684,17 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     if (card) {
       /* what this purchase would earn, placed among the card's other purchases so its limits are counted */
       const prev = d.editId ? state.expenses.find((x) => x.id === d.editId) : null;
-      const px = { id: "~draft", card: card.id, date, pence, merchant: $("dMerchant").value, book: d.book, category: $("dCat").value, createdAt: prev ? prev.createdAt : Date.now() };
-      const r = cardLedger(card, state.expenses.filter((x) => x.id !== d.editId).concat(px)).rows.get(px.id);
-      let text = card.name + ": earns " + cardRewardText(card, r.got) + " at " + cardRateLabel(card, r.rate) + ".";
-      if (r.got < r.raw) { text += " The card's limit holds it back; without it, " + cardRewardText(card, r.raw) + "."; level = r.got ? "near" : "over"; }
-      parts.push(text);
+      const gift = card.kind === "gift", gRate = gift ? parseRate($("dGiftRate").value.trim() || String(card.rateBp / 100), 100) : null, part = gift ? draftGiftPart(d) : 0;
+      const px = { id: "~draft", card: card.id, date, pence, merchant: $("dMerchant").value, book: d.book, category: $("dCat").value, createdAt: prev ? prev.createdAt : Date.now(),
+        cardRate: gift && gRate != null ? Math.round(gRate * 100) : null, giftPence: part, card2: part ? d.card2 : "" };
+      const others = state.expenses.filter((x) => x.id !== d.editId).concat(px);
+      for (const c of [card, part ? cardById(d.card2) : null]) {
+        if (!c) continue;
+        const r = cardLedger(c, others).rows.get(px.id); if (!r) continue;
+        let text = c.name + ": " + cardVerb(c) + " " + cardRewardText(c, r.got) + " at " + cardRateLabel(c, r.rate) + (part ? " on " + fmt(r.amount) : "") + ".";
+        if (r.got < r.raw) { text += " The card's limit holds it back; without it, " + cardRewardText(c, r.raw) + "."; level = r.got ? "near" : "over"; }
+        parts.push(text);
+      }
     }
     for (const sc of ticked) {
       const t = schemeTally(state.expenses, sc, key, d.editId), after = cashback(t.spend + pence, sc.rateBp);
@@ -3756,6 +3850,12 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     if (r.date) { got += 1; if (!d.touched.date) $("dDate").value = r.date; }
     const seen = detectCurrency(text);
     if (seen && seen !== HOME && !d.curTouched && CURRENCIES.includes(seen)) { d.cur = seen; d.curFromReceipt = true; $("dCur").value = seen; }
+    const giftPaid = parseGift(text), gifts = state.settings.cards.filter((c) => c.kind === "gift");
+    if (giftPaid && gifts.length && !d.cardTouched && !d.editId) {
+      const shop = looseKey($("dMerchant").value);
+      d.card = (gifts.find((c) => shop && looseKey(c.name).includes(shop)) || gifts[0]).id; d.giftTouched = false; d.fromReceiptGift = true;
+      $("dGiftAmt").value = r.pence && giftPaid < r.pence ? (giftPaid / 100).toFixed(2) : "";
+    }
     d.dateUnsure = !r.date && !d.touched.date && !d.editId;
     markDate(d.dateUnsure);
     autoFill(d);
@@ -3782,6 +3882,19 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       if (a == null || !$("dSplitAmount").value.trim()) errs.push("Enter " + partnerName() + "'s share" + (d.cur === HOME ? " in pounds, like 6.50." : " in " + d.cur + "."));
       else if (units && a > units) errs.push(partnerName() + "'s share can't be more than the total.");
     }
+    const payCard = draftCard(d), payGift = !!payCard && payCard.kind === "gift";
+    let giftRate = null, giftPart = 0;
+    if (payGift) {
+      const rawRate = $("dGiftRate").value.trim(), rawAmt = d.cur === HOME ? $("dGiftAmt").value.trim() : "";
+      giftRate = rawRate ? parseRate(rawRate, 100) : payCard.rateBp / 100;
+      if (giftRate == null) errs.push("Enter the gift card's discount as a percentage, like 4, or leave it empty.");
+      if (rawAmt) {
+        const a = parsePounds(rawAmt);
+        if (a == null || a <= 0) errs.push("Enter the amount paid by gift card in pounds, like 5.00, or leave it empty if it paid for everything.");
+        else if (pence && a > pence) errs.push("The gift card can't have paid more than the total.");
+        else if (pence && a < pence) giftPart = a;
+      }
+    }
     if (errs.length) { draftError(errs.join(" ")); return; }
     draftError(""); d.saving = true; $("draftSave").disabled = true;
     const prev = d.editId ? state.expenses.find((x) => x.id === d.editId) : null;
@@ -3807,9 +3920,10 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       split = { by: sp.by, mode: sp.mode, share, items, settled: !!(was && was.settled && was.share === share && was.by === sp.by), settledAt: was && was.settled && was.share === share && was.by === sp.by ? was.settledAt : 0 };
       if (d.cur !== HOME) split.shareFx = shareUnits;
     }
-    const paidWith = draftCard(d);
+    const paidWith = payCard, second = giftPart ? cardById(d.card2) : null;
     const rec = {
       card: paidWith ? paidWith.id : "",
+      cardRate: payGift ? Math.round(giftRate * 100) : null, giftPence: giftPart, card2: second && second.kind !== "gift" ? second.id : "",
       id, book: b, date, merchant, pence, category, note: cleanName($("dNote").value, 300), vatPence: vat || 0,
       source: prev ? prev.source : d.photos.length ? "receipt" : "manual", bankKey: prev ? prev.bankKey : "",
       createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(), photos, claims, split, fx: money.fx ? normFx(money.fx) : null,
@@ -3956,9 +4070,10 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   function ceError(msg) { const e = $("ceError"); e.textContent = msg; e.hidden = !msg; }
   function drawCardKind() {
     const f = state.cardForm; if (!f) return;
-    const points = f.kind === "points";
+    const points = f.kind === "points", gift = f.kind === "gift";
     for (const btn of $("ceKind").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.kind === f.kind));
-    $("cePercent").hidden = points; $("cePoints").hidden = !points;
+    $("cePercent").hidden = points || gift; $("cePoints").hidden = !points; $("ceGift").hidden = !gift;
+    $("ceRatesBox").hidden = gift; $("ceLimitsBox").hidden = gift;
     for (const k of LIMIT_KEYS) {
       const sel = $(LIM_IDS[k] + "Kind"), keep = sel.value || "reward";
       sel.replaceChildren(el("option", { value: "reward" }, points ? "points" : "cashback"), el("option", { value: "spend" }, "spending"));
@@ -3985,6 +4100,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     $("ceTitle").textContent = c ? "Edit " + c.name : "New card";
     $("ceName").value = c ? c.name : "";
     $("ceRate").value = v.kind === "percent" ? plain(v.rateBp / 100) : "1"; $("cePaidAs").value = v.paidAs;
+    $("ceGiftRate").value = v.kind === "gift" ? plain(v.rateBp / 100) : "";
     $("cePts").value = v.kind === "points" ? plain(v.pts / 1000) : "1"; $("ceUnit").value = v.unit === "points" ? "" : v.unit;
     $("cePtValue").value = v.ptValue ? plain(v.ptValue / 1000) : "";
     $("ceYearStart").replaceChildren(...MONTHS.map((m, i) => el("option", { value: String(i + 1) }, m)));
@@ -4012,16 +4128,16 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   function saveCard(ev) {
     if (ev) ev.preventDefault();
     const f = state.cardForm; if (!state.editCard || !f) return;
-    const s = state.settings, prev = state.editCard === "new" ? null : cardById(state.editCard), points = f.kind === "points";
+    const s = state.settings, prev = state.editCard === "new" ? null : cardById(state.editCard), points = f.kind === "points", gift = f.kind === "gift";
     const name = cleanName($("ceName").value, 30), errs = [];
     if (!name) errs.push("Give the card a name.");
     else if (s.cards.some((c) => c !== prev && c.name.toLowerCase() === name.toLowerCase())) errs.push("There's already a card with that name.");
-    const rate = parseRate(points ? $("cePts").value : $("ceRate").value, 100);
-    if (rate == null) errs.push(points ? "Enter the points earned per £1, like 1 or 1.5." : "Enter the rate as a percentage between 0 and 100, like 1.");
+    const rate = parseRate(points ? $("cePts").value : gift ? ($("ceGiftRate").value.trim() || "0") : $("ceRate").value, 100);
+    if (rate == null) errs.push(points ? "Enter the points earned per £1, like 1 or 1.5." : gift ? "Enter the usual discount as a percentage, like 4, or leave it empty." : "Enter the rate as a percentage between 0 and 100, like 1.");
     const worth = points && $("cePtValue").value.trim() ? parseRate($("cePtValue").value, 100) : 0;
     if (worth == null) errs.push("Enter what one point is worth in pence, like 0.5, or leave it empty.");
     const special = [];
-    for (const row of f.special) {
+    for (const row of gift ? [] : f.special) {
       const names = row.names.split(",").map((n) => cleanName(n, 60)).filter(Boolean), r = parseRate(row.rate, 100);
       if (!names.length && !String(row.rate).trim()) continue;
       if (!names.length || r == null) { errs.push("Each extra rate needs its shops or categories, and a rate."); break; }
@@ -4029,7 +4145,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     }
     const limits = { yearStart: Number($("ceYearStart").value) || 1 };
     for (const k of LIMIT_KEYS) {
-      const raw = $(LIM_IDS[k]).value.trim(), kind = $(LIM_IDS[k] + "Kind").value === "spend" ? "spend" : "reward";
+      const raw = gift ? "" : $(LIM_IDS[k]).value.trim(), kind = $(LIM_IDS[k] + "Kind").value === "spend" ? "spend" : "reward";
       let amt = 0;
       if (raw) {
         amt = kind === "reward" && points ? (/^[\d,]+$/.test(raw) ? Number(raw.replace(/,/g, "")) : null) : parsePounds(raw);
@@ -4054,7 +4170,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const c = cardById(state.editCard); if (!c) return;
     state.settings.cards = state.settings.cards.filter((k) => k.id !== c.id);
     if (state.settings.usualCard === c.id) state.settings.usualCard = "";
-    state.expenses = state.expenses.map((x) => (x.card === c.id ? { ...x, card: "" } : x));
+    state.expenses = state.expenses.map((x) => (x.card === c.id ? { ...x, card: "", cardRate: null, giftPence: 0, card2: "" } : x.card2 === c.id ? { ...x, card2: "" } : x));
     state.editCard = null; state.confirmCardDelete = false; state.cardForm = null;
     saveSettings(); saveExpenses(); renderAll(); toast(c.name + " deleted.");
   }
@@ -4421,7 +4537,10 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   $("settleYes").addEventListener("click", settleUp);
   $("dSplitOn").addEventListener("change", (e) => { const d = state.draft; if (!d) return; d.split.on = e.target.checked; renderSplitDraft(); renderProjection(); });
   $("dSplitBy").addEventListener("click", (e) => { const btn = e.target.closest("button[data-by]"), d = state.draft; if (!btn || !d) return; d.split.by = btn.dataset.by; renderSplitDraft(); renderProjection(); });
-  $("dCard").addEventListener("change", (e) => { const d = state.draft; if (!d) return; d.card = e.target.value; renderProjection(); });
+  $("dCard").addEventListener("change", (e) => { const d = state.draft; if (!d) return; d.card = e.target.value; d.cardTouched = true; d.giftTouched = false; renderDraftGift(); renderProjection(); });
+  $("dGiftRate").addEventListener("input", () => { const d = state.draft; if (!d) return; d.giftTouched = true; renderProjection(); });
+  $("dGiftAmt").addEventListener("input", () => { if (!state.draft) return; renderDraftGift(); renderProjection(); });
+  $("dCard2").addEventListener("change", (e) => { const d = state.draft; if (!d) return; d.card2 = e.target.value; d.card2Touched = true; renderProjection(); });
   $("dSplitMode").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-mode]"), d = state.draft; if (!btn || !d) return;
     d.split.mode = btn.dataset.mode;
