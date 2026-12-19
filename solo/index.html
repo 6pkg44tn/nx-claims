@@ -498,6 +498,7 @@ html[lang^="zh"] .row { grid-template-columns: 4.5rem minmax(0, 1fr) auto auto; 
 .btn.order { min-width: 2.35rem; padding-left: 0.4rem; padding-right: 0.4rem; }
 .btn.order:disabled { opacity: 0.3; }
 .foot { font-size: var(--t-sm); color: var(--ink-2); display: grid; gap: 0.35rem; max-width: 65ch; }
+.foot a { color: var(--ribbon); text-underline-offset: 2px; }
 
 .toast {
   position: fixed; z-index: 20; bottom: calc(4.6rem + env(safe-area-inset-bottom, 0px));
@@ -1539,6 +1540,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       <p>Everything stays on this phone: your expenses, settings and photos. Receipts are read on the phone too, so nothing is uploaded. Nothing leaves until you send an email or save a file yourself, with two exceptions. For a receipt in another currency, Slip looks up that day's exchange rate from Frankfurter, sending only the currency and the dates. And if you switch on automatic backup, a copy of your expenses and settings, scrambled with your passphrase, goes to your own GitHub repository.</p>
       <p>Cashback figures are estimates: each scheme's rate times the totals you logged. Caps are the figures you set, not ones checked with the schemes. Card rewards are estimates too: each card's rate and limits as you entered them, applied to what you logged, oldest purchase first.</p>
       <p>Slip is a personal tool, not affiliated with NX Rewards or National Express. <span id="version"></span></p>
+      <p id="tipLine">Find Slip useful? <a id="tipLink" href="https://ko-fi.com/slip1" target="_blank" rel="noopener">Buy me a coffee on Ko-fi</a></p>
       <div class="actions"><button type="button" class="btn tiny" id="updateCheck">Check for an update</button></div>
       <p class="hint" id="updateSay" role="status" hidden></p>
     </footer>
@@ -1571,7 +1573,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.21";
+  const VERSION = "2.22";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);

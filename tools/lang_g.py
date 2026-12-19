@@ -1,4 +1,4 @@
-# Interface text, part G: the recovery code and a new passphrase (2.21).
+# Interface text, part G: the recovery code and a new passphrase (2.21), and the tip link (2.22).
 # Each entry is (English as the app shows it, French, Traditional Chinese for Hong Kong). Patterns use the placeholders described in lang_c.py.
 G = [
     ("This backup is scrambled. Enter its passphrase or recovery code to open it.", "Cette sauvegarde est chiffrée. Saisissez sa phrase secrète ou son code de récupération pour l'ouvrir.", "此備份已加密。請輸入其密語或復原碼以開啟。"),
@@ -38,5 +38,8 @@ G = [
     ("New passphrase saved.", "Nouvelle phrase secrète enregistrée.", "已儲存新密語。"),
     ("The new passphrase couldn't be saved.", "La nouvelle phrase secrète n'a pas pu être enregistrée.", "無法儲存新密語。"),
     ("A new recovery code couldn't be made.", "Un nouveau code de récupération n'a pas pu être créé.", "無法建立新的復原碼。"),
+    # the tip link (2.22)
+    ("Find Slip useful?", "Slip vous est utile ?", "覺得 Slip 有用？"),
+    ("Buy me a coffee on Ko-fi", "Offrez-moi un café sur Ko-fi", "在 Ko-fi 請我喝杯咖啡"),
 ]
 RULES_G = []

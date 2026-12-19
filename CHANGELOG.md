@@ -2,6 +2,9 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.22 (19 Dec 2026)
+- A "Buy me a coffee on Ko-fi" link at the foot of Settings, for anyone who'd like to tip. It opens ko-fi.com/slip1.
+
 ## 2.21 (19 Dec 2026)
 - Automatic backup now comes with a recovery code, shown once when you connect. Either the passphrase or the code opens the backup, on any phone and in a backup file.
 - Forgot or change passphrase: the phone can set a new passphrase without the old one, and updates the backup on GitHub. The recovery code keeps working.
