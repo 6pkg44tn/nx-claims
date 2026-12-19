@@ -1,4 +1,4 @@
-# Interface text, part G: the recovery code and a new passphrase (2.21), the tip link (2.22) the coffee card (2.24) and claim windows (2.25).
+# Interface text, part G: the recovery code and a new passphrase (2.21), the tip link (2.22) the coffee card (2.24) claim windows (2.25) and the move to a new address (2.26).
 # Each entry is (English as the app shows it, French, Traditional Chinese for Hong Kong). Patterns use the placeholders described in lang_c.py.
 G = [
     ("This backup is scrambled. Enter its passphrase or recovery code to open it.", "Cette sauvegarde est chiffrée. Saisissez sa phrase secrète ou son code de récupération pour l'ouvrir.", "此備份已加密。請輸入其密語或復原碼以開啟。"),
@@ -60,6 +60,17 @@ G = [
     ("send today", "à envoyer aujourd'hui", "今天要寄出"),
     ("send by tomorrow", "à envoyer d'ici demain", "明天前要寄出"),
     ("The scheme may turn it down.", "Le programme pourrait la refuser.", "計劃可能會拒絕。"),
+    # the move to a new address (2.26)
+    ("Slip has a new address", "Slip a une nouvelle adresse", "Slip 已搬到新網址"),
+    ("This icon keeps working for now, but it won't get updates. Each Home Screen icon keeps its own data, so move yours with a backup:",
+     "Cette icône fonctionne encore pour l'instant, mais ne recevra plus de mises à jour. Chaque icône de l'écran d'accueil garde ses propres données : transférez les vôtres avec une sauvegarde :",
+     "這個圖示暫時仍可使用，但不會再有更新。每個主畫面圖示都有自己的資料，請用備份搬移你的資料："),
+    ("Back up here. Tick Include the receipt photos in Settings first if you want them.", "Sauvegardez ici. Cochez d'abord Inclure les photos des tickets dans les Réglages si vous les voulez.", "在這裡備份。如需要收據相片，請先在「設定」剔選「包括收據相片」。"),
+    ("Copy the new address, paste it into Safari, then tap Share and Add to Home Screen.", "Copiez la nouvelle adresse, collez-la dans Safari, puis touchez Partager et Sur l'écran d'accueil.", "複製新網址，貼到 Safari，然後點一下「分享」，再選「加至主畫面」。"),
+    ("Open the new icon and restore your backup there. Then delete this icon.", "Ouvrez la nouvelle icône et restaurez-y votre sauvegarde. Supprimez ensuite cette icône.", "開啟新圖示並在那裡還原備份，然後刪除這個圖示。"),
+    ("Copy the new address", "Copier la nouvelle adresse", "複製新網址"),
+    ("Open it", "L'ouvrir", "開啟"),
+    ("Press and hold the address to copy it", "Appuyez longuement sur l'adresse pour la copier", "長按網址即可複製"),
 ]
 RULES_G = [
     ("send by {n} {mon}", "à envoyer d'ici le {n} {mon}", "{mon}{n}日前寄出"),

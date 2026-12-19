@@ -480,6 +480,8 @@ html[lang^="zh"] .row { grid-template-columns: 4.5rem minmax(0, 1fr) auto auto; 
 .due-line { font-weight: 600; }
 .due-line.due { color: var(--warn); }
 .due-line.late { color: var(--stop); }
+#moveNote .move-addr { font-family: var(--mono); font-size: var(--t-sm); word-break: break-all; margin: 0.2rem 0; }
+#moveNote ol { margin: 0.3rem 0 0; padding-left: 1.3rem; display: grid; gap: 0.3rem; }
 .cb-due { margin: 0; font-size: var(--t-sm); color: var(--warn); font-weight: 600; }
 .panel { display: grid; gap: 0.8rem; padding: 0.25rem 0 1.1rem; }
 .panel h3 { font-size: var(--t-sm); font-weight: 600; }
@@ -860,6 +862,21 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     </div>
   </header>
 
+  <div class="banner" id="moveNote" hidden>
+    <p><b>Slip has a new address</b></p>
+    <p class="move-addr" id="moveAddr" data-keep></p>
+    <p>This icon keeps working for now, but it won't get updates. Each Home Screen icon keeps its own data, so move yours with a backup:</p>
+    <ol>
+      <li>Back up here. Tick Include the receipt photos in Settings first if you want them.</li>
+      <li>Copy the new address, paste it into Safari, then tap Share and Add to Home Screen.</li>
+      <li>Open the new icon and restore your backup there. Then delete this icon.</li>
+    </ol>
+    <div class="actions">
+      <button type="button" class="btn tiny primary" id="moveBackup">Back up now</button>
+      <button type="button" class="btn tiny" id="moveCopy">Copy the new address</button>
+      <a class="btn tiny" id="moveOpen" href="#" target="_blank" rel="noopener">Open it</a>
+    </div>
+  </div>
   <div class="banner" id="installTip" hidden>
     <p id="installTipText">To use Slip as an app: tap Share, then Add to Home Screen. <a href="icons.html">Choose an icon first</a> if you like. Set it up after opening it from the new icon, because the icon keeps its own separate log.</p>
     <button type="button" class="btn tiny" id="installTipClose">Hide this</button>
@@ -1605,7 +1622,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.25";
+  const VERSION = "2.26";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -5747,6 +5764,29 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     takeBackup(k.theirs, null, "", cloudFrom(k.opened, k.repo, k.token, k.found.sha));
   });
   $("purgeBtn").addEventListener("click", purgePhotos);
+
+  /* ---------- Slip's move to a new address ----------
+     The site moved from /nx-claims/ to /slipapp/ when the repository was renamed. A copy opened from the old address (a Home Screen
+     icon keeps running from its stored files) checks that the new address answers, then shows how to move across. */
+  const MOVED_FROM = "/nx-claims/", MOVED_TO = "/slipapp/";
+  let moveChecked = 0;
+  async function checkMove() {
+    if (!location.pathname.startsWith(MOVED_FROM) || Date.now() - moveChecked < 36e5) return;
+    moveChecked = Date.now();
+    const to = location.origin + MOVED_TO + location.pathname.slice(MOVED_FROM.length).replace(/index\.html$/, "");
+    let ok = false;
+    try { const r = await fetch(MOVED_TO + "manifest.webmanifest?moved=" + Date.now(), { cache: "no-store" }); ok = r.ok; } catch (e) { ok = false; }
+    if (!ok) { moveChecked = 0; return; }
+    $("moveAddr").textContent = to.replace(/^https?:\/\//, ""); $("moveOpen").href = to; $("moveNote").hidden = false;
+  }
+  $("moveBackup").addEventListener("click", backup);
+  $("moveCopy").addEventListener("click", async (e) => {
+    const btn = e.currentTarget, to = $("moveOpen").href;
+    try { await navigator.clipboard.writeText(to); btn.textContent = "Copied"; } catch (err) { btn.textContent = "Press and hold the address to copy it"; }
+    setTimeout(() => { btn.textContent = "Copy the new address"; }, 2500);
+  });
+  checkMove();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkMove(); });
 
   /* ---------- boot ---------- */
   keepNames();

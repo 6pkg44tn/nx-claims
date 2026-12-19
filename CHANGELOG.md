@@ -2,6 +2,9 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.26 (19 Dec 2026)
+- Slip is moving from 6pkg44tn.github.io/nx-claims to 6pkg44tn.github.io/slipapp. Once the new address is live, a copy opened from the old one shows the new address and how to move across: back up, add the new address to the Home Screen, and restore there.
+
 ## 2.25 (19 Dec 2026)
 - Each scheme can set how many days after the purchase it accepts a receipt. NX Rewards starts at 30. Slip counts the purchase day as day 1, so the date it shows is on the safe side.
 - Claims still to send show their last day in the list ("send by 30 Dec"), turn amber in the last 3 days, and red once the window has passed. The opened expense gives the date in full.
