@@ -396,6 +396,10 @@ input[type="text"], input[type="email"], input[type="date"], input[type="search"
 .hint { font-size: var(--t-sm); color: var(--ink-2); }
 .hint a { color: var(--ribbon); text-underline-offset: 2px; }
 .toggle { display: flex; gap: 0.6rem; align-items: flex-start; font-size: var(--t-sm); cursor: pointer; }
+#draft.only .not-only { display: none !important; }
+.only-toggle { margin-top: 0.9rem; }
+#dOnlyNote { margin: 0.35rem 0 0 1.85rem; }
+.claim.claim-only .r-amt { color: var(--ink-2); }
 .toggle input { width: 1.25rem; height: 1.25rem; margin: 0.1rem 0 0; flex: none; accent-color: var(--ribbon); }
 .error { font-size: var(--t-sm); color: var(--stop); font-weight: 500; }
 
@@ -886,6 +890,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
         <button type="button" data-book="personal">Personal</button>
         <button type="button" data-book="business">Business</button>
       </div>
+      <label class="toggle only-toggle" id="dOnlyWrap"><input type="checkbox" id="dOnly"><span>Claim only, not counted as spending</span></label>
+      <p class="hint" id="dOnlyNote" hidden>For a receipt you're only claiming cashback on, such as shopping that isn't yours. It's left out of your spending, budgets, card rewards, reports and exports. The claim is tracked as usual.</p>
       <div class="thumbs" id="thumbs" hidden></div>
       <p class="read" id="readStatus" hidden></p>
       <div class="field">
@@ -920,7 +926,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
           <p class="hint">From your bank or card statement. It's used instead of the day's rate, so card fees and foreign-currency cards are covered.</p>
         </div>
       </div>
-      <div class="pair">
+      <div class="pair not-only">
         <div class="field">
           <label for="dCat">Category</label>
           <div class="select"><select id="dCat"></select></div>
@@ -934,11 +940,11 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
         <label for="dNote">Note</label>
         <input id="dNote" type="text" autocomplete="off" maxlength="300" placeholder="Optional">
       </div>
-      <div class="field" id="dCardWrap" hidden>
+      <div class="field not-only" id="dCardWrap" hidden>
         <label for="dCard">Paid with</label>
         <div class="select"><select id="dCard"></select></div>
       </div>
-      <div class="field-stack" id="dGiftWrap" hidden>
+      <div class="field-stack not-only" id="dGiftWrap" hidden>
         <div class="pair">
           <div class="field"><label for="dGiftRate">Discount (%)</label><input id="dGiftRate" type="text" inputmode="decimal" autocomplete="off" maxlength="6"></div>
           <div class="field" id="dGiftAmtWrap"><label for="dGiftAmt">Gift card paid (£)</label><input id="dGiftAmt" type="text" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="All of it"></div>
@@ -954,7 +960,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
         <div class="ticks" id="dClaimList"></div>
         <p class="hint" id="dClaimsNote" hidden>NX Rewards is unticked because this receipt isn't in pounds, and most purchases abroad don't count. Tick it if this one does.</p>
       </fieldset>
-      <fieldset class="ticks" id="dSplit">
+      <fieldset class="ticks not-only" id="dSplit">
         <legend>Splitting</legend>
         <label class="toggle"><input type="checkbox" id="dSplitOn"><span id="dSplitLabel">Split this expense with your partner</span></label>
         <div class="split-body" id="dSplitBody" hidden>
@@ -1058,6 +1064,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
             <div class="select"><select id="qShow">
               <option value="all">All expenses</option>
               <option value="toclaim">With a claim to send</option>
+              <option value="claimonly">Claim only</option>
               <option value="photo">With a photo</option>
               <option value="nophoto">Without a photo</option>
               <option value="bank">From bank statements</option>
@@ -1534,7 +1541,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.19";
+  const VERSION = "2.20";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -2168,8 +2175,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       seen.add(c.scheme);
       claims.push({ scheme: c.scheme, status: c.status === "sent" ? "sent" : "ready", sentAt: Number.isFinite(c.sentAt) && c.sentAt > 0 ? c.sentAt : 0 });
     }
-    return {
-      id: d.id.slice(0, 40), book, date: d.date, pence: Math.round(d.pence),
+    const out = {
+      id: d.id.slice(0, 40), book, date: d.date, pence: Math.round(d.pence), claimOnly: d.claimOnly === true,
       merchant: typeof d.merchant === "string" ? d.merchant.slice(0, 80) : "",
       category: typeof d.category === "string" && d.category ? d.category.slice(0, 40) : "other",
       note: typeof d.note === "string" ? d.note.slice(0, 300) : "",
@@ -2195,6 +2202,9 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       giftPence: Number.isFinite(d.giftPence) && d.giftPence > 0 && d.giftPence < d.pence ? Math.round(d.giftPence) : 0,
       card2: typeof d.card2 === "string" && d.card2 !== d.card && cardIds && cardIds.has(d.card2) ? d.card2 : "",
     };
+    if (out.claimOnly) Object.assign(out, { vatPence: 0, split: null, card: "", card2: "", cardRate: null, giftBase: null, giftVia: "", giftViaBp: 0,
+      card2Rate: null, cardGot: null, cardGotFor: null, card2Got: null, card2GotFor: null, giftPence: 0 });
+    return out;
   }
   function normExpenses(list, settings) {
     const ids = new Set(settings.schemes.map((sc) => sc.id)), cardIds = new Set(settings.cards.map((c) => c.id)), seen = new Set(), out = [];
@@ -2458,9 +2468,11 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   /* ---------- rendering ---------- */
   function line(label, value, cls) { return el("div", { class: cls || null }, el("dt", null, label), el("dd", null, value)); }
   function splitOn() { return !SOLO && state.settings.splitting !== false; }
-  function spendOf(x) { return splitOn() && x.split && x.split.by === "partner" ? x.pence - partnerShare(x) : x.pence; }
+  /* a claim-only receipt is kept for its cashback claim and counts as no spending at all */
+  function spendOf(x) { return x.claimOnly ? 0 : splitOn() && x.split && x.split.by === "partner" ? x.pence - partnerShare(x) : x.pence; }
+  const spends = (x) => !x.claimOnly;
   function partnerShare(x) { return x.split ? x.split.share : 0; }
-  function monthRows(b, month) { return state.expenses.filter((x) => x.book === b && x.date.slice(0, 7) === month); }
+  function monthRows(b, month, all) { return state.expenses.filter((x) => x.book === b && x.date.slice(0, 7) === month && (all || !x.claimOnly)); }
   function claimState(x) {
     if (!x.claims.length) return "";
     return x.claims.some((c) => c.status !== "sent") ? "ready" : "sent";
@@ -2748,7 +2760,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const kids = [], entry = photoCache.get(x.id) || null;
     if (x.photos && !entry) loadPhotos(x.id).then(() => { if (state.openId === x.id) renderList(); });
     const hasPhoto = !!(entry && entry.blobs.length);
-    const meta = [ukDate(x.date), fmt(x.pence), catName(x.book, x.category)];
+    const meta = [ukDate(x.date), fmt(x.pence), x.claimOnly ? "Claim only, not counted as spending" : catName(x.book, x.category)];
     if (x.vatPence) meta.push("VAT " + fmt(x.vatPence));
     kids.push(el("p", { class: "p-meta" }, meta.join("  ·  ")));
     const parts = cardParts(x);
@@ -2792,16 +2804,18 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     return state.expenses.filter((x) => {
       if (scope === "book" && x.book !== b) return false;
       if (show === "toclaim" && !x.claims.some((c) => c.status !== "sent")) return false;
+      if (show === "claimonly" && !x.claimOnly) return false;
       if (show === "photo" && !x.photos) return false;
       if (show === "nophoto" && x.photos) return false;
       if (show === "bank" && x.source !== "bank") return false;
-      if (show === "nocard" && (cardById(x.card) || (splitOn() && x.split && x.split.by === "partner"))) return false;
+      if (show === "nocard" && (x.claimOnly || cardById(x.card) || (splitOn() && x.split && x.split.by === "partner"))) return false;
       if (show === "split" && splitOn() && !x.split) return false;
       if (show === "unsettled" && splitOn() && !(x.split && !x.split.settled)) return false;
       if (!terms.length) return true;
       const ym = x.date.slice(0, 7);
-      const hay = [x.merchant, x.note, catName(x.book, x.category), bookName(x.book), monthName(ym), monthName(ym).slice(0, 3), ukDate(x.date)]
-        .concat(I18N ? [T(catName(x.book, x.category)), T(bookName(x.book)), T(monthName(ym)), T(monthName(ym).slice(0, 3))] : [])
+      const kind = x.claimOnly ? "Claim only" : catName(x.book, x.category);
+      const hay = [x.merchant, x.note, kind, bookName(x.book), monthName(ym), monthName(ym).slice(0, 3), ukDate(x.date)]
+        .concat(I18N ? [T(kind), T(bookName(x.book)), T(monthName(ym)), T(monthName(ym).slice(0, 3))] : [])
         .concat(x.claims.map((c) => (schemeById(c.scheme) || {}).name || ""), (cardById(x.card) || {}).name || "", (cardById(x.card2) || {}).name || "").join(" \n ").toLowerCase();
       return terms.every((t) => termMatches(x, t, hay));
     }).sort((p, q2) => (p.date < q2.date ? 1 : p.date > q2.date ? -1 : q2.createdAt - p.createdAt));
@@ -2815,13 +2829,13 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   }
   function expenseItem(x, terms, showBook) {
     const open = state.openId === x.id, st = claimState(x);
-    const sub = (showBook ? bookName(x.book) + " · " : "") + catName(x.book, x.category) + (x.fx ? " · " + fmtCur(x.fx.amt, x.fx.cur) + (x.fx.pending ? ", rate to update" : "") : "") + (x.split && splitOn() ? " · split with " + partnerName() + (x.split.settled ? "" : ", not settled") : "");
+    const sub = (showBook ? bookName(x.book) + " · " : "") + (x.claimOnly ? "Claim only" : catName(x.book, x.category)) + (x.fx ? " · " + fmtCur(x.fx.amt, x.fx.cur) + (x.fx.pending ? ", rate to update" : "") : "") + (x.split && splitOn() ? " · split with " + partnerName() + (x.split.settled ? "" : ", not settled") : "");
     const head = el("button", { type: "button", class: "row", "aria-expanded": String(open), onclick: () => toggleExpense(x.id) },
       el("span", { class: "r-date" }, shortDate(x.date)),
       el("span", { class: "r-shop" }, el("span", { class: "r-name" }, ...marked(x.merchant || "Unnamed shop", terms)), el("small", { class: "r-cat" }, sub)),
       el("span", { class: "r-amt" }, (x.fx && x.fx.via === "day" ? "≈" : "") + fmt(x.pence)),
       el("span", { class: "state " + (st || "none") }, st === "sent" ? "Claimed" : st === "ready" ? "To claim" : ""));
-    return el("li", { class: "claim", "data-id": x.id }, head, open ? panelFor(x) : null);
+    return el("li", { class: "claim" + (x.claimOnly ? " claim-only" : ""), "data-id": x.id }, head, open ? panelFor(x) : null);
   }
   /* ---------- calendar ---------- */
   const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -2832,7 +2846,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const byDay = new Map();
     for (const x of rows) {
       const e = byDay.get(x.date) || { p: 0, n: 0, claim: false };
-      e.p += spendOf(x); e.n += 1; if (x.claims.some((c) => c.status !== "sent")) e.claim = true;
+      if (spends(x)) { e.p += spendOf(x); e.n += 1; }
+      if (x.claims.some((c) => c.status !== "sent")) e.claim = true;
       byDay.set(x.date, e);
     }
     const max = Math.max(1, ...[...byDay.values()].map((e) => e.p));
@@ -2840,12 +2855,12 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     for (let i = 0; i < lead; i++) cells.push(el("div", { class: "cal-blank", "aria-hidden": "true" }));
     for (let d = 1; d <= days; d++) {
       const iso = state.month + "-" + pad(d), e = byDay.get(iso), future = iso > today;
-      const level = e ? Math.min(4, 1 + Math.floor((e.p / max) * 3.999)) : 0;
-      const label = dayLabel(iso) + ": " + (e ? fmt(e.p) + ", " + plural(e.n, "expense", "expenses") + (e.claim ? ", a claim to send" : "") : "nothing spent");
+      const level = e && e.n ? Math.min(4, 1 + Math.floor((e.p / max) * 3.999)) : 0;
+      const label = dayLabel(iso) + ": " + (e && e.n ? fmt(e.p) + ", " + plural(e.n, "expense", "expenses") : "nothing spent") + (e && e.claim ? ", a claim to send" : "");
       cells.push(el("button", { type: "button", class: "cal-day" + (iso === today ? " today" : "") + (future ? " future" : ""), "data-l": String(level),
         "aria-pressed": String(state.calDay === iso), "aria-label": label, disabled: future ? true : null,
         onclick: () => { state.calDay = state.calDay === iso ? null : iso; state.openId = null; renderList(); } },
-        el("span", { class: "n" }, String(d)), e ? el("span", { class: "a" }, shortMoney(e.p)) : el("span", { class: "a" }, ""), e && e.claim ? el("i", { class: "dot" }) : null));
+        el("span", { class: "n" }, String(d)), el("span", { class: "a" }, e && e.n ? shortMoney(e.p) : ""), e && e.claim ? el("i", { class: "dot" }) : null));
     }
     $("cal").replaceChildren(el("div", { class: "cal-grid", role: "group", "aria-label": "Days of " + monthName(state.month) }, cells),
       el("p", { class: "cal-key" }, el("span", null, el("b"), "Darker means more spent"), el("span", null, el("i"), "A claim to send")));
@@ -2866,8 +2881,10 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       const rows = searchRows(), terms = searchTerms(state.search.q), both = state.search.scope === "both", shown = rows.slice(0, 300);
       $("logTitle").textContent = "Search results";
       sum.hidden = false;
-      sum.textContent = rows.length ? plural(rows.length, "expense", "expenses") + ", " + fmt(rows.reduce((a, x) => a + spendOf(x), 0)) + " in total" +
-        (both ? ", both books" : ", " + bookName(b) + " book") + "." + (rows.length > shown.length ? " Showing the latest " + shown.length + "." : "") : "";
+      const counted = rows.filter(spends), only = rows.length - counted.length;
+      sum.textContent = rows.length ? plural(counted.length, "expense", "expenses") + ", " + fmt(counted.reduce((a, x) => a + spendOf(x), 0)) + " in total" +
+        (both ? ", both books" : ", " + bookName(b) + " book") + "." + (only ? " " + (only === 1 ? "1 claim-only receipt isn't counted." : only + " claim-only receipts aren't counted.") : "") +
+        (rows.length > shown.length ? " Showing the latest " + shown.length + "." : "") : "";
       const items = []; let last = "";
       for (const x of shown) {
         const ym = x.date.slice(0, 7);
@@ -2885,7 +2902,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     }
     sum.hidden = true;
     $("logTitle").textContent = bookName(b) + " expenses in " + month;
-    const rows = monthRows(b, state.month).sort((p, q2) => (p.date < q2.date ? 1 : p.date > q2.date ? -1 : q2.createdAt - p.createdAt));
+    const rows = monthRows(b, state.month, true).sort((p, q2) => (p.date < q2.date ? 1 : p.date > q2.date ? -1 : q2.createdAt - p.createdAt));
     if (cal) {
       if (state.calDay && state.calDay.slice(0, 7) !== state.month) state.calDay = null;
       renderCalendar(rows);
@@ -2998,7 +3015,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       $("seDeleteText").textContent = sc ? "Delete " + sc.name + "? " + (n ? "Its " + plural(n, "claim is", "claims are") + " removed from your expenses; the expenses themselves stay." : "No expenses are ticked for it.") : "";
     }
     const counts = new Map();
-    for (const x of state.expenses) if (x.book === b) counts.set(x.category, (counts.get(x.category) || 0) + 1);
+    for (const x of state.expenses) if (x.book === b && spends(x)) counts.set(x.category, (counts.get(x.category) || 0) + 1);
     $("catTitle").textContent = "Categories and budgets for the " + bookName(b) + " book";
     $("bookBudgetLabel").textContent = "Monthly budget for the whole " + bookName(b) + " book (£)";
     setField("bookBudget", s.budgets[b] ? (s.budgets[b] / 100).toFixed(2) : "");
@@ -3113,7 +3130,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   function yearTiles(b) {
     const y = state.month.slice(0, 4), keys = [];
     for (let m = 1; m <= Number(state.month.slice(5, 7)); m++) keys.push(y + "-" + pad(m));
-    const inYear = state.expenses.filter((x) => x.book === b && x.date.slice(0, 4) === y && x.date.slice(0, 7) <= state.month);
+    const inYear = state.expenses.filter((x) => spends(x) && x.book === b && x.date.slice(0, 4) === y && x.date.slice(0, 7) <= state.month);
     const spent = inYear.reduce((a, x) => a + spendOf(x), 0), vat = inYear.reduce((a, x) => a + x.vatPence, 0);
     const cb = keys.reduce((a, k) => a + monthCashback(k), 0), cards = state.settings.cards.length;
     const tile = (label, value) => el("div", { class: "tile" }, el("span", null, label), el("b", null, value));
@@ -3175,7 +3192,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   }
   function exportRows() {
     const r = exportRange(), which = $("xBook").value; if (!r) return null;
-    return state.expenses.filter((x) => (which === "both" || x.book === which) && x.date >= r.from && x.date <= r.to)
+    return state.expenses.filter((x) => spends(x) && (which === "both" || x.book === which) && x.date >= r.from && x.date <= r.to)
       .sort((p, q) => (p.date < q.date ? -1 : p.date > q.date ? 1 : p.createdAt - q.createdAt));
   }
   /* a CSV cell: quoted when needed; text that a spreadsheet would run as a formula is made plain text */
@@ -3828,7 +3845,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 
   /* the card this draft would be saved with: none when there are no cards, or when your partner paid */
   function draftCard(d) {
-    if (splitOn() && d.split.on && d.split.by === "partner") return null;
+    if (d.only || (splitOn() && d.split.on && d.split.by === "partner")) return null;
     return cardById(d.card) || null;
   }
   function renderDraftCard() {
@@ -4054,7 +4071,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const x = o.expense || null;
     const d = state.draft = {
       editId: x ? x.id : null, book: x ? x.book : book(), photos: [], touched: {}, readState: "", progress: "", token: null,
-      raw: "", hits: [], guess: "", dateUnsure: false, ticks: {}, tickTouched: new Set(), catTouched: !!x,
+      raw: "", hits: [], guess: "", dateUnsure: false, ticks: {}, tickTouched: new Set(), catTouched: !!x, only: !!(x && x.claimOnly),
       split: x && x.split ? { on: true, by: x.split.by, mode: x.split.mode, items: x.split.items.map((it) => ({ ...it })) } : { on: false, by: "me", mode: "half", items: [] },
       from,
       card: x ? x.card : state.settings.usualCard, card2: x ? x.card2 : "", cardTouched: !!x, giftTouched: !!(x && Number.isFinite(x.cardRate) && (cardById(x.card) || {}).kind === "gift"),
@@ -4113,7 +4130,10 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   }
   function renderDraft() {
     const d = state.draft; if (!d) return;
-    $("draftTitle").textContent = d.editId ? "Edit expense" : "New expense";
+    $("draftTitle").textContent = d.only ? (d.editId ? "Edit claim" : "New claim") : d.editId ? "Edit expense" : "New expense";
+    $("draft").classList.toggle("only", !!d.only);
+    $("dOnly").checked = !!d.only; $("dOnlyNote").hidden = !d.only;
+    $("dOnlyWrap").hidden = !state.settings.schemes.length && !d.only;
     $("draftClose").textContent = d.editId ? "Cancel" : "Discard";
     for (const btn of $("dBook").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.book === d.book));
     $("dVatWrap").hidden = d.book !== "business";
@@ -4345,7 +4365,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const d = state.draft; if (!d || d.saving) return;
     const b = d.book, merchant = cleanName($("dMerchant").value, 80);
     const money = draftMoney(d), pence = money.pence, units = money.amt, date = $("dDate").value, errs = [];
-    const vatRaw = b === "business" ? $("dVat").value.trim() : "", vat = vatRaw ? parsePounds(vatRaw) : 0;
+    const vatRaw = b === "business" && !d.only ? $("dVat").value.trim() : "", vat = vatRaw ? parsePounds(vatRaw) : 0;
     if (!merchant) errs.push("Enter the shop name.");
     if (d.cur === HOME) { if (!pence) errs.push("Enter the total in pounds, like 12.50."); }
     else if (!units) errs.push("Enter the total in " + d.cur + ", like " + (curDigits(d.cur) ? "12.50" : "1200") + ".");
@@ -4356,7 +4376,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     else if (date > todayISO()) errs.push("The purchase date is in the future.");
     if (vatRaw && vat == null) errs.push("Enter the VAT in pounds, like 2.08, or leave it empty.");
     else if (vat && pence && vat >= pence) errs.push("The VAT should be less than the total.");
-    if (d.split.on && splitOn() && d.split.mode === "amount") {
+    if (d.only && !state.settings.schemes.some((sc) => d.ticks[sc.id])) errs.push("Tick the cashback to claim, or untick Claim only.");
+    if (!d.only && d.split.on && splitOn() && d.split.mode === "amount") {
       const a = parseMinor($("dSplitAmount").value, d.cur);
       if (a == null || !$("dSplitAmount").value.trim()) errs.push("Enter " + partnerName() + "'s share" + (d.cur === HOME ? " in pounds, like 6.50." : " in " + d.cur + "."));
       else if (units && a > units) errs.push(partnerName() + "'s share can't be more than the total.");
@@ -4391,7 +4412,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       claims.push(old ? { ...old } : { scheme: sc.id, status: "ready", sentAt: 0 });
     }
     let split = null;
-    if (d.split.on) {
+    if (d.split.on && !d.only) {
       const sp = d.split, items = sp.mode === "items" ? sp.items.map((it) => ({ ...it })) : [];
       const shareUnits = computeShare(sp.mode, units, items, parseMinor($("dSplitAmount").value, d.cur));
       const share = d.cur === HOME ? shareUnits : Math.min(pence, Math.round(shareUnits * pence / units));
@@ -4408,14 +4429,15 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       cardGot: !payGift && prev && paidWith && prev.card === paidWith.id ? prev.cardGot : null, cardGotFor: !payGift && prev && paidWith && prev.card === paidWith.id ? prev.cardGotFor : null,
       giftPence: giftPart, card2, card2Rate: card2 && prev && prev.card2 === card2 ? prev.card2Rate : null,
       card2Got: card2 && prev && prev.card2 === card2 ? prev.card2Got : null, card2GotFor: card2 && prev && prev.card2 === card2 ? prev.card2GotFor : null,
-      id, book: b, date, merchant, pence, category, note: cleanName($("dNote").value, 300), vatPence: vat || 0,
+      id, book: b, date, merchant, pence, category, claimOnly: !!d.only, note: cleanName($("dNote").value, 300), vatPence: vat || 0,
       source: prev ? prev.source : d.photos.length ? "receipt" : "manual", bankKey: prev ? prev.bankKey : "",
       createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(), photos, claims, split, fx: money.fx ? normFx(money.fx) : null,
     };
     state.expenses = state.expenses.filter((x) => x.id !== id).concat(rec);
     d.saving = false; $("draftSave").disabled = false;
     if (!saveExpenses()) return;
-    rememberCat(b, merchant, category); rememberCur(d.cur);
+    if (!d.only) rememberCat(b, merchant, category);
+    rememberCur(d.cur);
     if (!state.settings.shops.some((s) => s.name.toLowerCase() === merchant.toLowerCase())) {
       state.settings.shops = normShops(state.settings.shops.concat({ name: merchant, aliases: [] }));
     }
@@ -5343,6 +5365,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     refreshRates(); renderFx();
   });
   $("dCat").addEventListener("change", () => { if (state.draft) state.draft.catTouched = true; renderProjection(); });
+  $("dOnly").addEventListener("change", (e) => { const d = state.draft; if (!d) return; d.only = e.target.checked; draftError(""); renderDraft(); });
 
   $("capSeg").addEventListener("click", (e) => { const btn = e.target.closest("button[data-cap]"); if (!btn) return; state.settings.capTone = btn.dataset.cap === "good" ? "good" : "warn"; saveSettings(); renderSettings(); });
   $("cardAdd").addEventListener("click", () => openCardEditor("new"));

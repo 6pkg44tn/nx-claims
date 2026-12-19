@@ -2,6 +2,10 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.20 (19 Dec 2026)
+- A receipt can be saved as Claim only: its cashback claim is tracked and sent as usual, but it isn't counted as spending. It's left out of totals, budgets, the calendar's amounts, card rewards, reports and exports, and has no category, card or split.
+- Claim-only receipts are listed with the month's expenses, marked Claim only, and Search has a Claim only filter. Their cashback counts towards the scheme's monthly cap as before.
+
 ## 2.19 (19 Dec 2026)
 - Automatic backup: Settings can keep one backup of your expenses and settings up to date in a private GitHub repository of yours while Slip is open. It is scrambled with a passphrase of your choice before it leaves the phone, and each backup replaces the last (GitHub keeps the earlier versions). Photos aren't included.
 - The Add tab and Settings say when the last automatic backup was made, and why one didn't work, such as no connection or an expired token.
