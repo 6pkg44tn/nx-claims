@@ -2,6 +2,11 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.25 (19 Dec 2026)
+- Each scheme can set how many days after the purchase it accepts a receipt. NX Rewards starts at 30. Slip counts the purchase day as day 1, so the date it shows is on the safe side.
+- Claims still to send show their last day in the list ("send by 30 Dec"), turn amber in the last 3 days, and red once the window has passed. The opened expense gives the date in full.
+- The cashback panel says how many claims need sending within 3 days, or are past the window, and a new expense warns when its receipt is already too old.
+
 ## 2.24 (19 Dec 2026)
 - A coffee cup in the top bar, beside Settings, opens the Ko-fi page.
 - From the 50th expense, a card on the Add tab asks now and then for a coffee. Not now puts it off for 90 days, tapping the link for a year, and Don't show again for good. It waits while the backup reminder is showing.

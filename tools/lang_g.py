@@ -1,4 +1,4 @@
-# Interface text, part G: the recovery code and a new passphrase (2.21), the tip link (2.22) and the coffee card (2.24).
+# Interface text, part G: the recovery code and a new passphrase (2.21), the tip link (2.22) the coffee card (2.24) and claim windows (2.25).
 # Each entry is (English as the app shows it, French, Traditional Chinese for Hong Kong). Patterns use the placeholders described in lang_c.py.
 G = [
     ("This backup is scrambled. Enter its passphrase or recovery code to open it.", "Cette sauvegarde est chiffrée. Saisissez sa phrase secrète ou son code de récupération pour l'ouvrir.", "此備份已加密。請輸入其密語或復原碼以開啟。"),
@@ -51,5 +51,28 @@ G = [
     ("Don't show again", "Ne plus afficher", "不再顯示"),
     ("The coffee card won't show again.", "La carte café ne s'affichera plus.", "咖啡卡不會再顯示。"),
     ("The cup in the top bar and the link in Settings stay.", "La tasse en haut et le lien dans les Réglages restent.", "頂部的咖啡杯和「設定」中的連結會保留。"),
+    # claim windows (2.25)
+    ("Days to send a claim", "Jours pour envoyer une demande", "提交申請的期限（日）"),
+    ("How long after the purchase the scheme accepts a receipt. Slip counts the purchase day as day 1, to be on the safe side. Leave it empty for no limit.",
+     "Combien de temps après l'achat le programme accepte un ticket. Slip compte le jour de l'achat comme le jour 1, par prudence. Laissez vide s'il n'y a pas de limite.",
+     "計劃在購物後多久內接受收據。為保險起見，Slip 把購物當日計為第 1 日。如沒有限期，請留空。"),
+    ("Enter the days to send a claim as a whole number from 1 to 365, or leave it empty.", "Indiquez les jours pour envoyer une demande en nombre entier de 1 à 365, ou laissez vide.", "請以 1 至 365 的整數輸入提交申請的期限，或留空。"),
+    ("send today", "à envoyer aujourd'hui", "今天要寄出"),
+    ("send by tomorrow", "à envoyer d'ici demain", "明天前要寄出"),
+    ("The scheme may turn it down.", "Le programme pourrait la refuser.", "計劃可能會拒絕。"),
 ]
-RULES_G = []
+RULES_G = [
+    ("send by {n} {mon}", "à envoyer d'ici le {n} {mon}", "{mon}{n}日前寄出"),
+    ("{n} days left to send", "{n} jours pour l'envoyer", "還有 {n} 日寄出"),
+    ("past the {n}-day window", "délai de {n} jours dépassé", "已過 {n} 日期限"),
+    ("Send by {day} {n} {month} (today).", "À envoyer d'ici le {day} {n} {month} (aujourd'hui).", "請於{month}{n}日{day}前寄出（今天）。"),
+    ("Send by {day} {n} {month} (tomorrow).", "À envoyer d'ici le {day} {n} {month} (demain).", "請於{month}{n}日{day}前寄出（明天）。"),
+    ("Send by {day} {n} {month}, {x} days from now.", "À envoyer d'ici le {day} {n} {month}, dans {x} jours.", "請於{month}{n}日{day}前寄出，還有 {x} 日。"),
+    ("The {x}-day window to send this claim ended on {day} {n} {month}.", "Le délai de {x} jours pour envoyer cette demande a pris fin le {day} {n} {month}.", "提交此申請的 {x} 日期限已於{month}{n}日{day}結束。"),
+    ("{n} claim needs sending within {x} days.", "{n} demande est à envoyer d'ici {x} jours.", "有 {n} 項申請需於 {x} 日內寄出。"),
+    ("{n} claims need sending within {x} days.", "{n} demandes sont à envoyer d'ici {x} jours.", "有 {n} 項申請需於 {x} 日內寄出。"),
+    ("{n} claim is past the {x}-day window.", "{n} demande a dépassé le délai de {x} jours.", "有 {n} 項申請已過 {x} 日期限。"),
+    ("{n} claims are past the {x}-day window.", "{n} demandes ont dépassé le délai de {x} jours.", "有 {n} 項申請已過 {x} 日期限。"),
+    ("This receipt is past the {x}-day window, which ended on {day} {n} {month}.", "Ce ticket a dépassé le délai de {x} jours, qui a pris fin le {day} {n} {month}.", "此收據已過 {x} 日期限，期限已於{month}{n}日{day}結束。"),
+    ("Send it by {day} {n} {month}.", "Envoyez-la d'ici le {day} {n} {month}.", "請於{month}{n}日{day}前寄出。"),
+]
