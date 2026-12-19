@@ -817,6 +817,9 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 .limit-row label { font-size: var(--t-sm); }
 .rate-rows { display: grid; gap: 0.7rem; }
 .rate-rows:empty { display: none; }
+.cloud-row { margin-top: 1rem; }
+.cloud-line { margin: 0 0 0.6rem; }
+#ghBox { display: grid; gap: 0.6rem; }
 .rate-row { display: grid; grid-template-columns: minmax(0, 1fr) 4.8rem auto; gap: 0.5rem; align-items: end; }
 .hist-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.35rem 0.5rem; align-items: end; }
 .hist-row .hist-terms { grid-column: 1 / -1; font-size: var(--t-sm); }
@@ -848,6 +851,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       <button type="button" class="btn tiny" id="backupNudgeLater">Remind me in a week</button>
     </div>
   </div>
+  <p class="hint cloud-line" id="cloudLine" role="status" hidden></p>
 
   <div class="seg" id="bookSeg" role="group" aria-label="Which book to show">
     <button type="button" data-book="personal">Personal</button>
@@ -1426,12 +1430,76 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
               <button type="button" class="btn quiet" id="restoreNo">Keep what's here</button>
             </div>
           </div>
+          <div class="banner" id="unlockBox" hidden>
+            <p>This backup is scrambled with a passphrase. Enter it to open the backup.</p>
+            <div class="field"><label for="unlockPass">Passphrase</label><input id="unlockPass" type="password" autocomplete="current-password"></div>
+            <div class="actions">
+              <button type="button" class="btn primary" id="unlockGo">Open the backup</button>
+              <button type="button" class="btn quiet" id="unlockNo">Cancel</button>
+            </div>
+          </div>
+          <div class="split-row cloud-row"><span class="split-k" id="autoBkLabel">Automatic backup</span>
+            <div class="seg seg-sm" id="autoBkSeg" role="group" aria-labelledby="autoBkLabel"><button type="button" data-auto="off">Off</button><button type="button" data-auto="github">To GitHub</button></div></div>
+          <div id="ghBox" hidden>
+            <p class="hint">While Slip is open, it keeps one backup of your expenses and settings up to date in a private GitHub repository of yours, scrambled with your passphrase before it leaves the phone. Photos aren't included: use Back up for those.</p>
+            <div id="ghSetup" class="field-stack">
+              <div class="field"><label for="ghRepo">Repository</label><input id="ghRepo" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="yourname/slip-backup" maxlength="150"></div>
+              <div class="field"><label for="ghToken">Access token</label><input id="ghToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300"></div>
+              <div class="field"><label for="ghPass">Passphrase</label><input id="ghPass" type="password" autocomplete="new-password" maxlength="200"></div>
+              <div class="field" id="ghPass2Wrap"><label for="ghPass2">Passphrase again</label><input id="ghPass2" type="password" autocomplete="new-password" maxlength="200"></div>
+              <p class="hint">On GitHub, make a private repository. Then make a fine-grained token that can reach only that repository, with Contents set to Read and write.</p>
+              <p class="hint">Choose a passphrase of at least 12 characters, such as four random words, and write it down somewhere safe. Without it the backups can't be opened, and it can't be reset.</p>
+              <p class="hint" id="ghMsg" role="status" hidden></p>
+              <div class="actions">
+                <button type="button" class="btn primary" id="ghConnect">Connect and back up</button>
+                <button type="button" class="btn tiny" id="ghFetch">Restore from GitHub</button>
+                <a class="btn tiny" id="ghTokenPage" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Open GitHub's token page</a>
+                <button type="button" class="btn quiet" id="ghCancel">Cancel</button>
+              </div>
+            </div>
+            <div class="banner" id="ghClash" hidden>
+              <p id="ghClashText"></p>
+              <div class="actions">
+                <button type="button" class="btn primary" id="ghClashRestore">Restore it</button>
+                <button type="button" class="btn danger" id="ghClashReplace">Replace it</button>
+                <button type="button" class="btn quiet" id="ghClashNo">Cancel</button>
+              </div>
+            </div>
+            <div id="ghOn" hidden>
+              <p class="hint" id="ghStatus" role="status"></p>
+              <div class="actions">
+                <button type="button" class="btn tiny" id="ghNow">Back up now</button>
+                <button type="button" class="btn tiny" id="ghRestoreOn">Restore from GitHub</button>
+                <button type="button" class="btn tiny" id="ghChange">Change details</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="group" id="resetGroup">
+          <h3>Start again</h3>
+          <p class="hint">Deletes what Slip keeps on this phone, after asking twice. Make a backup first if you might want it back. The look and language stay as they are.</p>
+          <div class="actions"><button type="button" class="btn tiny" id="resetBtn">Reset…</button></div>
+          <div class="banner" id="resetAsk" hidden>
+            <p>What should be deleted?</p>
+            <div class="actions">
+              <button type="button" class="btn quiet" id="resetExpenses">Expenses and photos only</button>
+              <button type="button" class="btn danger" id="resetAll">Everything</button>
+              <button type="button" class="btn quiet" id="resetNo">Cancel</button>
+            </div>
+          </div>
+          <div class="banner" id="resetSure" hidden>
+            <p id="resetSureText"></p>
+            <div class="actions">
+              <button type="button" class="btn danger" id="resetYes">Yes, delete</button>
+              <button type="button" class="btn quiet" id="resetNo2">No, keep everything</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
     <footer class="foot">
-      <p>Everything stays on this phone: your expenses, settings and photos. Receipts are read on the phone too, so nothing is uploaded. Nothing leaves until you send an email or save a file yourself. The one exception: for a receipt in another currency, Slip looks up that day's exchange rate from Frankfurter, sending only the currency and the dates.</p>
+      <p>Everything stays on this phone: your expenses, settings and photos. Receipts are read on the phone too, so nothing is uploaded. Nothing leaves until you send an email or save a file yourself, with two exceptions. For a receipt in another currency, Slip looks up that day's exchange rate from Frankfurter, sending only the currency and the dates. And if you switch on automatic backup, a copy of your expenses and settings, scrambled with your passphrase, goes to your own GitHub repository.</p>
       <p>Cashback figures are estimates: each scheme's rate times the totals you logged. Caps are the figures you set, not ones checked with the schemes. Card rewards are estimates too: each card's rate and limits as you entered them, applied to what you logged, oldest purchase first.</p>
       <p>Slip is a personal tool, not affiliated with NX Rewards or National Express. <span id="version"></span></p>
       <div class="actions"><button type="button" class="btn tiny" id="updateCheck">Check for an update</button></div>
@@ -1466,7 +1534,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.18";
+  const VERSION = "2.19";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -1896,7 +1964,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const known = matchBuiltIn(lines).filter((s) => !seen.has(s.toLowerCase()));
     return { shops: own.concat(known), pence: parseTotal(lines), date: parseDate(lines.join("\n"), today || todayISO()), guess: headerGuess(lines) };
   }
-  window.NXC = { parseReceiptText, version: VERSION, cardLedger, normCard: (d) => normCard(d, new Set()), normCards, stackBp, cardCashBp, looseKey, termsOn, pastWith, tidyPast };
+  window.NXC = { parseReceiptText, version: VERSION, cardLedger, normCard: (d) => normCard(d, new Set()), normCards, stackBp, cardCashBp, looseKey, termsOn, pastWith, tidyPast,
+    cloud: { flush: () => cloudUpload(), delay: (ms) => { cloudDelay = ms; }, open: (env, pass) => unseal(env, pass), seal: async (pass, text) => { const salt = b64(crypto.getRandomValues(new Uint8Array(16))); return seal(await deriveKey(pass, unb64(salt)), salt, text); }, key: () => cloudKey() } };
   /* what a receipt says was paid by gift card, when it says so: used to fill in a part-payment */
   function parseGift(text) {
     let best = 0;
@@ -2205,7 +2274,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     month: todayISO().slice(0, 7),
     openId: null, confirmDeleteId: null,
     draft: null,
-    pendingRestore: null,
+    pendingRestore: null, unlock: null, ghEdit: false, ghClash: null, reset: "",
     editScheme: null, confirmSchemeDelete: false, editCard: null, confirmCardDelete: false, cardForm: null, cardApply: null,
     editCat: null, confirmCatDelete: null, reportPick: null, imp: null, tab: "add", settingsOpen: false,
     search: { q: "", scope: "book", show: "all" }, searchOpen: false, view: "list", calDay: null, confirmSettle: false,
@@ -2236,9 +2305,9 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     if (s.partner && s.partner.name && s.partner.name !== "Partner") w.push(s.partner.name);   /* "Partner" is the stand-in for no name */
     I18N.keep(w);
   }
-  function saveSettings() { ledgerRev += 1; keepNames(); if (!LS.set("nxe.settings", state.settings)) toast("This browser isn't keeping data, so the change wasn't saved."); }
+  function saveSettings() { ledgerRev += 1; keepNames(); cloudChanged(); if (!LS.set("nxe.settings", state.settings)) toast("This browser isn't keeping data, so the change wasn't saved."); }
   function saveExpenses() {
-    ledgerRev += 1; keepNames();
+    ledgerRev += 1; keepNames(); cloudChanged();
     if (!LS.set("nxe.expenses", state.expenses)) { toast("This browser isn't keeping data, so the change wasn't saved."); return false; }
     if (!askedPersist && navigator.storage && navigator.storage.persist) { askedPersist = true; navigator.storage.persist().catch(() => {}); }
     return true;
@@ -2362,7 +2431,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   }
   /* For mail apps the shortcut can't reach: the photo goes on the clipboard, then the filled-in draft opens so it can be pasted in. */
   async function copyAndMail(e, entry, btn) {
-    const label = btn.textContent;
+    const label = "Copy photo and open mail";   /* written in English, as the shown text may be translated */
     btn.disabled = true; btn.textContent = "Copying the photo…";
     try {
       await navigator.clipboard.write([new ClipboardItem({ "image/png": stackedPng(entry.blobs) })]);
@@ -2950,9 +3019,10 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const purgeable = purgeableExpenses().length;
     $("purgeBtn").hidden = !purgeable;
     $("purgeBtn").textContent = "Delete photos of " + plural(purgeable, "claimed personal expense", "claimed personal expenses");
-    $("backupNote").textContent = "Your expenses live only on this phone. A backup file holds your settings and expenses, and the receipt photos too if the box below is ticked. " +
-      (s.lastBackupAt ? "Last backup: " + ukDate(isoOf(new Date(s.lastBackupAt))) + "." : "No backup made yet.");
+    renderSettingsNote();
     $("restoreConfirm").hidden = !state.pendingRestore;
+    $("unlockBox").hidden = !state.unlock;
+    renderCloud(); renderReset();
     if (state.pendingRestore) {
       const n = state.pendingRestore.expenses.length;
       const ph = state.pendingRestore.photoCount || 0;
@@ -2960,13 +3030,24 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
         ". Restoring replaces the " + state.expenses.length + " expenses on this phone, their photos and your settings.";
     }
   }
+  /* The reminder to back up: once 10 expenses have been added since the last backup, or 7 days have passed with at least one new.
+     It is one banner, not a pop-up, and stays until a backup is made or it is put off for a week. While automatic backup to GitHub
+     is working it isn't needed; if that has failed for two days, the reminder says so. */
   function renderNudge() {
-    const s = state.settings, n = state.expenses.length, snooze = Number(LS.get("nxe.nudgeSnooze", 0)) || 0;
-    const days = s.lastBackupAt ? Math.floor((Date.now() - s.lastBackupAt) / 864e5) : Infinity;
-    const show = n >= 10 && days > 30 && Date.now() > snooze;
+    const s = state.settings, c = cloudCfg(), snooze = Number(LS.get("nxe.nudgeSnooze", 0)) || 0;
+    const cloudOk = c.on && c.lastAt && Date.now() - c.lastAt < 2 * 864e5, safe = Math.max(s.lastBackupAt || 0, c.on ? c.lastAt || 0 : 0);
+    const fresh = state.expenses.filter((x) => (x.createdAt || 0) > safe).length;
+    const since = safe || state.expenses.reduce((a, x) => Math.min(a, x.createdAt || Date.now()), Date.now());
+    const days = Math.floor((Date.now() - since) / 864e5);
+    const show = (fresh >= 10 || (fresh >= 1 && days >= 7)) && !cloudOk && Date.now() > snooze;
     $("backupNudge").hidden = !show;
-    if (show) $("backupNudgeText").textContent = (s.lastBackupAt ? "Your last backup was " + days + " days ago." : "You haven't made a backup yet.") +
-      " Your expenses are kept only on this phone, so a backup file keeps them safe if its storage is ever cleared.";
+    $("cloudLine").hidden = !c.on || show;
+    if (c.on && !show) $("cloudLine").textContent = [cloudWhen(c), c.error ? CLOUD_SAYS[c.error] : ""].filter(Boolean).join(" ");
+    if (!show) return;
+    $("backupNudgeText").textContent = c.on ? (c.lastAt ? "Automatic backup to GitHub hasn't worked since " + ukDate(isoOf(new Date(c.lastAt))) + "." : "Automatic backup to GitHub hasn't worked yet.") +
+        " " + (CLOUD_SAYS[c.error] || "") + " Back up to a file in the meantime."
+      : (!safe ? "You haven't made a backup yet." : fresh >= 10 ? plural(fresh, "expense has", "expenses have") + " been added since your last backup." : "Your last backup was " + days + " days ago.") +
+        " Your expenses are kept only on this phone, so a backup file keeps them safe if its storage is ever cleared.";
   }
   function renderAll() { ledgerRev += 1; keepNames(); renderBooks(); renderMini(); renderSlip(); renderCash(); renderSplitCard(); renderList(); renderReport(); renderSettings(); renderNudge(); if (state.draft) renderDraft(); }
 
@@ -4824,11 +4905,15 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     };
   }
   const safeName = (s) => String(s || "").replace(/[^A-Za-z0-9 ._-]+/g, "").replace(/\s+/g, " ").trim().slice(0, 40);
+  /* Backup files always have the same name, so saving a new one in the same folder can replace the last. The copy without splitting
+     has a name of its own, as its expenses are kept apart. */
+  const backupName = (ext) => (SOLO ? "Slip solo backup." : "Slip backup.") + ext;
+  /* everything a backup holds apart from the photos */
+  function backupData() { return { app: "nx-expenses", version: VERSION, exportedAt: new Date().toISOString(), settings: state.settings, expenses: state.expenses.map((x) => ({ ...x, photos: 0 })) }; }
   async function backupFile(withPhotos) {
-    const head = { app: "nx-expenses", version: VERSION, exportedAt: new Date().toISOString(), settings: state.settings }, stamp = todayISO();
+    const head = { app: "nx-expenses", version: VERSION, exportedAt: new Date().toISOString(), settings: state.settings };
     if (!withPhotos || !state.expenses.some((x) => x.photos)) {
-      const data = { ...head, expenses: state.expenses.map((x) => ({ ...x, photos: 0 })) };
-      return { file: new File([JSON.stringify(data, null, 2)], "slip-backup-" + stamp + ".json", { type: "application/json" }), photos: 0 };
+      return { file: new File([JSON.stringify(backupData(), null, 2)], backupName("json"), { type: "application/json" }), photos: 0 };
     }
     const entries = [], expenses = [];
     let photos = 0;
@@ -4846,7 +4931,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     }
     entries.unshift({ name: "backup.json", data: new TextEncoder().encode(JSON.stringify({ ...head, expenses }, null, 2)) });
     const zip = await makeZip(entries);
-    return { file: new File([zip], "slip-backup-" + stamp + ".zip", { type: "application/zip" }), photos };
+    return { file: new File([zip], backupName("zip"), { type: "application/zip" }), photos };
   }
   function markBackedUp() { state.settings.lastBackupAt = Date.now(); saveSettings(); renderSettings(); renderNudge(); }
   let backingUp = false;
@@ -4883,6 +4968,14 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
         base = json.slice(0, json.length - "backup.json".length);
         data = JSON.parse(new TextDecoder().decode(await zip.get(json)));
       } else data = JSON.parse(await file.text());
+      if (isSealed(data)) { state.unlock = { env: data }; renderSettings(); $("unlockBox").scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" }); $("unlockPass").focus({ preventScroll: true }); return; }
+      takeBackup(data, zip, base, null);
+    } catch (e) { toast("That file isn't a backup made by this app."); }
+  }
+  /* a backup's contents, from a file or from GitHub: checked, then offered with the choice to replace what's here.
+     cloud: GitHub details to switch automatic backup on with, once the backup has replaced what's here */
+  function takeBackup(data, zip, base, cloud) {
+    try {
       let r = null;
       if (data && data.app === "nx-expenses" && Array.isArray(data.expenses)) {
         const settings = normSettings(data.settings);
@@ -4900,9 +4993,9 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
           if (names.length) r.photoMap.set(raw.id, names);
         }
       }
-      r.zip = zip;
+      r.zip = zip; r.cloud = cloud || null;
       r.photoCount = [...r.photoMap.values()].reduce((a, v) => a + v.length, 0);
-      state.pendingRestore = r; renderSettings();
+      state.pendingRestore = r; state.unlock = null; renderSettings();
       $("restoreConfirm").scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
     } catch (e) { toast("That file isn't a backup made by this app."); }
   }
@@ -4924,9 +5017,247 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     state.editScheme = null; state.editCard = null; state.confirmCardDelete = false; state.editCat = null; state.confirmCatDelete = null;
     state.setup = null; LS.set("nxe.setupDone", true); renderSetup();
     $("restoreYes").disabled = false; $("restoreYes").textContent = "Replace what's here";
+    const cloud = r.cloud;
     saveSettings(); saveExpenses(); renderAll();
     toast("Restored from the backup" + (restored ? ", with " + plural(restored, "photo", "photos") : "") + "." + (failed ? " " + plural(failed, "photo", "photos") + " couldn't be read." : ""), 6000);
+    if (cloud) cloudStart(cloud, true);
   }
+  /* ---------- automatic backup to the user's own private GitHub repository ----------
+     The details live apart from the settings ("nxe.cloud"), so the token is never in a backup. Each backup is scrambled on the phone
+     with AES-256-GCM, using a key made from the passphrase with PBKDF2 (SHA-256, 600,000 rounds) and a random salt. The passphrase
+     itself is not kept: only the key, stored so that it can be used but never read back out. */
+  const CLOUD_FILE = SOLO ? "slip-solo-backup.json" : "slip-backup.json", GH_API = "https://api.github.com", KDF_ROUNDS = 600000;
+  const cloudCfg = () => Object.assign({ on: false, repo: "", token: "", salt: "", sha: "", lastAt: 0, error: "", dirty: false }, LS.get("nxe.cloud", {}));
+  function setCloud(patch) { const c = Object.assign(cloudCfg(), patch); LS.set("nxe.cloud", c); return c; }
+  const CLOUD_SAYS = {
+    token: "GitHub didn't accept the token. It may have expired: make a new one and enter it under Change details.",
+    denied: "The token isn't allowed to write to that repository. It needs Contents set to Read and write.",
+    missing: "GitHub couldn't find that repository. Check its name, and that the token can reach it.",
+    public: "That repository is public. Use a private one, so your backups aren't on show.",
+    offline: "Couldn't reach GitHub. Slip will try again when you're online.",
+    github: "GitHub couldn't save the backup just now. Slip will try again.",
+    key: "Enter your passphrase under Change details to restart automatic backups.",
+    nocrypto: "This browser can't scramble the backup, so automatic backup can't be used here.",
+  };
+  const b64 = (bytes) => { let t = ""; const u = new Uint8Array(bytes); for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(t); };
+  const unb64 = (t) => Uint8Array.from(atob(t), (ch) => ch.charCodeAt(0));
+  async function deriveKey(pass, salt, rounds) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(pass).normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: rounds || KDF_ROUNDS }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+  async function squeeze(bytes, inwards) {
+    const way = inwards ? new CompressionStream("gzip") : new DecompressionStream("gzip"), w = way.writable.getWriter();
+    w.write(bytes).catch(() => {}); w.close().catch(() => {});   /* fed directly: Safari loads a Blob's stream through a link, which fails if the page is reloading */
+    return new Uint8Array(await new Response(way.readable).arrayBuffer());
+  }
+  async function seal(key, salt, text) {
+    let bytes = new TextEncoder().encode(text), z = "";
+    if (typeof CompressionStream === "function") { try { bytes = await squeeze(bytes, true); z = "gzip"; } catch (e) { /* sent as it is */ } }
+    const iv = crypto.getRandomValues(new Uint8Array(12)), data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes);
+    return JSON.stringify({ app: "slip-encrypted", v: 1, kdf: "PBKDF2-SHA256", rounds: KDF_ROUNDS, salt, iv: b64(iv), z, data: b64(data) });
+  }
+  function isSealed(o) { return !!o && o.app === "slip-encrypted" && o.v === 1 && ["salt", "iv", "data"].every((k) => typeof o[k] === "string"); }
+  const sealRounds = (env) => (Number.isInteger(env.rounds) && env.rounds >= 100000 && env.rounds <= 5000000 ? env.rounds : KDF_ROUNDS);
+  /* opens a scrambled backup with a key already made for its salt, or with the passphrase; a wrong passphrase throws */
+  async function unseal(env, pass, key) {
+    const k = key || await deriveKey(pass, unb64(env.salt), sealRounds(env));
+    let bytes = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(env.iv) }, k, unb64(env.data)));
+    if (env.z === "gzip") bytes = await squeeze(bytes, false);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  let cloudKeyMem = null;
+  async function cloudKey() {
+    if (cloudKeyMem) return cloudKeyMem;
+    try { const k = await photoDB.get("~cloud-key"); if (k && k.type === "secret") cloudKeyMem = k; } catch (e) { /* none kept */ }
+    return cloudKeyMem;
+  }
+  async function keepKey(k) { cloudKeyMem = k; try { await photoDB.put("~cloud-key", k); } catch (e) { /* kept until the app is closed */ } }
+  async function dropKey() { cloudKeyMem = null; try { await photoDB.del("~cloud-key"); } catch (e) { /* already gone */ } }
+  function normRepo(v) {
+    const m = /^(?:https?:\/\/(?:www\.)?github\.com\/)?([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\/([A-Za-z0-9._-]{1,100}?)(?:\.git)?\/?$/.exec(String(v).trim());
+    return m ? m[1] + "/" + m[2] : "";
+  }
+  async function gh(c, method, path, body, raw) {
+    try {
+      return await fetch(GH_API + path, { method, cache: "no-store", referrerPolicy: "no-referrer", credentials: "omit",
+        headers: Object.assign({ Authorization: "Bearer " + c.token, Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json" }, body ? { "Content-Type": "application/json" } : {}),
+        body: body ? JSON.stringify(body) : undefined });
+    } catch (e) { const err = new Error("offline"); err.code = "offline"; throw err; }
+  }
+  function ghFail(status) { const e = new Error("github " + status); e.code = status === 401 ? "token" : status === 403 ? "denied" : status === 404 ? "missing" : "github"; return e; }
+  const repoPath = (c) => "/repos/" + c.repo.split("/").map(encodeURIComponent).join("/");
+  const filePath = (c) => repoPath(c) + "/contents/" + CLOUD_FILE;
+  /* the repository must exist, be reachable with the token, and be private */
+  async function ghCheckRepo(c) {
+    const res = await gh(c, "GET", repoPath(c)); if (!res.ok) throw ghFail(res.status);
+    const info = await res.json(); if (!info || info.private !== true) { const e = new Error("public"); e.code = "public"; throw e; }
+  }
+  /* the backup already in the repository: its version (sha) and contents, or null if there is none */
+  async function ghRead(c) {
+    const res = await gh(c, "GET", filePath(c));
+    if (res.status === 404) return null;
+    if (!res.ok) throw ghFail(res.status);
+    const meta = await res.json();
+    let text = meta && meta.encoding === "base64" && meta.content ? new TextDecoder().decode(unb64(String(meta.content).replace(/\s/g, ""))) : null;
+    if (text == null) { const r2 = await gh(c, "GET", filePath(c), null, true); if (!r2.ok) throw ghFail(r2.status); text = await r2.text(); }
+    let env = null; try { env = JSON.parse(text); } catch (e) { /* not one of ours */ }
+    return { sha: meta.sha || "", env: isSealed(env) ? env : null };
+  }
+  let cloudBusy = false, cloudTimer = 0, cloudDelay = 8000;
+  function cloudSoon(ms) { if (!cloudCfg().on) return; clearTimeout(cloudTimer); cloudTimer = setTimeout(cloudUpload, ms == null ? cloudDelay : ms); }
+  function cloudChanged() { const c = cloudCfg(); if (!c.on) return; if (!c.dirty) setCloud({ dirty: true }); cloudSoon(); }
+  async function cloudUpload() {
+    clearTimeout(cloudTimer);
+    let c = cloudCfg(); if (!c.on || cloudBusy) return;
+    const key = await cloudKey();
+    if (!key) { setCloud({ error: "key" }); renderCloud(); renderNudge(); return; }
+    cloudBusy = true; renderCloud();
+    try {
+      c = setCloud({ dirty: false });
+      const content = btoa(await seal(key, c.salt, JSON.stringify(backupData())));
+      let res = await gh(c, "PUT", filePath(c), { message: "Slip backup", content, sha: c.sha || undefined });
+      if (res.status === 409 || res.status === 422) {   /* the copy there isn't the one this phone last saved: take its version and save over it */
+        const now = await ghRead(c);
+        res = await gh(c, "PUT", filePath(c), { message: "Slip backup", content, sha: now ? now.sha : undefined });
+      }
+      if (!res.ok) throw ghFail(res.status);
+      const out = await res.json().catch(() => null);
+      setCloud({ sha: out && out.content && out.content.sha ? out.content.sha : "", lastAt: Date.now(), error: "" });
+    } catch (e) { setCloud({ dirty: true, error: e.code || "github" }); }
+    cloudBusy = false; renderCloud(); renderNudge(); if (!$("viewSettings").hidden) renderSettingsNote();
+    const after = cloudCfg(); if (after.on && after.dirty && !after.error) cloudSoon();   /* changed again while it was being sent */
+  }
+  /* always written whole from English: the shown text may already be translated */
+  function renderSettingsNote() {
+    const s = state.settings;
+    $("backupNote").textContent = (cloudCfg().on ? "Your expenses are on this phone, with a scrambled copy in your GitHub repository. " : "Your expenses live only on this phone. ") +
+      "A backup file holds your settings and expenses, and the receipt photos too if the box below is ticked. " +
+      (s.lastBackupAt ? "Last backup: " + ukDate(isoOf(new Date(s.lastBackupAt))) + "." : "No backup made yet.");
+  }
+  function ghSay(t) { $("ghMsg").textContent = t || ""; $("ghMsg").hidden = !t; }
+  /* switches automatic backup on with a key, and sends the first backup straight away */
+  async function cloudStart(o, quiet) {
+    const salt = o.salt || b64(crypto.getRandomValues(new Uint8Array(16)));
+    const key = o.key || await deriveKey(o.pass, unb64(salt));
+    await keepKey(key);
+    setCloud({ on: true, repo: o.repo, token: o.token, salt, sha: o.sha || "", lastAt: 0, error: "", dirty: true });
+    state.ghEdit = false; state.ghClash = null;
+    for (const id of ["ghToken", "ghPass", "ghPass2"]) $(id).value = "";
+    ghSay(""); renderSettings();
+    await cloudUpload();
+    const c = cloudCfg();
+    if (!quiet || c.error) toast(c.error ? CLOUD_SAYS[c.error] : "Automatic backup is on.");
+  }
+  let ghWorking = false;
+  /* Connect and back up, or Restore from GitHub, from the details typed in */
+  async function ghFromForm(restore) {
+    if (ghWorking) return;
+    if (!(window.crypto && crypto.subtle)) { ghSay(CLOUD_SAYS.nocrypto); return; }
+    const repo = normRepo($("ghRepo").value), token = $("ghToken").value.trim(), pass = $("ghPass").value, errs = [];
+    if (!repo) errs.push("Enter the repository as owner/name, like yourname/slip-backup.");
+    if (!token) errs.push("Enter the access token from GitHub.");
+    if (pass.length < 12) errs.push("The passphrase needs at least 12 characters.");
+    else if (!restore && pass !== $("ghPass2").value) errs.push("The two passphrases don't match.");
+    if (errs.length) { ghSay(errs.join(" ")); return; }
+    const c = { repo, token }, btn = $(restore ? "ghFetch" : "ghConnect");
+    ghWorking = true; btn.disabled = true; btn.textContent = restore ? "Fetching…" : "Connecting…"; ghSay("");
+    try {
+      await ghCheckRepo(c);
+      const found = await ghRead(c);
+      if (restore) {
+        if (!found || !found.env) { ghSay("There's no Slip backup in that repository yet."); return; }
+        let data, key;
+        try { key = await deriveKey(pass, unb64(found.env.salt), sealRounds(found.env)); data = await unseal(found.env, "", key); }
+        catch (e) { ghSay("That passphrase doesn't open the backup in this repository."); return; }
+        takeBackup(data, null, "", { repo, token, salt: found.env.salt, sha: found.sha, key });
+        return;
+      }
+      if (found) {   /* a backup is there already: open it if this passphrase can, then ask before it is replaced */
+        let theirs = null, key = null;
+        if (found.env) { try { key = await deriveKey(pass, unb64(found.env.salt), sealRounds(found.env)); theirs = await unseal(found.env, "", key); } catch (e) { theirs = null; key = null; } }
+        state.ghClash = { repo, token, pass, found, theirs, key }; renderCloud();
+        $("ghClash").scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+        return;
+      }
+      await cloudStart({ repo, token, pass });
+    } catch (e) { ghSay(CLOUD_SAYS[e.code] || CLOUD_SAYS.github); }
+    finally { ghWorking = false; btn.disabled = false; btn.textContent = restore ? "Restore from GitHub" : cloudCfg().on ? "Save and back up" : "Connect and back up"; }
+  }
+  /* Restore from GitHub once connected: opened with the key this phone keeps */
+  async function ghRestoreOn() {
+    if (ghWorking) return;
+    const c = cloudCfg(), key = await cloudKey(), btn = $("ghRestoreOn");
+    if (!key) { toast(CLOUD_SAYS.key); return; }
+    ghWorking = true; btn.disabled = true; btn.textContent = "Fetching…";
+    try {
+      const found = await ghRead(c);
+      if (!found || !found.env) toast("There's no Slip backup in that repository yet.");
+      else if (found.env.salt !== c.salt) toast("That backup was made with another passphrase. Use Change details and enter it.");
+      else takeBackup(await unseal(found.env, "", key), null, "", null);
+    } catch (e) { toast(e.code ? CLOUD_SAYS[e.code] || CLOUD_SAYS.github : "The backup in the repository couldn't be opened."); }
+    finally { ghWorking = false; btn.disabled = false; btn.textContent = "Restore from GitHub"; }
+  }
+  const clockOf = (t) => { const d = new Date(t); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+  function cloudWhen(c) {
+    return !c.lastAt ? "Not backed up to GitHub yet." : isoOf(new Date(c.lastAt)) === todayISO() ? "Last backed up to GitHub today at " + clockOf(c.lastAt) + "."
+      : "Last backed up to GitHub on " + ukDate(isoOf(new Date(c.lastAt))) + " at " + clockOf(c.lastAt) + ".";
+  }
+  function renderCloud() {
+    const c = cloudCfg(), open = c.on || state.ghEdit, clash = state.ghClash;
+    for (const b of $("autoBkSeg").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.auto === (open ? "github" : "off")));
+    $("ghBox").hidden = !open;
+    $("ghSetup").hidden = !(state.ghEdit || !c.on) || !!clash;
+    $("ghOn").hidden = !c.on || state.ghEdit || !!clash;
+    $("ghClash").hidden = !clash;
+    $("ghConnect").textContent = c.on ? "Save and back up" : "Connect and back up";
+    if (clash) {
+      const n = clash.theirs && Array.isArray(clash.theirs.expenses) ? clash.theirs.expenses.length : 0, when = clash.theirs && clash.theirs.exportedAt ? new Date(clash.theirs.exportedAt) : null;
+      $("ghClashText").textContent = clash.theirs
+        ? "This repository already has a Slip backup with " + plural(n, "expense", "expenses") + (when && !isNaN(when) ? ", saved on " + ukDate(isoOf(when)) : "") + ". Restore it to this phone, or replace it with what's on this phone (" + plural(state.expenses.length, "expense", "expenses") + ")? GitHub keeps earlier versions either way."
+        : "This repository already has a Slip backup, but this passphrase doesn't open it. Replace it with what's on this phone? GitHub keeps earlier versions.";
+      $("ghClashRestore").hidden = !clash.theirs;
+    }
+    if (c.on) {
+      const when = cloudWhen(c);
+      $("ghStatus").textContent = cloudBusy ? "Backing up to GitHub…" : [when, c.error ? CLOUD_SAYS[c.error] : c.dirty ? "The latest changes will be sent in a moment." : "", "Repository: " + c.repo + "."].filter(Boolean).join(" ");
+      $("ghNow").disabled = cloudBusy;
+    }
+  }
+
+  /* ---------- reset ----------
+     "expenses": every expense and its photos go, the settings stay. "all": everything Slip keeps on this phone goes (the look and the
+     language stay), and it starts again as new. Either way automatic backup is switched off first, so the copy on GitHub isn't replaced. */
+  function renderReset() {
+    const r = state.reset, s = state.settings, c = cloudCfg(), n = state.expenses.length;
+    $("resetAsk").hidden = r !== "ask"; $("resetSure").hidden = r !== "expenses" && r !== "all"; $("resetBtn").hidden = !!r;
+    if (r !== "expenses" && r !== "all") return;
+    $("resetSureText").textContent = (r === "all"
+      ? "Delete everything Slip keeps on this phone: " + plural(n, "expense", "expenses") + ", their photos and all your settings? Slip will start again as new."
+      : "Delete all " + plural(n, "expense", "expenses") + " and their photos from this phone? Your cards, schemes, categories and other settings stay.") +
+      " This can't be undone." + (c.on ? " Automatic backup will be switched off, so the copy in your GitHub repository stays as it is." : "") +
+      (!s.lastBackupAt && !(c.on && c.lastAt) ? " You haven't made a backup." : "");
+    $("resetSure").scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+  }
+  async function resetSlip(all) {
+    if (state.draft || state.imp || state.pendingRestore) { toast("Save or discard what you're adding first."); return; }
+    $("resetYes").disabled = true;
+    clearTimeout(cloudTimer); await dropKey();
+    if (cloudCfg().on) setCloud({ on: false, token: "", salt: "", sha: "", error: "", dirty: false });
+    for (const x of state.expenses) { dropCache(x.id); if (x.photos) { try { await photoDB.del(x.id); } catch (e) { /* already gone */ } } }
+    $("resetYes").disabled = false;
+    if (all) {
+      /* the old version 1 data goes too, or it would be brought across again on the next start */
+      for (const k of ["nxe.settings", "nxe.expenses", "nxe.setupDone", "nxe.nudgeSnooze", "nxe.cloud", "nxe.rates", "nxe.recentCur", "nxe.reportOpen", "nxe.bkPhotos", "nxc.settings", "nxc.claims"]) {
+        try { localStorage.removeItem(KEYS + k); } catch (e) { /* nothing kept */ }
+      }
+      try { sessionStorage.setItem("slip.resetDone", "1"); } catch (e) { /* no message then */ }
+      location.reload(); return;
+    }
+    state.expenses = []; state.openId = null; state.reset = "";
+    saveExpenses(); renderAll(); renderSettings();
+    toast("All expenses and their photos were deleted. Your settings are kept.");
+  }
+
   /* Personal expenses whose claims are all sent or confirmed. Business photos are never offered here: they may be needed as records. */
   function purgeableExpenses() { return state.expenses.filter((x) => x.book === "personal" && x.photos && x.claims.length && x.claims.every((c) => c.status === "sent")); }
   function purgePhotos() {
@@ -5107,10 +5438,50 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   $("restoreInput").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) readBackup(f); });
   $("restoreYes").addEventListener("click", applyRestore);
   $("restoreNo").addEventListener("click", () => { state.pendingRestore = null; renderSettings(); });
+  $("unlockNo").addEventListener("click", () => { state.unlock = null; $("unlockPass").value = ""; renderSettings(); });
+  $("unlockGo").addEventListener("click", async () => {
+    const u = state.unlock, btn = $("unlockGo"); if (!u || btn.disabled) return;
+    btn.disabled = true; btn.textContent = "Opening…";
+    let data = null;
+    try { data = await unseal(u.env, $("unlockPass").value); } catch (e) { toast("That passphrase doesn't open this backup."); }
+    btn.disabled = false; btn.textContent = "Open the backup";
+    if (data) { $("unlockPass").value = ""; takeBackup(data, null, "", null); }
+  });
+  $("autoBkSeg").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-auto]"); if (!b) return;
+    const c = cloudCfg();
+    if (b.dataset.auto === "github") { if (!c.on) { state.ghEdit = true; $("ghRepo").value = c.repo || ""; } renderCloud(); if (!c.on) $("ghRepo").focus({ preventScroll: true }); return; }
+    state.ghEdit = false; state.ghClash = null; ghSay("");
+    if (c.on) {
+      clearTimeout(cloudTimer); await dropKey();
+      setCloud({ on: false, token: "", salt: "", sha: "", error: "", dirty: false });
+      toast("Automatic backup is off. The token and key were removed from this phone; the last backup stays in your repository.", 6000);
+    }
+    renderSettings(); renderNudge();
+  });
+  $("resetBtn").addEventListener("click", () => { state.reset = "ask"; renderReset(); });
+  $("resetExpenses").addEventListener("click", () => { state.reset = "expenses"; renderReset(); });
+  $("resetAll").addEventListener("click", () => { state.reset = "all"; renderReset(); });
+  for (const id of ["resetNo", "resetNo2"]) $(id).addEventListener("click", () => { state.reset = ""; renderReset(); });
+  $("resetYes").addEventListener("click", () => resetSlip(state.reset === "all"));
+  $("ghConnect").addEventListener("click", () => ghFromForm(false));
+  $("ghFetch").addEventListener("click", () => ghFromForm(true));
+  $("ghCancel").addEventListener("click", () => { state.ghEdit = false; ghSay(""); for (const id of ["ghToken", "ghPass", "ghPass2"]) $(id).value = ""; renderCloud(); });
+  $("ghNow").addEventListener("click", () => { setCloud({ dirty: true }); cloudUpload(); });
+  $("ghRestoreOn").addEventListener("click", ghRestoreOn);
+  $("ghChange").addEventListener("click", () => { state.ghEdit = true; $("ghRepo").value = cloudCfg().repo; renderCloud(); $("ghToken").focus({ preventScroll: true }); });
+  $("ghClashNo").addEventListener("click", () => { state.ghClash = null; renderCloud(); });
+  $("ghClashReplace").addEventListener("click", () => { const k = state.ghClash; if (!k) return; cloudStart({ repo: k.repo, token: k.token, pass: k.pass, sha: k.found.sha }); });
+  $("ghClashRestore").addEventListener("click", () => {
+    const k = state.ghClash; if (!k || !k.theirs) return;
+    state.ghClash = null; renderCloud();
+    takeBackup(k.theirs, null, "", { repo: k.repo, token: k.token, salt: k.found.env.salt, sha: k.found.sha, key: k.key });
+  });
   $("purgeBtn").addEventListener("click", purgePhotos);
 
   /* ---------- boot ---------- */
   keepNames();
+  { const c = cloudCfg(); if (c.on && (c.dirty || Date.now() - (c.lastAt || 0) > 864e5)) setTimeout(() => cloudSoon(0), 3000); }
   const standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
   $("installTip").hidden = standalone || LS.get("nxc.tipHidden", false) === true;
   if (!standalone && window.__slipIconPicked) {
@@ -5182,8 +5553,13 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   if (state.view === "cal") state.calDay = todayISO();
   applySecret(); renderViews();
   try { if (sessionStorage.getItem("slip.backTo") === "settings") { sessionStorage.removeItem("slip.backTo"); openSettings(); } } catch (e) { /* stays on the first tab */ }
+  try { if (sessionStorage.getItem("slip.resetDone")) { sessionStorage.removeItem("slip.resetDone"); toast("Slip has been reset."); } } catch (e) { /* no message */ }
   setTimeout(updatePendingRates, 1500);
-  window.addEventListener("online", () => updatePendingRates());
+  window.addEventListener("online", () => { updatePendingRates(); if (cloudCfg().dirty) cloudSoon(1500); });
+  document.addEventListener("visibilitychange", () => {
+    const c = cloudCfg(); if (!c.on || !c.dirty) return;
+    if (document.visibilityState === "hidden") cloudUpload(); else cloudSoon(2000);   /* leaving the app: send what's waiting now, in case it isn't opened again soon */
+  });
   if (store.migrated) toast("Your receipts are now expenses in the Personal book, with their NX Rewards claims kept as they were.", 8000);
   maybeSetup();
   try {

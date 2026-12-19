@@ -2,6 +2,14 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.19 (19 Dec 2026)
+- Automatic backup: Settings can keep one backup of your expenses and settings up to date in a private GitHub repository of yours while Slip is open. It is scrambled with a passphrase of your choice before it leaves the phone, and each backup replaces the last (GitHub keeps the earlier versions). Photos aren't included.
+- The Add tab and Settings say when the last automatic backup was made, and why one didn't work, such as no connection or an expired token.
+- A new phone can restore from GitHub with the same details and passphrase. If the repository already has a backup, Slip asks whether to restore it or replace it.
+- A backup file always has the same name (Slip backup), so saving it to the same folder in Files can replace the last one.
+- The backup reminder comes after 10 new expenses, or 7 days after the last backup if anything has been added since. It stays away while automatic backups are working.
+- Settings has a Reset option under Start again: delete only the expenses and their photos, or everything. It asks twice, and switches automatic backup off so the copy on GitHub stays as it is.
+
 ## 2.18 (19 Dec 2026)
 - A change to a card's rate or limits applies from a date you choose (today unless you change it, and it can be in the past or the future). Each purchase earns what the card paid on the day of the purchase, so a receipt from before the change keeps the old rate however late you add it.
 - Choosing All purchases instead recalculates every expense on the card, after asking once more.
