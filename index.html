@@ -818,6 +818,9 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 .rate-rows { display: grid; gap: 0.7rem; }
 .rate-rows:empty { display: none; }
 .rate-row { display: grid; grid-template-columns: minmax(0, 1fr) 4.8rem auto; gap: 0.5rem; align-items: end; }
+.hist-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.35rem 0.5rem; align-items: end; }
+.hist-row .hist-terms { grid-column: 1 / -1; font-size: var(--t-sm); }
+.editor .when { border-left: 3px solid var(--ribbon); padding-left: 0.75rem; }
 .p-card { font-size: var(--t-sm); color: var(--ink-2); }
 </style>
 </head>
@@ -1161,20 +1164,23 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
               <div class="field"><label for="ceYearStart">The card's year starts in</label><div class="select"><select id="ceYearStart"></select></div></div>
               <p class="hint">Amounts are in pounds, or in points where a limit counts points. Leave a limit empty if the card has none. Each purchase is held to the purchase limit first; what it earns then counts towards the month and the year.</p>
             </fieldset>
+            <div class="field-stack when" id="ceWhen" hidden>
+              <div class="split-row"><span class="split-k" id="ceWhenLabel">The change applies to</span>
+                <div class="seg seg-sm" id="ceWhenSeg" role="group" aria-labelledby="ceWhenLabel"><button type="button" data-when="from">From a date</button><button type="button" data-when="all">All purchases</button></div></div>
+              <div class="field" id="ceFromWrap"><label for="ceFrom">Purchases dated from</label><input id="ceFrom" type="date"></div>
+              <p class="hint" id="ceWhenHint"></p>
+            </div>
+            <fieldset class="ticks" id="ceHistBox" hidden>
+              <legend>Earlier rates</legend>
+              <div class="rate-rows" id="ceHist"></div>
+              <p class="hint">A purchase dated before the date on a line earns what that line says, however late you add it. Change a date if the rate changed on a different day, or remove a line that shouldn't be there. Nothing changes until you save.</p>
+            </fieldset>
             <label class="toggle"><input type="checkbox" id="ceUsual"><span>My usual card for new expenses</span></label>
             <p class="error" id="ceError" role="alert" hidden></p>
             <div class="actions">
               <button type="submit" class="btn primary" id="ceSave">Save card</button>
               <button type="button" class="btn quiet" id="ceCancel">Cancel</button>
               <button type="button" class="btn tiny danger" id="ceDelete">Delete card</button>
-            </div>
-            <div class="banner" id="ceApply" hidden>
-              <p id="ceApplyText"></p>
-              <div class="actions">
-                <button type="button" class="btn primary" id="ceApplyNew">New expenses only</button>
-                <button type="button" class="btn quiet" id="ceApplyAll">Earlier ones too</button>
-                <button type="button" class="btn quiet" id="ceApplyBack">Go back</button>
-              </div>
             </div>
             <div class="banner" id="ceApplySure" hidden>
               <p id="ceApplySureText"></p>
@@ -1460,7 +1466,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.17.2";
+  const VERSION = "2.18";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -1535,29 +1541,42 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
      Limits come in three sizes (a purchase, a month, the card's year) and each counts either the reward or the spending that earns. */
   const LIMIT_KEYS = ["txn", "month", "year"];
   const num = (n) => Number(n).toLocaleString("en-GB");
-  /* the rate a card pays on one expense: the first of its shop-or-category rows that matches, else its usual rate */
+  /* A card's rate and limits can change over time. card.past holds what the card had before each change, oldest first: each set of
+     terms applies to purchases dated before its "until" (and on or after the one before it). The card's own fields are its terms from
+     the last change on. So a purchase earns what the card paid on the day of the purchase, however late it is added. */
+  function termsOn(card, iso) {
+    if (iso && card.past && card.past.length) for (const t of card.past) if (iso < t.until) return t;
+    return card;
+  }
+  const rateOf = (card, t) => (card.kind === "points" ? t.pts : t.rateBp);
+  /* the terms that decide what a purchase earns: the rates and limits (not the value given to a point, nor when the card's year starts) */
+  const termsKey = (card, t) => JSON.stringify([rateOf(card, t), t.special, LIMIT_KEYS.map((k) => t.limits[k])]);
+  /* the rate a card pays on one expense, as it stood on the expense's date: the first of its shop-or-category rows that matches, else its usual rate */
   function cardRate(card, x) {
-    if (card.special.length) {
+    const t = termsOn(card, x.date);
+    if (t.special.length) {
       const shop = looseKey(x.merchant || ""), named = catName(x.book, x.category), cat = looseKey(named), shown = I18N ? looseKey(T(named)) : "";
-      for (const row of card.special) if (row.names.some((n) => { const k = looseKey(n); return !!k && (k === shop || k === cat || k === shown); })) return row.rate;
+      for (const row of t.special) if (row.names.some((n) => { const k = looseKey(n); return !!k && (k === shop || k === cat || k === shown); })) return row.rate;
     }
-    return card.kind === "points" ? card.pts : card.rateBp;
+    return rateOf(card, t);
   }
   /* a gift card's discount is whatever was entered on the expense, so later changes to the card leave old expenses alone */
-  /* The rate one expense earns on a card. A gift card's discount is kept with each expense. A cashback or points card's rate is read
-     from the card, unless the expense holds a rate of its own. When a card's rate or limits are changed for new expenses only, each
-     earlier expense is given the rate it had and what it earned (cardGot, for the amount in cardGotFor), and keeps them. */
+  /* The rate one expense earns on a card. A gift card's discount is kept with each expense. A cashback or points card's rate is the
+     one in force on the expense's date, unless the expense holds a rate of its own (version 2.16 gave earlier expenses their rate and
+     what they earned, in cardGot for the amount in cardGotFor, when a card was changed for new expenses only; they keep them). */
   function cardRateOn(card, x) {
     if (card.kind === "gift") return Number.isFinite(x.cardRate) ? x.cardRate : card.rateBp;
     const kept = x.card === card.id ? x.cardRate : x.card2 === card.id ? x.card2Rate : null;
     return Number.isFinite(kept) ? kept : cardRate(card, x);
   }
   /* what a card's reward is worth as a share of the spend, in hundredths of a percent: cashback as it is, points at the value given to them */
-  function cardCashBp(card) { return !card ? 0 : card.kind === "percent" ? card.rateBp : card.kind === "points" ? Math.round(card.pts * card.ptValue / 10000) : 0; }
+  function cardCashBp(card, iso) {
+    if (!card || card.kind === "gift") return 0;
+    const t = termsOn(card, iso || todayISO());
+    return card.kind === "percent" ? t.rateBp : Math.round(t.pts * card.ptValue / 10000);
+  }
   /* a gift card's discount with the buying card's cashback on top: 4% off, then 1% back on the 96% paid, comes to 4.96% */
   function stackBp(base, via) { return Math.round(base + via * (10000 - base) / 10000); }
-  /* the terms that decide what an expense earns on a card: its rates and its limits (not the value given to a point) */
-  function earnKey(card) { return JSON.stringify([card.kind, card.kind === "points" ? card.pts : card.rateBp, card.special, card.limits]); }
   /* How much of an expense went on one card. A gift card can cover part of a total, with the rest on a second card. */
   function cardShare(card, x) {
     const part = x.giftPence > 0 && x.giftPence < x.pence;
@@ -1567,14 +1586,15 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   }
   function cardEarn(card, pence, rate) { return card.kind === "points" ? Math.floor(pence * rate / 100000) : Math.round(pence * rate / 10000); }
   function cardYearOf(card, iso) { const y = Number(iso.slice(0, 4)); return Number(iso.slice(5, 7)) >= card.limits.yearStart ? y : y - 1; }
-  /* Every expense paid with one card, oldest first, with its limits applied in turn: the purchase, then the month, then the card's year. */
+  /* Every expense paid with one card, oldest first, with its limits applied in turn: the purchase, then the month, then the card's year.
+     Each purchase is held to the limits in force on its date; the card's year always starts in the month the card has now. */
   function cardLedger(card, expenses) {
-    const L = card.limits, months = new Map(), years = new Map(), rows = new Map();
+    const months = new Map(), years = new Map(), rows = new Map();
     const mine = expenses.filter((x) => cardShare(card, x) > 0).sort((p, q) => (p.date < q.date ? -1 : p.date > q.date ? 1 : p.createdAt - q.createdAt));
     const cut = (v, lim, used) => (lim.amt ? Math.min(v, Math.max(0, lim.amt - used)) : v);
     const blank = () => ({ n: 0, spend: 0, elig: 0, got: 0, raw: 0 });
     for (const x of mine) {
-      const mk = x.date.slice(0, 7), yk = cardYearOf(card, x.date), m = months.get(mk) || blank(), y = years.get(yk) || blank();
+      const mk = x.date.slice(0, 7), yk = cardYearOf(card, x.date), m = months.get(mk) || blank(), y = years.get(yk) || blank(), L = termsOn(card, x.date).limits;
       const amount = cardShare(card, x), rate = cardRateOn(card, x), raw = cardEarn(card, amount, rate);
       const main = x.card === card.id, keptGot = main ? x.cardGot : x.card2Got, keptFor = main ? x.cardGotFor : x.card2GotFor;
       let elig = amount, got;
@@ -1599,7 +1619,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   function cardValue(card, got) { return card.kind === "points" ? Math.round(got * card.ptValue / 1000) : got; }
   function unitWord(card, n) { return n === 1 && /^points$/i.test(card.unit) ? "point" : card.unit; }
   function cardRateLabel(card, rate) {
-    const r = rate == null ? (card.kind === "points" ? card.pts : card.rateBp) : rate;
+    const r = rate == null ? rateOf(card, termsOn(card, todayISO())) : rate;
     return card.kind === "points" ? String(r / 1000) + " " + unitWord(card, r / 1000) + " per £1" : rateLabel(r) + (card.kind === "gift" ? " off" : "");
   }
   const cardVerb = (card) => (card.kind === "gift" ? "saves" : "earns");
@@ -1607,11 +1627,25 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     if (card.kind === "points") return num(got) + " " + unitWord(card, got) + (card.ptValue ? " ≈ " + fmt(cardValue(card, got)) : "");
     return (card.paidAs ? "≈" : "") + fmt(got) + (card.paidAs ? " in " + card.paidAs : "");
   }
-  function limitText(card, k) {
-    const l = card.limits[k]; if (!l.amt) return "";
+  function limitText(card, k, limits) {
+    const l = (limits || card.limits)[k]; if (!l.amt) return "";
     const what = l.kind === "spend" ? fmt(l.amt) + " of spending" : card.kind === "points" ? num(l.amt) + " " + unitWord(card, l.amt) : fmt(l.amt);
     return what + (k === "txn" ? " a purchase" : k === "month" ? " a month" : " a year");
   }
+  /* a set of terms in a few words: "6%, 1 other rate, limit £12.00 a month" */
+  function termsLine(card, t) {
+    return [cardRateLabel(card, rateOf(card, t))].concat(t.special.length ? [plural(t.special.length, "other rate", "other rates")] : [],
+      LIMIT_KEYS.map((k) => limitText(card, k, t.limits)).filter(Boolean).map((x) => "limit " + x)).join(", ");
+  }
+  /* the card's terms from "from" on become its new ones; every earlier date keeps what it had. past is the card's earlier terms, oldest first */
+  function pastWith(prev, past, from) {
+    const keep = past.filter((t) => t.until <= from), start = keep.length ? keep[keep.length - 1].until : "";
+    const covering = past.find((t) => t.until > from) || prev;
+    if (start < from) keep.push({ until: from, rateBp: covering.rateBp, pts: covering.pts, special: covering.special, limits: covering.limits });
+    return keep;
+  }
+  /* a set of earlier terms that is the same as the one after it adds nothing */
+  function tidyPast(card, past) { return past.filter((t, i) => termsKey(card, t) !== termsKey(card, past[i + 1] || card)); }
   /* the ledgers are worked out once and kept until the expenses or settings next change */
   let ledgerRev = 0, ledgerMemo = { rev: -1, map: null };
   function ledgers() {
@@ -1862,7 +1896,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const known = matchBuiltIn(lines).filter((s) => !seen.has(s.toLowerCase()));
     return { shops: own.concat(known), pence: parseTotal(lines), date: parseDate(lines.join("\n"), today || todayISO()), guess: headerGuess(lines) };
   }
-  window.NXC = { parseReceiptText, version: VERSION, cardLedger, normCard: (d) => normCard(d, new Set()), normCards, stackBp, cardCashBp, looseKey };
+  window.NXC = { parseReceiptText, version: VERSION, cardLedger, normCard: (d) => normCard(d, new Set()), normCards, stackBp, cardCashBp, looseKey, termsOn, pastWith, tidyPast };
   /* what a receipt says was paid by gift card, when it says so: used to fill in a part-payment */
   function parseGift(text) {
     let best = 0;
@@ -1969,18 +2003,26 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     taken.add(id);
     const kind = d.kind === "points" ? "points" : d.kind === "gift" ? "gift" : "percent", rateMax = kind === "points" ? 100000 : 10000;
     const int = (v, max) => (Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v) : 0);
-    const src = d.limits && typeof d.limits === "object" ? d.limits : {};
-    const limits = { yearStart: Number.isInteger(src.yearStart) && src.yearStart >= 1 && src.yearStart <= 12 ? src.yearStart : 1 };
-    for (const k of LIMIT_KEYS) {
-      const l = src[k] && typeof src[k] === "object" ? src[k] : {};
-      limits[k] = { amt: int(l.amt, 1e9), kind: l.kind === "spend" ? "spend" : "reward" };
+    const limits = normLimits(d.limits);
+    const specials = (list) => {
+      const out = [];
+      for (const r of Array.isArray(list) ? list : []) {
+        if (!r || typeof r !== "object") continue;
+        const names = (Array.isArray(r.names) ? r.names : []).map((n) => cleanName(n, 60)).filter(Boolean).slice(0, 30);
+        if (names.length) out.push({ names, rate: int(r.rate, rateMax) });
+      }
+      return out.slice(0, 8);
+    };
+    const special = specials(d.special);
+    /* earlier terms, oldest first, one per date */
+    const past = [];
+    if (kind !== "gift") for (const t of Array.isArray(d.past) ? d.past : []) {
+      if (!t || typeof t !== "object" || typeof t.until !== "string" || !/^\d{4}-\d\d-\d\d$/.test(t.until)) continue;
+      const one = { until: t.until, rateBp: kind === "percent" ? int(t.rateBp, 10000) : 0, pts: kind === "points" ? int(t.pts, 100000) : 0, special: specials(t.special), limits: normLimits(t.limits) };
+      const at = past.findIndex((q) => q.until === one.until);
+      if (at >= 0) past[at] = one; else past.push(one);
     }
-    const special = [];
-    for (const r of Array.isArray(d.special) ? d.special : []) {
-      if (!r || typeof r !== "object") continue;
-      const names = (Array.isArray(r.names) ? r.names : []).map((n) => cleanName(n, 60)).filter(Boolean).slice(0, 30);
-      if (names.length) special.push({ names, rate: int(r.rate, rateMax) });
-    }
+    past.sort((a, b) => (a.until < b.until ? -1 : 1));
     return {
       id, name, kind,
       rateBp: kind !== "points" ? int(d.rateBp, 10000) : 0,
@@ -1991,7 +2033,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       ptValue: kind === "points" ? int(d.ptValue, 100000) : 0,
       unit: kind === "points" ? cleanName(d.unit, 16) || "points" : "points",
       paidAs: kind === "percent" ? cleanName(d.paidAs, 20) : "",
-      special: kind === "gift" ? [] : special.slice(0, 8), limits: kind === "gift" ? normLimits(null) : limits,
+      special: kind === "gift" ? [] : special, limits: kind === "gift" ? normLimits(null) : limits,
+      past: past.slice(-24),
     };
   }
   function normCards(list) {
@@ -2852,10 +2895,17 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
         "aria-label": "Move " + c.name + (dir < 0 ? " up" : " down"), disabled: (dir < 0 ? i === 0 : i === list.length - 1) ? true : null, onclick: () => moveCard(c.id, dir) }, sign));
       return el("div", { class: "shop-row" },
         el("b", null, c.name + (s.usualCard === c.id ? " · usual card" : "")),
-        el("small", null, [(c.kind === "gift" ? "Gift card, usually " : "") + cardRateLabel(c) + (c.paidAs ? " in " + c.paidAs : "")].concat(c.kind === "gift" && cardById(c.via) ? ["bought with " + cardById(c.via).name] : [], c.special.length ? [plural(c.special.length, "other rate", "other rates")] : [],
-          LIMIT_KEYS.map((k) => limitText(c, k)).filter(Boolean).map((t) => "limit " + t)).join(", ")),
+        el("small", null, cardTermsNow(c)),
         el("span", { class: "row-acts" },
           el("button", { type: "button", class: "btn tiny", "aria-label": "Edit " + c.name, onclick: () => openCardEditor(c.id) }, "Edit"), arrow(-1, "↑"), arrow(1, "↓")));
+    };
+    /* today's terms, since when they apply, and any change that is still to come */
+    const cardTermsNow = (c) => {
+      const today = todayISO(), t = termsOn(c, today), i = c.past.indexOf(t), next = i >= 0 ? c.past[i + 1] || c : null;
+      const since = i > 0 ? c.past[i - 1].until : i < 0 && c.past.length ? c.past[c.past.length - 1].until : "";
+      return [(c.kind === "gift" ? "Gift card, usually " : "") + cardRateLabel(c, c.kind === "gift" ? null : rateOf(c, t)) + (c.paidAs ? " in " + c.paidAs : "") + (since ? " since " + ukDate(since) : "")]
+        .concat(next ? ["then " + cardRateLabel(c, rateOf(c, next)) + " from " + ukDate(t.until)] : [], c.kind === "gift" && cardById(c.via) ? ["bought with " + cardById(c.via).name] : [],
+          t.special.length ? [plural(t.special.length, "other rate", "other rates")] : [], LIMIT_KEYS.map((k) => limitText(c, k, t.limits)).filter(Boolean).map((x) => "limit " + x)).join(", ");
     };
     const pay = s.cards.filter((c) => c.kind !== "gift"), gifts = s.cards.filter((c) => c.kind === "gift");
     $("cardList").replaceChildren(...(pay.length ? pay.map((c) => cardRow(c, pay)) : [el("p", { class: "hint" }, "No cards yet.")]));
@@ -3725,7 +3775,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   function giftVia(d, card) {
     const x = d.editId ? state.expenses.find((e) => e.id === d.editId) : null;
     if (x && x.card === card.id && Number.isFinite(x.cardRate)) return { id: x.giftVia, bp: Number.isFinite(x.giftBase) ? x.giftViaBp : 0 };
-    const v = cardById(card.via); return { id: v ? v.id : "", bp: cardCashBp(v) };
+    const v = cardById(card.via); return { id: v ? v.id : "", bp: cardCashBp(v, $("dDate").value) };
   }
   /* the discount typed on the form with the buying card's cashback on top; null when the discount isn't a number */
   function giftStack(d, card) {
@@ -4433,6 +4483,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       sel.value = keep;
     }
     for (const lab of $("ceRates").querySelectorAll("label[data-rate]")) lab.textContent = points ? "Points per £1" : "Rate (%)";
+    if (f.initial) { drawCardWhen(); drawCardHist(); }
   }
   /* a gift card's discount with the buying card's cashback on top, spelt out under the two fields */
   function drawGiftSum() {
@@ -4441,14 +4492,42 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     if (!p.hidden) p.textContent = rateLabel(Math.round(base * 100)) + " off, then " + rateLabel(back) + " back from " + v.name + " on what you pay: " + rateLabel(stackBp(Math.round(base * 100), back)) + " in all.";
   }
   /* after Save on a card whose rate has changed: which expenses the new rate applies to, and a second question before earlier ones are recalculated */
+  /* asked before every expense already on a card is worked out again: after a change of kind, or a change for all purchases */
   function drawCardApply() {
     const a = state.cardApply, name = cleanName($("ceName").value, 30) || "This card";
-    $("ceApply").hidden = !a || a.step !== "ask"; $("ceApplySure").hidden = !a || a.step !== "sure";
+    $("ceApplySure").hidden = !a;
     if (!a) return;
-    $("ceApplyText").textContent = name + "'s rate or limits have changed. Which expenses should the change apply to? " + plural(a.n, "expense is", "expenses are") + " already logged on this card.";
     $("ceApplySureText").textContent = a.kind ? "Changing what this card earns recalculates every expense already logged on it. " + plural(a.n, "expense is", "expenses are") + " affected."
       : "Recalculate " + plural(a.n, "earlier expense", "earlier expenses") + " on " + name + " with the new rate and limits? What they earned will change.";
-    (a.step === "ask" ? $("ceApply") : $("ceApplySure")).scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+    $("ceApplySure").scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+  }
+  /* what the form says now about the rates and limits, to tell whether they have changed since the editor opened */
+  function termsFields() {
+    const f = state.cardForm;
+    return JSON.stringify([f.kind, $("ceRate").value.trim(), $("cePts").value.trim(), f.special.map((r) => [String(r.names).trim(), String(r.rate).trim()]).filter((r) => r[0] || r[1]),
+      LIMIT_KEYS.map((k) => [$(LIM_IDS[k]).value.trim(), $(LIM_IDS[k] + "Kind").value])]);
+  }
+  const editedCard = () => (state.editCard && state.editCard !== "new" ? cardById(state.editCard) : null);
+  /* once a saved card's rate or limits are changed: from which date the change applies, or to all purchases */
+  function drawCardWhen() {
+    const f = state.cardForm; if (!f) return;
+    const prev = editedCard(), show = !!prev && prev.kind === f.kind && f.kind !== "gift" && termsFields() !== f.initial;
+    $("ceWhen").hidden = !show; if (!show) return;
+    for (const b of $("ceWhenSeg").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.when === f.when));
+    $("ceFromWrap").hidden = f.when !== "from";
+    $("ceWhenHint").textContent = f.when === "from" ? "Purchases dated before then keep the card's earlier rate and limits, even if you add them later."
+      : "Every purchase on this card, earlier ones included, is worked out again with the new rate and limits.";
+  }
+  /* the card's earlier terms, each with the date it ended; dates can be changed and lines removed */
+  function drawCardHist() {
+    const f = state.cardForm; if (!f) return;
+    const prev = editedCard(), show = !!prev && prev.kind === f.kind && f.kind !== "gift" && f.past.length > 0;
+    $("ceHistBox").hidden = !show; if (!show) return;
+    $("ceHist").replaceChildren(...f.past.map((t, i) => el("div", { class: "hist-row" },
+      el("span", { class: "hist-terms" }, termsLine(prev, t)),
+      el("div", { class: "field" }, el("label", { for: "ceHistUntil" + i }, "Used before"),
+        el("input", { type: "date", id: "ceHistUntil" + i, value: t.until, oninput: (e) => { t.until = e.target.value; } })),
+      el("button", { type: "button", class: "btn tiny", "aria-label": "Remove this rate", onclick: () => { f.past.splice(i, 1); drawCardHist(); } }, "Remove"))));
   }
   function drawCardRates() {
     const f = state.cardForm; if (!f) return;
@@ -4459,6 +4538,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
         el("input", { type: "text", id: "ceRateVal" + i, value: row.rate, maxlength: "7", inputmode: "decimal", autocomplete: "off", oninput: (e) => { row.rate = e.target.value; } })),
       el("button", { type: "button", class: "btn tiny", "aria-label": "Remove this rate", onclick: () => { f.special.splice(i, 1); drawCardRates(); } }, "Remove"))));
     $("ceRateAdd").hidden = f.special.length >= 8;
+    drawCardWhen();
   }
   /* a card moves one place up or down among the cards of its own kind; that order is the one used wherever cards are listed */
   function moveCard(id, dir) {
@@ -4477,7 +4557,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const v = c || normCard(kind === "gift" ? { name: "New", kind: "gift", baseBp: 0 } : { name: "New", kind: "percent", rateBp: 100 }, new Set());
     $(v.kind === "gift" ? "giftGroup" : "cardsGroup").append($("cardEditor"));   /* the editor opens in the section the card belongs to */
     const plain = (n) => String(n).replace(/\.0+$/, "");
-    state.cardForm = { kind: v.kind, special: v.special.map((r) => ({ names: r.names.join(", "), rate: plain(v.kind === "points" ? r.rate / 1000 : r.rate / 100) })) };
+    state.cardForm = { kind: v.kind, special: v.special.map((r) => ({ names: r.names.join(", "), rate: plain(v.kind === "points" ? r.rate / 1000 : r.rate / 100) })),
+      past: (c ? c.past : []).map((t) => ({ ...t })), when: "from", initial: "" };
     $("ceTitle").textContent = c ? "Edit " + c.name : v.kind === "gift" ? "New gift card" : "New card";
     $("ceName").value = c ? c.name : "";
     $("ceRate").value = v.kind === "percent" ? plain(v.rateBp / 100) : "1"; $("cePaidAs").value = v.paidAs;
@@ -4499,6 +4580,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     }
     $("ceUsual").checked = c ? s.usualCard === c.id : !s.cards.length;
     $("ceDelete").hidden = !c;
+    $("ceFrom").value = todayISO();
+    state.cardForm.initial = termsFields(); drawCardWhen(); drawCardHist();
     ceError("");
     go("settings", { scroll: false });
     renderSettings();
@@ -4511,7 +4594,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     const t = String(str).replace("%", "").replace(",", ".").trim(), v = Number(t);
     return t !== "" && Number.isFinite(v) && v >= 0 && v <= max ? v : null;
   }
-  /* apply: undefined on Save itself; "new" or "all" once the question about earlier expenses has been answered */
+  /* apply: undefined on Save itself; "all" once it has been confirmed that every expense on the card is worked out again */
   function saveCard(ev, apply) {
     if (ev && ev.preventDefault) ev.preventDefault();
     const f = state.cardForm; if (!state.editCard || !f) return;
@@ -4540,6 +4623,12 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       }
       limits[k] = { amt, kind };
     }
+    /* when the change applies, and the earlier terms as edited */
+    const kindChanged = !!prev && prev.kind !== f.kind, dated = !!prev && !kindChanged && !gift;
+    const changed = dated && termsFields() !== f.initial, when = changed ? f.when : "", from = when === "from" ? $("ceFrom").value : "";
+    if (when === "from" && !/^\d{4}-\d\d-\d\d$/.test(from)) errs.push("Choose the date the change applies from.");
+    const past = dated ? f.past.map((t) => ({ ...t })) : [];
+    if (past.some((t, i) => !/^\d{4}-\d\d-\d\d$/.test(t.until) || (i && t.until <= past[i - 1].until))) errs.push("The dates under Earlier rates must each be filled in, oldest first.");
     if (errs.length) { state.cardApply = null; drawCardApply(); ceError(errs.join(" ")); return; }
     ceError("");
     const taken = new Set(s.cards.filter((c) => c !== prev).map((c) => c.id));
@@ -4548,32 +4637,30 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       rateBp: Math.round(rate * 100), baseBp: Math.round(rate * 100), via: gift ? $("ceGiftVia").value : "", pts: Math.round(rate * 1000), ptValue: Math.round(worth * 1000),
       unit: $("ceUnit").value, paidAs: $("cePaidAs").value, special, limits,
     }, taken);
+    /* a change that only looks like one (1 typed as 1.0) is no change */
+    const how = changed && termsKey(prev, prev) !== termsKey(card, card) ? when : "";
     /* Expenses already logged on the card. A gift card's expenses each keep their own discount, so only a change of what the card is
-       touches them; for a cashback or points card a changed rate is asked about first. */
+       touches them. A cashback or points card's change applies from a date; a change of kind, or one for all purchases, asks first. */
     const mine = (x) => !!prev && (x.card === prev.id || (x.card2 === prev.id && x.giftPence > 0));
-    const used = prev ? state.expenses.filter(mine).length : 0, kindChanged = !!prev && prev.kind !== card.kind;
-    const rateChanged = !!prev && !kindChanged && card.kind !== "gift" && earnKey(prev) !== earnKey(card);
-    if (used && (kindChanged || rateChanged) && !apply) { state.cardApply = { step: kindChanged ? "sure" : "ask", n: used, kind: kindChanged }; drawCardApply(); return; }
+    const used = prev ? state.expenses.filter(mine).length : 0, everything = kindChanged || how === "all";
+    if (used && everything && apply !== "all") { state.cardApply = { n: used, kind: kindChanged }; drawCardApply(); return; }
+    /* the card's earlier terms: none after a change for all purchases; after a dated change, what it had before that date */
+    card.past = tidyPast(card, everything ? [] : how === "from" ? pastWith(prev, past, from) : past);
+    const histEdited = dated && !how && JSON.stringify(card.past) !== JSON.stringify(prev.past);
+    /* a rate an expense holds of its own (from version 2.16) gives way where the card's terms for its date have been changed */
+    const fresh = (x) => everything || histEdited || (how === "from" && x.date >= from);
     let note = "";
-    if (used && (kindChanged || apply === "all")) {
-      /* every expense on the card goes by the card as it now stands */
-      state.expenses = state.expenses.map((x) => (x.card === prev.id ? { ...x, cardRate: null, cardGot: null, cardGotFor: null, giftBase: null, giftVia: "", giftViaBp: 0 }
+    if (used && (everything || how === "from" || histEdited)) {
+      state.expenses = state.expenses.map((x) => (!fresh(x) ? x : x.card === prev.id ? { ...x, cardRate: kindChanged || card.kind !== "gift" ? null : x.cardRate, cardGot: null, cardGotFor: null, ...(kindChanged ? { giftBase: null, giftVia: "", giftViaBp: 0 } : {}) }
         : x.card2 === prev.id ? { ...x, card2Rate: null, card2Got: null, card2GotFor: null } : x));
-      note = " Earlier expenses were recalculated.";
-    } else if (used && rateChanged && apply === "new") {
-      /* each earlier expense is given the rate it had and what it earned under the card as it was, and keeps them */
-      const was = cardLedger(prev, state.expenses).rows;
-      state.expenses = state.expenses.map((x) => {
-        const r = was.get(x.id); if (!r) return x;
-        return x.card === prev.id ? { ...x, cardRate: r.rate, cardGot: r.got, cardGotFor: r.amount } : { ...x, card2Rate: r.rate, card2Got: r.got, card2GotFor: r.amount };
-      });
-      note = " Earlier expenses keep what they earned.";
+      if (everything) note = " Earlier expenses were recalculated.";
     }
+    if (how === "from") note = " The change applies to purchases from " + ukDate(from) + ".";
     s.cards = normCards(prev ? s.cards.map((c) => (c.id === prev.id ? card : c)) : s.cards.concat(card));
     if (used && kindChanged) state.expenses = normExpenses(state.expenses, s);   /* e.g. a gift card's part-payments, once it is no longer a gift card */
     if ($("ceUsual").checked) s.usualCard = card.id; else if (s.usualCard === card.id) s.usualCard = "";
     state.editCard = null; state.confirmCardDelete = false; state.cardForm = null; state.cardApply = null; drawCardApply();
-    saveSettings(); if (note) saveExpenses(); renderAll();
+    saveSettings(); if (used) saveExpenses(); renderAll();
     toast((prev ? card.name + " saved." : card.name + " added.") + note);
   }
   function deleteCard() {
@@ -4910,7 +4997,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   });
   $("dMerchant").addEventListener("input", () => { const d = state.draft; if (!d) return; d.touched.merchant = true; autoFill(d); renderDraft(); });
   $("dAmount").addEventListener("input", () => { if (state.draft) state.draft.touched.amount = true; renderFx(); renderProjection(); renderSplitDraft(); });
-  $("dDate").addEventListener("input", () => { if (state.draft) { state.draft.touched.date = true; state.draft.dateUnsure = false; } markDate(false); refreshRates(); renderFx(); renderProjection(); });
+  $("dDate").addEventListener("input", () => { if (state.draft) { state.draft.touched.date = true; state.draft.dateUnsure = false; } markDate(false); refreshRates(); renderFx(); renderGiftNote(); renderProjection(); });
   $("dCur").addEventListener("change", (e) => {
     const d = state.draft; if (!d) return;
     d.cur = e.target.value; d.curTouched = true; d.curFromReceipt = false;
@@ -4937,10 +5024,10 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   $("ceDeleteNo").addEventListener("click", () => { state.confirmCardDelete = false; renderSettings(); });
   $("ceGiftRate").addEventListener("input", drawGiftSum);
   $("ceGiftVia").addEventListener("change", drawGiftSum);
-  $("ceApplyNew").addEventListener("click", () => saveCard(null, "new"));
-  $("ceApplyAll").addEventListener("click", () => { if (state.cardApply) { state.cardApply.step = "sure"; drawCardApply(); } });
   $("ceApplyYes").addEventListener("click", () => saveCard(null, "all"));
-  for (const id of ["ceApplyBack", "ceApplyNo"]) $(id).addEventListener("click", () => { state.cardApply = null; drawCardApply(); });
+  $("ceApplyNo").addEventListener("click", () => { state.cardApply = null; drawCardApply(); });
+  for (const t of ["input", "change"]) $("cardEditor").addEventListener(t, (e) => { if (e.target.closest("#ceWhen, #ceHistBox, #ceName, #ceUsual")) return; drawCardWhen(); });
+  $("ceWhenSeg").addEventListener("click", (e) => { const btn = e.target.closest("button[data-when]"), f = state.cardForm; if (!btn || !f) return; f.when = btn.dataset.when; drawCardWhen(); });
   $("ceDeleteYes").addEventListener("click", deleteCard);
   $("schemeAdd").addEventListener("click", () => openSchemeEditor("new"));
   $("schemeEditor").addEventListener("submit", saveScheme);

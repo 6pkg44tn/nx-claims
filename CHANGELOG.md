@@ -2,6 +2,13 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.18 (19 Dec 2026)
+- A change to a card's rate or limits applies from a date you choose (today unless you change it, and it can be in the past or the future). Each purchase earns what the card paid on the day of the purchase, so a receipt from before the change keeps the old rate however late you add it.
+- Choosing All purchases instead recalculates every expense on the card, after asking once more.
+- The card editor lists the card's earlier rates, with the date each ended; a date can be corrected or a line removed. The card list says since when a rate applies, and any change still to come.
+- A gift card bought with a rewards card takes that card's cashback as it was on the day of the purchase.
+- This replaces the 2.16 question ("New expenses only" or "Earlier ones too"). Expenses that question gave a rate of their own keep it.
+
 ## 2.17.2 (17 Dec 2026)
 - The monthly report shows scheme cashback before card rewards, to match the cashback panel.
 
