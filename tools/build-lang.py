@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the language packs (lang-fr.js and lang-zh-hk.js) from the tables in tools/lang_a.py to lang_f.py.
+"""Builds the language packs (lang-fr.js and lang-zh-hk.js) from the tables in tools/lang_a.py to lang_g.py.
 
 Run from the repository root after changing any wording in those tables:
     python3 tools/build-lang.py
@@ -17,6 +17,7 @@ from lang_c import C_EXACT, RULES, MONTHS_FR, MON_FR, DAYS_FR, MONTHS_ZH, MON_ZH
 from lang_d import D, RULES_D            # noqa: E402
 from lang_e import E, RULES_E            # noqa: E402
 from lang_f import F, RULES_F            # noqa: E402
+from lang_g import G, RULES_G            # noqa: E402
 
 TYPES = {"money", "n", "pct", "date", "month", "MONTH", "mon", "day", "cur", "x", "y", "z", "t", "u", "w"}
 TOKEN = re.compile(r"\{([A-Za-z]+?)(\d?)\}")
@@ -42,13 +43,13 @@ def literal(en):
 
 def build(lang, col, tag, months, mons, days, letters, partner, tight, comma, stop):
     exact = {}
-    for en, *words in A + B + C_EXACT + D + E + F:
+    for en, *words in A + B + C_EXACT + D + E + F + G:
         text = words[col]
         if lang == "fr": text = french_spacing(text)
         if en in exact and exact[en] != text: sys.exit(f"build-lang: {en!r} is listed twice with different {lang} wording")
         exact[en] = text
     rules = []
-    for en, *words in RULES + RULES_D + RULES_E + RULES_F:
+    for en, *words in RULES + RULES_D + RULES_E + RULES_F + RULES_G:
         out = words[col]
         if lang == "fr": out = french_spacing(out)
         check_rule(en, out, lang)

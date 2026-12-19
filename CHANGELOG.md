@@ -2,6 +2,13 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.21 (19 Dec 2026)
+- Automatic backup now comes with a recovery code, shown once when you connect. Either the passphrase or the code opens the backup, on any phone and in a backup file.
+- Forgot or change passphrase: the phone can set a new passphrase without the old one, and updates the backup on GitHub. The recovery code keeps working.
+- New recovery code: makes a fresh code; the old one stops opening new backups.
+- Change details now changes only the repository and the token while the phone has the backup key.
+- A phone connected with 2.19 or 2.20 carries on by itself with the passphrase it had, and suggests making a recovery code.
+
 ## 2.20 (19 Dec 2026)
 - A receipt can be saved as Claim only: its cashback claim is tracked and sent as usual, but it isn't counted as spending. It's left out of totals, budgets, the calendar's amounts, card rewards, reports and exports, and has no category, card or split.
 - Claim-only receipts are listed with the month's expenses, marked Claim only, and Search has a Claim only filter. Their cashback counts towards the scheme's monthly cap as before.

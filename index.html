@@ -400,6 +400,7 @@ input[type="text"], input[type="email"], input[type="date"], input[type="search"
 .only-toggle { margin-top: 0.9rem; }
 #dOnlyNote { margin: 0.35rem 0 0 1.85rem; }
 .claim.claim-only .r-amt { color: var(--ink-2); }
+.code-big { font-family: var(--mono); font-size: 1.12rem; letter-spacing: 0.05em; word-break: break-all; -webkit-user-select: all; user-select: all; margin: 0.2rem 0; }
 .toggle input { width: 1.25rem; height: 1.25rem; margin: 0.1rem 0 0; flex: none; accent-color: var(--ribbon); }
 .error { font-size: var(--t-sm); color: var(--stop); font-weight: 500; }
 
@@ -1438,8 +1439,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
             </div>
           </div>
           <div class="banner" id="unlockBox" hidden>
-            <p>This backup is scrambled with a passphrase. Enter it to open the backup.</p>
-            <div class="field"><label for="unlockPass">Passphrase</label><input id="unlockPass" type="password" autocomplete="current-password"></div>
+            <p>This backup is scrambled. Enter its passphrase or recovery code to open it.</p>
+            <div class="field"><label for="unlockPass">Passphrase or recovery code</label><input id="unlockPass" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false"></div>
             <div class="actions">
               <button type="button" class="btn primary" id="unlockGo">Open the backup</button>
               <button type="button" class="btn quiet" id="unlockNo">Cancel</button>
@@ -1452,10 +1453,10 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
             <div id="ghSetup" class="field-stack">
               <div class="field"><label for="ghRepo">Repository</label><input id="ghRepo" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="yourname/slip-backup" maxlength="150"></div>
               <div class="field"><label for="ghToken">Access token</label><input id="ghToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300"></div>
-              <div class="field"><label for="ghPass">Passphrase</label><input id="ghPass" type="password" autocomplete="new-password" maxlength="200"></div>
+              <div class="field" id="ghPassWrap"><label for="ghPass">Passphrase</label><input id="ghPass" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="200"></div>
               <div class="field" id="ghPass2Wrap"><label for="ghPass2">Passphrase again</label><input id="ghPass2" type="password" autocomplete="new-password" maxlength="200"></div>
               <p class="hint">On GitHub, make a private repository. Then make a fine-grained token that can reach only that repository, with Contents set to Read and write.</p>
-              <p class="hint">Choose a passphrase of at least 12 characters, such as four random words, and write it down somewhere safe. Without it the backups can't be opened, and it can't be reset.</p>
+              <p class="hint" id="ghPassHint">Choose a passphrase of at least 12 characters, such as four random words. Slip also gives you a recovery code. Either one opens your backups, so keep both somewhere safe. To restore on another phone, enter the passphrase or the recovery code and tap Restore from GitHub.</p>
               <p class="hint" id="ghMsg" role="status" hidden></p>
               <div class="actions">
                 <button type="button" class="btn primary" id="ghConnect">Connect and back up</button>
@@ -1478,6 +1479,35 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
                 <button type="button" class="btn tiny" id="ghNow">Back up now</button>
                 <button type="button" class="btn tiny" id="ghRestoreOn">Restore from GitHub</button>
                 <button type="button" class="btn tiny" id="ghChange">Change details</button>
+                <button type="button" class="btn tiny" id="ghPassBtn">Forgot or change passphrase</button>
+                <button type="button" class="btn tiny" id="ghCodeBtn">New recovery code</button>
+              </div>
+              <p class="hint" id="ghKeyNote" hidden></p>
+            </div>
+            <div class="banner" id="ghPassBox" hidden>
+              <p>Choose a new passphrase. You don't need the old one: this phone scrambles the backup again so that the new passphrase opens it. Your recovery code keeps working. Earlier versions in GitHub's history still need the old passphrase or the code.</p>
+              <div class="field"><label for="ghNewPass">New passphrase</label><input id="ghNewPass" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="200"></div>
+              <div class="field"><label for="ghNewPass2">New passphrase again</label><input id="ghNewPass2" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="200"></div>
+              <p class="hint" id="ghPassMsg" role="status" hidden></p>
+              <div class="actions">
+                <button type="button" class="btn primary" id="ghPassSave">Save the new passphrase</button>
+                <button type="button" class="btn quiet" id="ghPassNo">Cancel</button>
+              </div>
+            </div>
+            <div class="banner" id="ghCodeAsk" hidden>
+              <p>Make a new recovery code? The old one will stop opening new backups.</p>
+              <div class="actions">
+                <button type="button" class="btn primary" id="ghCodeYes">Make a new code</button>
+                <button type="button" class="btn quiet" id="ghCodeNo">Cancel</button>
+              </div>
+            </div>
+            <div class="banner" id="ghCodeBox" hidden>
+              <p><b>Your recovery code</b></p>
+              <p class="code-big" id="ghCode" data-keep></p>
+              <p class="hint">Keep it somewhere safe and apart from your passphrase, such as a password manager or on paper. If you forget the passphrase, this code opens your backups on any phone. It's shown only this once.</p>
+              <div class="actions">
+                <button type="button" class="btn tiny" id="ghCodeCopy">Copy</button>
+                <button type="button" class="btn primary" id="ghCodeDone">I've saved it</button>
               </div>
             </div>
           </div>
@@ -1541,7 +1571,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.20";
+  const VERSION = "2.21";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -1972,7 +2002,8 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     return { shops: own.concat(known), pence: parseTotal(lines), date: parseDate(lines.join("\n"), today || todayISO()), guess: headerGuess(lines) };
   }
   window.NXC = { parseReceiptText, version: VERSION, cardLedger, normCard: (d) => normCard(d, new Set()), normCards, stackBp, cardCashBp, looseKey, termsOn, pastWith, tidyPast,
-    cloud: { flush: () => cloudUpload(), delay: (ms) => { cloudDelay = ms; }, open: (env, pass) => unseal(env, pass), seal: async (pass, text) => { const salt = b64(crypto.getRandomValues(new Uint8Array(16))); return seal(await deriveKey(pass, unb64(salt)), salt, text); }, key: () => cloudKey() } };
+    cloud: { flush: () => cloudUpload(), delay: (ms) => { cloudDelay = ms; }, open: async (env, secret) => (await unseal(env, secret)).data,
+      seal: async (secret, text) => { const dk = await newBackupKey(); return seal(dk, [await lockKey(dk, "passphrase", secret)], text); }, key: () => cloudKey(), cfg: () => cloudCfg() } };
   /* what a receipt says was paid by gift card, when it says so: used to fill in a part-payment */
   function parseGift(text) {
     let best = 0;
@@ -2284,7 +2315,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     month: todayISO().slice(0, 7),
     openId: null, confirmDeleteId: null,
     draft: null,
-    pendingRestore: null, unlock: null, ghEdit: false, ghClash: null, reset: "",
+    pendingRestore: null, unlock: null, ghEdit: false, ghClash: null, ghPass: false, ghCode: null, ghCodeAsk: false, reset: "",
     editScheme: null, confirmSchemeDelete: false, editCard: null, confirmCardDelete: false, cardForm: null, cardApply: null,
     editCat: null, confirmCatDelete: null, reportPick: null, imp: null, tab: "add", settingsOpen: false,
     search: { q: "", scope: "book", show: "all" }, searchOpen: false, view: "list", calDay: null, confirmSettle: false,
@@ -5046,11 +5077,15 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   }
   /* ---------- automatic backup to the user's own private GitHub repository ----------
      The details live apart from the settings ("nxe.cloud"), so the token is never in a backup. Each backup is scrambled on the phone
-     with AES-256-GCM, using a key made from the passphrase with PBKDF2 (SHA-256, 600,000 rounds) and a random salt. The passphrase
-     itself is not kept: only the key, stored so that it can be used but never read back out. */
-  const CLOUD_FILE = SOLO ? "slip-solo-backup.json" : "slip-backup.json", GH_API = "https://api.github.com", KDF_ROUNDS = 600000;
-  const cloudCfg = () => Object.assign({ on: false, repo: "", token: "", salt: "", sha: "", lastAt: 0, error: "", dirty: false }, LS.get("nxe.cloud", {}));
+     with AES-256-GCM under a random backup key. The backup carries that key locked twice: once with a key made from the passphrase
+     and once with a key made from the recovery code (PBKDF2, SHA-256, random salts), so either one opens it. The phone keeps the backup
+     key but never the passphrase or the code, which is how it can lock the key with a new passphrase without knowing the old one.
+     Backups made by 2.19 (version 1) were scrambled with the passphrase key itself: they still open, and a phone set up then moves to
+     a backup key by itself (cloudMigrate). */
+  const CLOUD_FILE = SOLO ? "slip-solo-backup.json" : "slip-backup.json", GH_API = "https://api.github.com", KDF_ROUNDS = 600000, CODE_ROUNDS = 100000;
+  const cloudCfg = () => Object.assign({ on: false, v: 0, repo: "", token: "", salt: "", keys: [], sha: "", lastAt: 0, error: "", dirty: false, needPass: false }, LS.get("nxe.cloud", {}));
   function setCloud(patch) { const c = Object.assign(cloudCfg(), patch); LS.set("nxe.cloud", c); return c; }
+  const CLOUD_OFF = { on: false, v: 0, token: "", salt: "", keys: [], sha: "", error: "", dirty: false, needPass: false };
   const CLOUD_SAYS = {
     token: "GitHub didn't accept the token. It may have expired: make a new one and enter it under Change details.",
     denied: "The token isn't allowed to write to that repository. It needs Contents set to Read and write.",
@@ -5058,13 +5093,14 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     public: "That repository is public. Use a private one, so your backups aren't on show.",
     offline: "Couldn't reach GitHub. Slip will try again when you're online.",
     github: "GitHub couldn't save the backup just now. Slip will try again.",
-    key: "Enter your passphrase under Change details to restart automatic backups.",
+    key: "This phone no longer has the backup key. Use Change details and enter the passphrase or the recovery code.",
     nocrypto: "This browser can't scramble the backup, so automatic backup can't be used here.",
   };
   const b64 = (bytes) => { let t = ""; const u = new Uint8Array(bytes); for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(t); };
   const unb64 = (t) => Uint8Array.from(atob(t), (ch) => ch.charCodeAt(0));
-  async function deriveKey(pass, salt, rounds) {
-    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(pass).normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
+  const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
+  async function deriveKey(secret, salt, rounds) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(secret).normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
     return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: rounds || KDF_ROUNDS }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
   }
   async function squeeze(bytes, inwards) {
@@ -5072,29 +5108,79 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     w.write(bytes).catch(() => {}); w.close().catch(() => {});   /* fed directly: Safari loads a Blob's stream through a link, which fails if the page is reloading */
     return new Uint8Array(await new Response(way.readable).arrayBuffer());
   }
-  async function seal(key, salt, text) {
+  /* recovery codes: 25 characters from 32 that can't be mixed up (no I, L, O or U), so 125 random bits, shown in groups of five */
+  const CODE_ABC = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+  function newCode() { const r = rand(25); let s = ""; for (let i = 0; i < 25; i++) s += CODE_ABC[r[i] & 31]; return s; }
+  const showCode = (s) => s.match(/.{5}/g).join("-");
+  /* a code as typed: any case, with or without dashes or spaces, and O, I or L read as 0, 1 and 1 */
+  function normCode(v) {
+    const s = String(v || "").toUpperCase().replace(/[\s-]+/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+    return s.length === 25 && [...s].every((ch) => CODE_ABC.includes(ch)) ? s : "";
+  }
+  const newBackupKey = () => crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+  const keyRounds = (k) => (Number.isInteger(k.rounds) && k.rounds >= 100000 && k.rounds <= 5000000 ? k.rounds : KDF_ROUNDS);
+  /* the backup key, locked with a key made from a passphrase or a code (or, moving on from version 1, with the passphrase key itself) */
+  async function lockKey(dk, by, secret, made) {
+    const salt = made ? made.salt : b64(rand(16)), rounds = made ? made.rounds : by === "code" ? CODE_ROUNDS : KDF_ROUNDS;
+    const wk = made ? made.key : await deriveKey(secret, unb64(salt), rounds), iv = rand(12);
+    const key = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, wk, await crypto.subtle.exportKey("raw", dk));
+    return { by, salt, rounds, iv: b64(iv), key: b64(key) };
+  }
+  async function unlockKey(k, secret) {
+    const wk = await deriveKey(secret, unb64(k.salt), keyRounds(k));
+    const raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(k.iv) }, wk, unb64(k.key));
+    return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, true, ["encrypt", "decrypt"]);
+  }
+  async function seal(dk, keys, text) {
     let bytes = new TextEncoder().encode(text), z = "";
     if (typeof CompressionStream === "function") { try { bytes = await squeeze(bytes, true); z = "gzip"; } catch (e) { /* sent as it is */ } }
-    const iv = crypto.getRandomValues(new Uint8Array(12)), data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes);
-    return JSON.stringify({ app: "slip-encrypted", v: 1, kdf: "PBKDF2-SHA256", rounds: KDF_ROUNDS, salt, iv: b64(iv), z, data: b64(data) });
+    const iv = rand(12), data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, dk, bytes);
+    return JSON.stringify({ app: "slip-encrypted", v: 2, kdf: "PBKDF2-SHA256", keys, iv: b64(iv), z, data: b64(data) });
   }
-  function isSealed(o) { return !!o && o.app === "slip-encrypted" && o.v === 1 && ["salt", "iv", "data"].every((k) => typeof o[k] === "string"); }
+  function isSealed(o) {
+    if (!o || o.app !== "slip-encrypted" || typeof o.iv !== "string" || typeof o.data !== "string") return false;
+    if (o.v === 1) return typeof o.salt === "string";
+    return o.v === 2 && Array.isArray(o.keys) && o.keys.length > 0 && o.keys.every((k) => k && (k.by === "passphrase" || k.by === "code") && ["salt", "iv", "key"].every((f) => typeof k[f] === "string"));
+  }
   const sealRounds = (env) => (Number.isInteger(env.rounds) && env.rounds >= 100000 && env.rounds <= 5000000 ? env.rounds : KDF_ROUNDS);
-  /* opens a scrambled backup with a key already made for its salt, or with the passphrase; a wrong passphrase throws */
-  async function unseal(env, pass, key) {
-    const k = key || await deriveKey(pass, unb64(env.salt), sealRounds(env));
-    let bytes = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(env.iv) }, k, unb64(env.data)));
+  async function openData(env, key) {
+    let bytes = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(env.iv) }, key, unb64(env.data)));
     if (env.z === "gzip") bytes = await squeeze(bytes, false);
     return JSON.parse(new TextDecoder().decode(bytes));
   }
+  /* opens a scrambled backup with its passphrase or its recovery code, and throws if neither fits. Gives the contents, which one opened
+     it, and what's needed to carry on backing up: the backup key and its locks, or for a version 1 backup the passphrase key. */
+  async function unseal(env, secret) {
+    if (env.v === 1) {
+      const rounds = sealRounds(env), pk = await deriveKey(secret, unb64(env.salt), rounds);
+      return { data: await openData(env, pk), by: "passphrase", pk, salt: env.salt, rounds };
+    }
+    const code = normCode(secret), pass = env.keys.filter((k) => k.by === "passphrase").map((k) => [k, secret]), codes = code ? env.keys.filter((k) => k.by === "code").map((k) => [k, code]) : [];
+    for (const [k, s] of codes.concat(pass)) {
+      let dk; try { dk = await unlockKey(k, s); } catch (e) { continue; }
+      return { data: await openData(env, dk), by: k.by, dk, keys: env.keys };
+    }
+    throw new Error("locked");
+  }
+  /* what cloudStart needs to carry on with a backup that was opened */
+  const cloudFrom = (o, repo, token, sha) => Object.assign({ repo, token, sha, by: o.by }, o.dk ? { dk: o.dk, keys: o.keys } : { pk: o.pk, salt: o.salt, rounds: o.rounds });
   let cloudKeyMem = null;
   async function cloudKey() {
     if (cloudKeyMem) return cloudKeyMem;
     try { const k = await photoDB.get("~cloud-key"); if (k && k.type === "secret") cloudKeyMem = k; } catch (e) { /* none kept */ }
     return cloudKeyMem;
   }
-  async function keepKey(k) { cloudKeyMem = k; try { await photoDB.put("~cloud-key", k); } catch (e) { /* kept until the app is closed */ } }
+  async function keepKey(k) { cloudKeyMem = k; try { await photoDB.put("~cloud-key", k); return true; } catch (e) { return false; } }
   async function dropKey() { cloudKeyMem = null; try { await photoDB.del("~cloud-key"); } catch (e) { /* already gone */ } }
+  /* a phone set up with 2.19 kept the passphrase key: it makes a backup key, locked with that passphrase key, and carries on */
+  async function cloudMigrate() {
+    const c = cloudCfg(); if (!c.on || c.v === 2 || !c.salt) return;
+    const pk = await cloudKey(); if (!pk) return;
+    try {
+      const dk = await newBackupKey(), keys = [await lockKey(dk, "passphrase", null, { key: pk, salt: c.salt, rounds: KDF_ROUNDS })];
+      if (await keepKey(dk)) setCloud({ v: 2, keys, salt: "", dirty: true }); else cloudKeyMem = pk;
+    } catch (e) { /* tried again next time */ }
+  }
   function normRepo(v) {
     const m = /^(?:https?:\/\/(?:www\.)?github\.com\/)?([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\/([A-Za-z0-9._-]{1,100}?)(?:\.git)?\/?$/.exec(String(v).trim());
     return m ? m[1] + "/" + m[2] : "";
@@ -5131,12 +5217,12 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   async function cloudUpload() {
     clearTimeout(cloudTimer);
     let c = cloudCfg(); if (!c.on || cloudBusy) return;
-    const key = await cloudKey();
+    const key = c.v === 2 && c.keys.length ? await cloudKey() : null;
     if (!key) { setCloud({ error: "key" }); renderCloud(); renderNudge(); return; }
     cloudBusy = true; renderCloud();
     try {
       c = setCloud({ dirty: false });
-      const content = btoa(await seal(key, c.salt, JSON.stringify(backupData())));
+      const content = btoa(await seal(key, c.keys, JSON.stringify(backupData())));
       let res = await gh(c, "PUT", filePath(c), { message: "Slip backup", content, sha: c.sha || undefined });
       if (res.status === 409 || res.status === 422) {   /* the copy there isn't the one this phone last saved: take its version and save over it */
         const now = await ghRead(c);
@@ -5157,47 +5243,60 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       (s.lastBackupAt ? "Last backup: " + ukDate(isoOf(new Date(s.lastBackupAt))) + "." : "No backup made yet.");
   }
   function ghSay(t) { $("ghMsg").textContent = t || ""; $("ghMsg").hidden = !t; }
-  /* switches automatic backup on with a key, and sends the first backup straight away */
+  /* switches automatic backup on and sends the first backup straight away. o: repo, token and sha, plus one of: a backup key and its
+     locks (dk, keys); a passphrase key from a version 1 backup (pk, salt, rounds); or a new passphrase (pass), which also gets a new
+     recovery code, shown once. by: "code" when the backup was opened with the recovery code, so a new passphrase is suggested. */
   async function cloudStart(o, quiet) {
-    const salt = o.salt || b64(crypto.getRandomValues(new Uint8Array(16)));
-    const key = o.key || await deriveKey(o.pass, unb64(salt));
-    await keepKey(key);
-    setCloud({ on: true, repo: o.repo, token: o.token, salt, sha: o.sha || "", lastAt: 0, error: "", dirty: true });
-    state.ghEdit = false; state.ghClash = null;
+    let dk = o.dk, keys = o.keys, code = "";
+    if (!dk && o.pk) { dk = await newBackupKey(); keys = [await lockKey(dk, "passphrase", null, { key: o.pk, salt: o.salt, rounds: o.rounds })]; }
+    else if (!dk) { dk = await newBackupKey(); code = newCode(); keys = [await lockKey(dk, "passphrase", o.pass), await lockKey(dk, "code", code)]; }
+    await keepKey(dk);
+    setCloud({ on: true, v: 2, repo: o.repo, token: o.token, salt: "", keys, sha: o.sha || "", lastAt: 0, error: "", dirty: true, needPass: o.by === "code" });
+    state.ghEdit = false; state.ghClash = null; state.ghPass = false; state.ghCodeAsk = false; state.ghCode = code || null;
     for (const id of ["ghToken", "ghPass", "ghPass2"]) $(id).value = "";
     ghSay(""); renderSettings();
+    if (code) $("ghCodeBox").scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
     await cloudUpload();
     const c = cloudCfg();
     if (!quiet || c.error) toast(c.error ? CLOUD_SAYS[c.error] : "Automatic backup is on.");
   }
   let ghWorking = false;
+  /* connected with the backup key on this phone: Change details changes only the repository and the token */
+  const ghKeyOnly = () => { const c = cloudCfg(); return c.on && c.v === 2 && c.keys.length > 0 && c.error !== "key"; };
   /* Connect and back up, or Restore from GitHub, from the details typed in */
   async function ghFromForm(restore) {
     if (ghWorking) return;
     if (!(window.crypto && crypto.subtle)) { ghSay(CLOUD_SAYS.nocrypto); return; }
+    const keyOnly = !restore && ghKeyOnly(), c0 = cloudCfg(), dk0 = keyOnly ? await cloudKey() : null;
+    if (keyOnly && !dk0) { setCloud({ error: "key" }); renderCloud(); ghSay(CLOUD_SAYS.key); return; }
     const repo = normRepo($("ghRepo").value), token = $("ghToken").value.trim(), pass = $("ghPass").value, errs = [];
     if (!repo) errs.push("Enter the repository as owner/name, like yourname/slip-backup.");
     if (!token) errs.push("Enter the access token from GitHub.");
-    if (pass.length < 12) errs.push("The passphrase needs at least 12 characters.");
-    else if (!restore && pass !== $("ghPass2").value) errs.push("The two passphrases don't match.");
+    if (!keyOnly && pass.length < 12) errs.push("The passphrase needs at least 12 characters.");
     if (errs.length) { ghSay(errs.join(" ")); return; }
     const c = { repo, token }, btn = $(restore ? "ghFetch" : "ghConnect");
     ghWorking = true; btn.disabled = true; btn.textContent = restore ? "Fetching…" : "Connecting…"; ghSay("");
     try {
       await ghCheckRepo(c);
       const found = await ghRead(c);
-      if (restore) {
-        if (!found || !found.env) { ghSay("There's no Slip backup in that repository yet."); return; }
-        let data, key;
-        try { key = await deriveKey(pass, unb64(found.env.salt), sealRounds(found.env)); data = await unseal(found.env, "", key); }
-        catch (e) { ghSay("That passphrase doesn't open the backup in this repository."); return; }
-        takeBackup(data, null, "", { repo, token, salt: found.env.salt, sha: found.sha, key });
+      if (keyOnly) {
+        let ours = !found;
+        if (found && found.env && found.env.v === 2) { try { await openData(found.env, dk0); ours = true; } catch (e) { /* made with another key */ } }
+        if (!ours) { state.ghClash = { repo, token, found, theirs: null, keyOnly: true }; renderCloud(); $("ghClash").scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" }); return; }
+        await cloudStart({ repo, token, sha: found ? found.sha : "", dk: dk0, keys: c0.keys, by: c0.needPass ? "code" : "" });
         return;
       }
-      if (found) {   /* a backup is there already: open it if this passphrase can, then ask before it is replaced */
-        let theirs = null, key = null;
-        if (found.env) { try { key = await deriveKey(pass, unb64(found.env.salt), sealRounds(found.env)); theirs = await unseal(found.env, "", key); } catch (e) { theirs = null; key = null; } }
-        state.ghClash = { repo, token, pass, found, theirs, key }; renderCloud();
+      let opened = null;
+      if (found && found.env) { try { opened = await unseal(found.env, pass); } catch (e) { opened = null; } }
+      if (restore) {
+        if (!found || !found.env) { ghSay("There's no Slip backup in that repository yet."); return; }
+        if (!opened) { ghSay("That passphrase or recovery code doesn't open the backup in this repository."); return; }
+        takeBackup(opened.data, null, "", cloudFrom(opened, repo, token, found.sha));
+        return;
+      }
+      if (!opened && pass !== $("ghPass2").value) { ghSay("The two passphrases don't match."); return; }
+      if (found) {   /* a backup is there already: ask before it is replaced */
+        state.ghClash = { repo, token, pass, found, theirs: opened ? opened.data : null, opened }; renderCloud();
         $("ghClash").scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
         return;
       }
@@ -5205,19 +5304,55 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     } catch (e) { ghSay(CLOUD_SAYS[e.code] || CLOUD_SAYS.github); }
     finally { ghWorking = false; btn.disabled = false; btn.textContent = restore ? "Restore from GitHub" : cloudCfg().on ? "Save and back up" : "Connect and back up"; }
   }
-  /* Restore from GitHub once connected: opened with the key this phone keeps */
+  /* Restore from GitHub once connected: opened with the backup key this phone keeps */
   async function ghRestoreOn() {
     if (ghWorking) return;
-    const c = cloudCfg(), key = await cloudKey(), btn = $("ghRestoreOn");
+    const c = cloudCfg(), key = c.v === 2 ? await cloudKey() : null, btn = $("ghRestoreOn");
     if (!key) { toast(CLOUD_SAYS.key); return; }
     ghWorking = true; btn.disabled = true; btn.textContent = "Fetching…";
     try {
       const found = await ghRead(c);
+      let data = null;
+      if (found && found.env && found.env.v === 2) { try { data = await openData(found.env, key); } catch (e) { data = null; } }
       if (!found || !found.env) toast("There's no Slip backup in that repository yet.");
-      else if (found.env.salt !== c.salt) toast("That backup was made with another passphrase. Use Change details and enter it.");
-      else takeBackup(await unseal(found.env, "", key), null, "", null);
+      else if (!data) toast("That backup can't be opened with this phone's key. Switch automatic backup off, then connect again with its passphrase or recovery code.", 7000);
+      else takeBackup(data, null, "", null);
     } catch (e) { toast(e.code ? CLOUD_SAYS[e.code] || CLOUD_SAYS.github : "The backup in the repository couldn't be opened."); }
     finally { ghWorking = false; btn.disabled = false; btn.textContent = "Restore from GitHub"; }
+  }
+  /* a forgotten passphrase: the phone has the backup key, so it locks it with a new passphrase. The recovery code still opens it. */
+  async function ghNewPass() {
+    if (ghWorking) return;
+    const say = (s) => { $("ghPassMsg").textContent = s || ""; $("ghPassMsg").hidden = !s; };
+    const c = cloudCfg(), dk = c.v === 2 ? await cloudKey() : null, pass = $("ghNewPass").value;
+    if (!dk) { say(CLOUD_SAYS.key); return; }
+    if (pass.length < 12) { say("The passphrase needs at least 12 characters."); return; }
+    if (pass !== $("ghNewPass2").value) { say("The two passphrases don't match."); return; }
+    ghWorking = true; $("ghPassSave").disabled = true; $("ghPassSave").textContent = "Saving…"; say("");
+    try {
+      const lock = await lockKey(dk, "passphrase", pass);
+      setCloud({ keys: [lock].concat(cloudCfg().keys.filter((k) => k.by !== "passphrase")), needPass: false, dirty: true });
+      state.ghPass = false; $("ghNewPass").value = ""; $("ghNewPass2").value = "";
+      renderCloud(); await cloudUpload();
+      const after = cloudCfg();
+      toast(after.error ? "New passphrase saved. " + CLOUD_SAYS[after.error] : "New passphrase saved, and the backup on GitHub updated.", 6000);
+    } catch (e) { say("The new passphrase couldn't be saved."); }
+    finally { ghWorking = false; $("ghPassSave").disabled = false; $("ghPassSave").textContent = "Save the new passphrase"; }
+  }
+  /* a new recovery code, locking the same backup key; the old code stops opening new backups */
+  async function ghNewCode() {
+    if (ghWorking) return;
+    const c = cloudCfg(), dk = c.v === 2 ? await cloudKey() : null;
+    if (!dk) { toast(CLOUD_SAYS.key); return; }
+    ghWorking = true; state.ghCodeAsk = false;
+    try {
+      const code = newCode(), lock = await lockKey(dk, "code", code);
+      setCloud({ keys: cloudCfg().keys.filter((k) => k.by !== "code").concat(lock), dirty: true });
+      state.ghCode = code; renderCloud();
+      $("ghCodeBox").scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+      await cloudUpload();
+    } catch (e) { toast("A new recovery code couldn't be made."); }
+    finally { ghWorking = false; renderCloud(); }
   }
   const clockOf = (t) => { const d = new Date(t); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
   function cloudWhen(c) {
@@ -5225,25 +5360,37 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
       : "Last backed up to GitHub on " + ukDate(isoOf(new Date(c.lastAt))) + " at " + clockOf(c.lastAt) + ".";
   }
   function renderCloud() {
-    const c = cloudCfg(), open = c.on || state.ghEdit, clash = state.ghClash;
+    const c = cloudCfg(), open = c.on || state.ghEdit, clash = state.ghClash, keyOnly = state.ghEdit && ghKeyOnly();
     for (const b of $("autoBkSeg").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.auto === (open ? "github" : "off")));
     $("ghBox").hidden = !open;
     $("ghSetup").hidden = !(state.ghEdit || !c.on) || !!clash;
     $("ghOn").hidden = !c.on || state.ghEdit || !!clash;
     $("ghClash").hidden = !clash;
+    for (const id of ["ghPassWrap", "ghPass2Wrap", "ghPassHint", "ghFetch"]) $(id).hidden = keyOnly;
     $("ghConnect").textContent = c.on ? "Save and back up" : "Connect and back up";
     if (clash) {
       const n = clash.theirs && Array.isArray(clash.theirs.expenses) ? clash.theirs.expenses.length : 0, when = clash.theirs && clash.theirs.exportedAt ? new Date(clash.theirs.exportedAt) : null;
       $("ghClashText").textContent = clash.theirs
         ? "This repository already has a Slip backup with " + plural(n, "expense", "expenses") + (when && !isNaN(when) ? ", saved on " + ukDate(isoOf(when)) : "") + ". Restore it to this phone, or replace it with what's on this phone (" + plural(state.expenses.length, "expense", "expenses") + ")? GitHub keeps earlier versions either way."
+        : clash.keyOnly ? "This repository already has a Slip backup that this phone's key doesn't open. Replace it with what's on this phone? GitHub keeps earlier versions."
         : "This repository already has a Slip backup, but this passphrase doesn't open it. Replace it with what's on this phone? GitHub keeps earlier versions.";
       $("ghClashRestore").hidden = !clash.theirs;
     }
+    const hasCode = c.keys.some((k) => k.by === "code"), canKey = c.on && c.v === 2 && c.error !== "key";
     if (c.on) {
       const when = cloudWhen(c);
       $("ghStatus").textContent = cloudBusy ? "Backing up to GitHub…" : [when, c.error ? CLOUD_SAYS[c.error] : c.dirty ? "The latest changes will be sent in a moment." : "", "Repository: " + c.repo + "."].filter(Boolean).join(" ");
       $("ghNow").disabled = cloudBusy;
+      $("ghPassBtn").hidden = $("ghCodeBtn").hidden = !canKey;
+      $("ghCodeBtn").textContent = hasCode ? "New recovery code" : "Make a recovery code";
+      const note = !canKey ? "" : c.needPass ? "You opened the backup with the recovery code. Choose a new passphrase, so that you have both again."
+        : !hasCode ? "There's no recovery code yet. Make one, so that a forgotten passphrase doesn't lock you out of your backups." : "";
+      $("ghKeyNote").textContent = note; $("ghKeyNote").hidden = !note;
     }
+    $("ghPassBox").hidden = !(canKey && state.ghPass) || state.ghEdit || !!clash;
+    $("ghCodeAsk").hidden = !(canKey && state.ghCodeAsk) || state.ghEdit || !!clash;
+    $("ghCodeBox").hidden = !state.ghCode;
+    $("ghCode").textContent = state.ghCode ? showCode(state.ghCode) : "";   /* gone from the page once saved */
   }
 
   /* ---------- reset ----------
@@ -5264,7 +5411,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     if (state.draft || state.imp || state.pendingRestore) { toast("Save or discard what you're adding first."); return; }
     $("resetYes").disabled = true;
     clearTimeout(cloudTimer); await dropKey();
-    if (cloudCfg().on) setCloud({ on: false, token: "", salt: "", sha: "", error: "", dirty: false });
+    if (cloudCfg().on) setCloud(CLOUD_OFF);
     for (const x of state.expenses) { dropCache(x.id); if (x.photos) { try { await photoDB.del(x.id); } catch (e) { /* already gone */ } } }
     $("resetYes").disabled = false;
     if (all) {
@@ -5465,19 +5612,19 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   $("unlockGo").addEventListener("click", async () => {
     const u = state.unlock, btn = $("unlockGo"); if (!u || btn.disabled) return;
     btn.disabled = true; btn.textContent = "Opening…";
-    let data = null;
-    try { data = await unseal(u.env, $("unlockPass").value); } catch (e) { toast("That passphrase doesn't open this backup."); }
+    let opened = null;
+    try { opened = await unseal(u.env, $("unlockPass").value); } catch (e) { toast("That passphrase or recovery code doesn't open this backup."); }
     btn.disabled = false; btn.textContent = "Open the backup";
-    if (data) { $("unlockPass").value = ""; takeBackup(data, null, "", null); }
+    if (opened) { $("unlockPass").value = ""; takeBackup(opened.data, null, "", null); }
   });
   $("autoBkSeg").addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-auto]"); if (!b) return;
     const c = cloudCfg();
     if (b.dataset.auto === "github") { if (!c.on) { state.ghEdit = true; $("ghRepo").value = c.repo || ""; } renderCloud(); if (!c.on) $("ghRepo").focus({ preventScroll: true }); return; }
-    state.ghEdit = false; state.ghClash = null; ghSay("");
+    state.ghEdit = false; state.ghClash = null; state.ghPass = false; state.ghCodeAsk = false; state.ghCode = null; ghSay("");
     if (c.on) {
       clearTimeout(cloudTimer); await dropKey();
-      setCloud({ on: false, token: "", salt: "", sha: "", error: "", dirty: false });
+      setCloud(CLOUD_OFF);
       toast("Automatic backup is off. The token and key were removed from this phone; the last backup stays in your repository.", 6000);
     }
     renderSettings(); renderNudge();
@@ -5492,19 +5639,31 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   $("ghCancel").addEventListener("click", () => { state.ghEdit = false; ghSay(""); for (const id of ["ghToken", "ghPass", "ghPass2"]) $(id).value = ""; renderCloud(); });
   $("ghNow").addEventListener("click", () => { setCloud({ dirty: true }); cloudUpload(); });
   $("ghRestoreOn").addEventListener("click", ghRestoreOn);
-  $("ghChange").addEventListener("click", () => { state.ghEdit = true; $("ghRepo").value = cloudCfg().repo; renderCloud(); $("ghToken").focus({ preventScroll: true }); });
+  $("ghChange").addEventListener("click", () => { state.ghEdit = true; state.ghPass = false; state.ghCodeAsk = false; $("ghRepo").value = cloudCfg().repo; renderCloud(); $("ghToken").focus({ preventScroll: true }); });
+  $("ghPassBtn").addEventListener("click", () => { state.ghPass = !state.ghPass; state.ghCodeAsk = false; $("ghPassMsg").hidden = true; renderCloud(); if (state.ghPass) $("ghNewPass").focus({ preventScroll: true }); });
+  $("ghPassNo").addEventListener("click", () => { state.ghPass = false; $("ghNewPass").value = ""; $("ghNewPass2").value = ""; renderCloud(); });
+  $("ghPassSave").addEventListener("click", ghNewPass);
+  $("ghCodeBtn").addEventListener("click", () => { state.ghPass = false; if (cloudCfg().keys.some((k) => k.by === "code")) { state.ghCodeAsk = true; renderCloud(); } else ghNewCode(); });
+  $("ghCodeYes").addEventListener("click", ghNewCode);
+  $("ghCodeNo").addEventListener("click", () => { state.ghCodeAsk = false; renderCloud(); });
+  $("ghCodeCopy").addEventListener("click", (e) => { if (state.ghCode) copyText(showCode(state.ghCode), e.currentTarget, $("ghCode")); });
+  $("ghCodeDone").addEventListener("click", () => { state.ghCode = null; renderCloud(); });
   $("ghClashNo").addEventListener("click", () => { state.ghClash = null; renderCloud(); });
-  $("ghClashReplace").addEventListener("click", () => { const k = state.ghClash; if (!k) return; cloudStart({ repo: k.repo, token: k.token, pass: k.pass, sha: k.found.sha }); });
+  $("ghClashReplace").addEventListener("click", async () => {
+    const k = state.ghClash; if (!k) return;
+    if (k.keyOnly) { const c = cloudCfg(); cloudStart({ repo: k.repo, token: k.token, sha: k.found.sha, dk: await cloudKey(), keys: c.keys, by: c.needPass ? "code" : "" }); }
+    else cloudStart(k.opened ? cloudFrom(k.opened, k.repo, k.token, k.found.sha) : { repo: k.repo, token: k.token, pass: k.pass, sha: k.found.sha });
+  });
   $("ghClashRestore").addEventListener("click", () => {
     const k = state.ghClash; if (!k || !k.theirs) return;
     state.ghClash = null; renderCloud();
-    takeBackup(k.theirs, null, "", { repo: k.repo, token: k.token, salt: k.found.env.salt, sha: k.found.sha, key: k.key });
+    takeBackup(k.theirs, null, "", cloudFrom(k.opened, k.repo, k.token, k.found.sha));
   });
   $("purgeBtn").addEventListener("click", purgePhotos);
 
   /* ---------- boot ---------- */
   keepNames();
-  { const c = cloudCfg(); if (c.on && (c.dirty || Date.now() - (c.lastAt || 0) > 864e5)) setTimeout(() => cloudSoon(0), 3000); }
+  cloudMigrate().then(() => { const c = cloudCfg(); renderCloud(); if (c.on && (c.dirty || Date.now() - (c.lastAt || 0) > 864e5)) setTimeout(() => cloudSoon(0), 3000); });
   const standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
   $("installTip").hidden = standalone || LS.get("nxc.tipHidden", false) === true;
   if (!standalone && window.__slipIconPicked) {
