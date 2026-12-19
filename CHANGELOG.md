@@ -2,6 +2,10 @@
 
 The version number is shown at the bottom of Settings in the app.
 
+## 2.24 (19 Dec 2026)
+- A coffee cup in the top bar, beside Settings, opens the Ko-fi page.
+- From the 50th expense, a card on the Add tab asks now and then for a coffee. Not now puts it off for 90 days, tapping the link for a year, and Don't show again for good. It waits while the backup reminder is showing.
+
 ## 2.23 (19 Dec 2026)
 - The tip link now opens ko-fi.com/slipapp, the page's new address.
 

@@ -304,6 +304,11 @@ button, input { font: inherit; color: inherit; }
 .gear { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--ink); display: grid; place-items: center; cursor: pointer; flex: none; }
 .gear svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
 .gear[aria-expanded="true"] { background: var(--ribbon-soft); color: var(--ribbon); }
+.top-acts { display: flex; align-items: center; gap: 0.1rem; flex: none; }
+.coffee { width: 44px; height: 44px; border-radius: 50%; color: var(--ink); display: grid; place-items: center; flex: none; -webkit-tap-highlight-color: transparent; }
+.coffee svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.coffee:active { background: var(--ribbon-soft); color: var(--ribbon); }
+#coffeeCard .cup { font-size: 1.15em; }
 .view { display: grid; gap: 1.5rem; min-width: 0; }
 .view > * { min-width: 0; }
 .view-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
@@ -837,9 +842,14 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 <div class="app">
   <header class="top">
     <h1 class="brand" id="brand"><span class="brand-std"><svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><path class="bm-paper" d="M7 3h14v20l-2.33 2-2.33-2-2.34 2-2.33-2-2.34 2-2.33-2z"/><path class="bm-line" d="M10.5 8.5h7M10.5 12.5h5M10.5 17h3.5M16 17h1.5"/></svg><span>Slip</span></span><span class="brand-alt"><svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><path class="bm-paper" d="M7 5 H21 L26 11 L14 24.5 L2 11 Z"/><path class="bm-line" style="stroke-width:1.2" d="M2.6 11 H25.4 M10 11 L14 24 L18 11 M7.2 5.2 L10 11 L14 5.2 L18 11 L20.8 5.2"/></svg><span class="wm"><b>Bitch Better</b> <b>Have My Money</b><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 C12.7 8 16 11.3 23 12 C16 12.7 12.7 16 12 23 C11.3 16 8 12.7 1 12 C8 11.3 11.3 8 12 1Z"/></svg><svg class="spark s2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 C12.7 8 16 11.3 23 12 C16 12.7 12.7 16 12 23 C11.3 16 8 12.7 1 12 C8 11.3 11.3 8 12 1Z"/></svg></span></span></h1>
+    <div class="top-acts">
+    <a class="coffee" id="coffeeBtn" href="https://ko-fi.com/slipapp" target="_blank" rel="noopener" aria-label="Buy me a coffee on Ko-fi" title="Buy me a coffee on Ko-fi">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 10h11v4.5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M15.5 11.5h1.25a2.5 2.5 0 0 1 0 5H15"/><path d="M8.2 3.6c-.9 1 .9 1.9 0 3.2M11.8 3.6c-.9 1 .9 1.9 0 3.2"/></svg>
+    </a>
     <button type="button" class="gear" id="gearBtn" aria-label="Settings" aria-expanded="false" aria-controls="viewSettings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.06 10.57 L21.52 10.76 L21.52 13.24 L19.06 13.43 L18.00 15.98 L19.61 17.85 L17.85 19.61 L15.98 18.00 L13.43 19.06 L13.24 21.52 L10.76 21.52 L10.57 19.06 L8.02 18.00 L6.15 19.61 L4.39 17.85 L6.00 15.98 L4.94 13.43 L2.48 13.24 L2.48 10.76 L4.94 10.57 L6.00 8.02 L4.39 6.15 L6.15 4.39 L8.02 6.00 L10.57 4.94 L10.76 2.48 L13.24 2.48 L13.43 4.94 L15.98 6.00 L17.85 4.39 L19.61 6.15 L18.00 8.02 Z"/><circle cx="12" cy="12" r="3"/></svg>
     </button>
+    </div>
   </header>
 
   <div class="banner" id="installTip" hidden>
@@ -858,6 +868,15 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     </div>
   </div>
   <p class="hint cloud-line" id="cloudLine" role="status" hidden></p>
+  <div class="banner" id="coffeeCard" hidden>
+    <p><b>Finding Slip useful?</b> <span class="cup" aria-hidden="true">☕</span></p>
+    <p>Slip is free, with no ads. If it saves you time or money, you can buy me a coffee on Ko-fi.</p>
+    <div class="actions">
+      <a class="btn tiny primary" id="coffeeGo" href="https://ko-fi.com/slipapp" target="_blank" rel="noopener">Buy me a coffee</a>
+      <button type="button" class="btn tiny" id="coffeeLater">Not now</button>
+      <button type="button" class="btn tiny" id="coffeeNever">Don't show again</button>
+    </div>
+  </div>
 
   <div class="seg" id="bookSeg" role="group" aria-label="Which book to show">
     <button type="button" data-book="personal">Personal</button>
@@ -1573,7 +1592,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
 <script>
 (() => {
   "use strict";
-  const VERSION = "2.23";
+  const VERSION = "2.24";
 
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -3093,12 +3112,22 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     $("backupNudge").hidden = !show;
     $("cloudLine").hidden = !c.on || show;
     if (c.on && !show) $("cloudLine").textContent = [cloudWhen(c), c.error ? CLOUD_SAYS[c.error] : ""].filter(Boolean).join(" ");
+    renderCoffee();
     if (!show) return;
     $("backupNudgeText").textContent = c.on ? (c.lastAt ? "Automatic backup to GitHub hasn't worked since " + ukDate(isoOf(new Date(c.lastAt))) + "." : "Automatic backup to GitHub hasn't worked yet.") +
         " " + (CLOUD_SAYS[c.error] || "") + " Back up to a file in the meantime."
       : (!safe ? "You haven't made a backup yet." : fresh >= 10 ? plural(fresh, "expense has", "expenses have") + " been added since your last backup." : "Your last backup was " + days + " days ago.") +
         " Your expenses are kept only on this phone, so a backup file keeps them safe if its storage is ever cleared.";
   }
+  /* ---------- a coffee, now and then ----------
+     From the 50th expense, a card on the Add tab asks for a coffee. Not now puts it off for 90 days, a tap on the link for a
+     year, and Don't show again for good. It waits while the backup reminder is up. The top-bar cup and Settings link stay. */
+  const COFFEE_AFTER = 50;
+  function renderCoffee() {
+    const c = LS.get("nxe.coffee", {}) || {};
+    $("coffeeCard").hidden = !!c.never || Date.now() < (Number(c.until) || 0) || state.expenses.length < COFFEE_AFTER || !$("backupNudge").hidden;
+  }
+  function coffeeSet(patch) { LS.set("nxe.coffee", Object.assign(LS.get("nxe.coffee", {}) || {}, patch)); renderCoffee(); }
   function renderAll() { ledgerRev += 1; keepNames(); renderBooks(); renderMini(); renderSlip(); renderCash(); renderSplitCard(); renderList(); renderReport(); renderSettings(); renderNudge(); if (state.draft) renderDraft(); }
 
   /* ---------- the report ---------- */
@@ -5418,7 +5447,7 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
     $("resetYes").disabled = false;
     if (all) {
       /* the old version 1 data goes too, or it would be brought across again on the next start */
-      for (const k of ["nxe.settings", "nxe.expenses", "nxe.setupDone", "nxe.nudgeSnooze", "nxe.cloud", "nxe.rates", "nxe.recentCur", "nxe.reportOpen", "nxe.bkPhotos", "nxc.settings", "nxc.claims"]) {
+      for (const k of ["nxe.settings", "nxe.expenses", "nxe.setupDone", "nxe.nudgeSnooze", "nxe.cloud", "nxe.rates", "nxe.recentCur", "nxe.reportOpen", "nxe.bkPhotos", "nxe.coffee", "nxc.settings", "nxc.claims"]) {
         try { localStorage.removeItem(KEYS + k); } catch (e) { /* nothing kept */ }
       }
       try { sessionStorage.setItem("slip.resetDone", "1"); } catch (e) { /* no message then */ }
@@ -5645,6 +5674,9 @@ html[data-cap="good"] .cols-sm .col[data-level="near"] i { background: var(--ink
   $("ghPassBtn").addEventListener("click", () => { state.ghPass = !state.ghPass; state.ghCodeAsk = false; $("ghPassMsg").hidden = true; renderCloud(); if (state.ghPass) $("ghNewPass").focus({ preventScroll: true }); });
   $("ghPassNo").addEventListener("click", () => { state.ghPass = false; $("ghNewPass").value = ""; $("ghNewPass2").value = ""; renderCloud(); });
   $("ghPassSave").addEventListener("click", ghNewPass);
+  $("coffeeGo").addEventListener("click", () => coffeeSet({ until: Date.now() + 365 * 864e5 }));
+  $("coffeeLater").addEventListener("click", () => coffeeSet({ until: Date.now() + 90 * 864e5 }));
+  $("coffeeNever").addEventListener("click", () => { coffeeSet({ never: true }); toast("The coffee card won't show again. The cup in the top bar and the link in Settings stay.", 5000); });
   $("ghCodeBtn").addEventListener("click", () => { state.ghPass = false; if (cloudCfg().keys.some((k) => k.by === "code")) { state.ghCodeAsk = true; renderCloud(); } else ghNewCode(); });
   $("ghCodeYes").addEventListener("click", ghNewCode);
   $("ghCodeNo").addEventListener("click", () => { state.ghCodeAsk = false; renderCloud(); });

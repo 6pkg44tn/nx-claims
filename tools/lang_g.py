@@ -1,4 +1,4 @@
-# Interface text, part G: the recovery code and a new passphrase (2.21), and the tip link (2.22).
+# Interface text, part G: the recovery code and a new passphrase (2.21), the tip link (2.22) and the coffee card (2.24).
 # Each entry is (English as the app shows it, French, Traditional Chinese for Hong Kong). Patterns use the placeholders described in lang_c.py.
 G = [
     ("This backup is scrambled. Enter its passphrase or recovery code to open it.", "Cette sauvegarde est chiffrée. Saisissez sa phrase secrète ou son code de récupération pour l'ouvrir.", "此備份已加密。請輸入其密語或復原碼以開啟。"),
@@ -41,5 +41,15 @@ G = [
     # the tip link (2.22)
     ("Find Slip useful?", "Slip vous est utile ?", "覺得 Slip 有用？"),
     ("Buy me a coffee on Ko-fi", "Offrez-moi un café sur Ko-fi", "在 Ko-fi 請我喝杯咖啡"),
+    # the coffee card (2.24)
+    ("Finding Slip useful?", "Slip vous est utile ?", "覺得 Slip 有用？"),
+    ("Slip is free, with no ads. If it saves you time or money, you can buy me a coffee on Ko-fi.",
+     "Slip est gratuit et sans publicité. S'il vous fait gagner du temps ou de l'argent, vous pouvez m'offrir un café sur Ko-fi.",
+     "Slip 免費，而且沒有廣告。如果它為你節省了時間或金錢，歡迎在 Ko-fi 請我喝杯咖啡。"),
+    ("Buy me a coffee", "Offrez-moi un café", "請我喝杯咖啡"),
+    ("Not now", "Pas maintenant", "稍後再說"),
+    ("Don't show again", "Ne plus afficher", "不再顯示"),
+    ("The coffee card won't show again.", "La carte café ne s'affichera plus.", "咖啡卡不會再顯示。"),
+    ("The cup in the top bar and the link in Settings stay.", "La tasse en haut et le lien dans les Réglages restent.", "頂部的咖啡杯和「設定」中的連結會保留。"),
 ]
 RULES_G = []
