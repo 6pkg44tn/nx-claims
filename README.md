@@ -1,4 +1,14 @@
-# nx-claims
+# Slip
+
+An expense tracker and receipt-claim helper for the iPhone Home Screen, served from GitHub Pages.
+
+- Main app: https://6pkg44tn.github.io/slipapp/
+- Without splitting: https://6pkg44tn.github.io/slipapp/solo/
+
+The repository was called nx-claims until December 2026. Copies added to the Home Screen from the old address
+keep working offline and show how to move across (see `checkMove()` in `index.html`). Don't create a new repository
+named nx-claims: GitHub would stop redirecting the old repository links.
+
 ## Slip without splitting
 
 `solo/` is the same app with splitting removed, at its own link, with its own data and offline store.
